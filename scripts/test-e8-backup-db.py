@@ -30,6 +30,7 @@ def module(name, file):
 
 survey = module("e8_survey_tests", "test-e8-orphan-tables-db.py")
 trial = module("e8_backup_trial", "e8-backup-trial.py")
+MIGRATIONS = dict(module("e8_migration_tests", "test-e8-migrations-db.py").MIGRATIONS)
 SOURCE = "e8_backup_test_" + uuid.uuid4().hex[:12]
 USER = "00000000-0000-4000-8000-00000000000a"
 checks = 0
@@ -132,7 +133,8 @@ def restore_round_trip(backup, directory):
     sql = trial.restore_sql(backup)
     check("the restore is one transaction that drops nothing",
           sql.startswith("BEGIN;") and sql.rstrip().endswith("COMMIT;") and "DROP " not in sql)
-    restored, differences, _ = trial.trial(trial.load(path))
+    result = trial.trial(trial.load(path))
+    restored, differences = result.restored, result.differences
     check("restored from the backup alone, identical: " + json.dumps(differences), differences == {})
     check("same rows after the restore", restored["total_rows"] == backup["total_rows"]
           and relation(restored, "translation_cache")["md5"] == relation(backup, "translation_cache")["md5"])
@@ -147,19 +149,44 @@ def maintain_grant(backup):
     rules["acl"] = rules["acl"] + [f"anon=rm/{rules['owner']}"]
     check("the restore SQL keeps MAINTAIN for PostgreSQL 17",
           'GRANT MAINTAIN, SELECT ON TABLE public."context_rules" TO "anon";' in trial.restore_sql(later))
-    _, differences, ignored = trial.trial(later)
+    result = trial.trial(later)
+    differences, ignored = result.differences, result.ignored
     check("a local PostgreSQL 16 trial leaves MAINTAIN out, says so, and compares the rest",
           ignored == frozenset("m") and differences == {})
+
+
+def one_group_and_the_migrations(backup):
+    sql = trial.restore_sql(backup, groups={"G2"})
+    check("--sql G2 rebuilds G2 alone", 'CREATE TABLE public."context_rules"' in sql
+          and "translation_cache" not in sql and "panic" not in sql)
+    try:
+        trial.trial(backup, [MIGRATIONS["G1"]])
+        stopped = ""
+    except RuntimeError as error:
+        stopped = str(error)
+    check("on the restored copy the row guard stops G1 (rows the survey did not count)",
+          "E8 G1: public.panic_preferences has 3 rows, 0 at the survey" in stopped)
+    left = trial.trial(backup, [MIGRATIONS[group] for group in ("G3", "G4", "G2", "G5", "G6")]).after_migrations
+    check("the five other migrations, each run twice, leave G1 alone: " + json.dumps(left),
+          left["relations"] == sorted(f'public."{name}"' for name in survey_g1_relations())
+          and left["functions"] == ["public.cleanup_expired_solutions()", "public.get_user_panic_patterns(uuid)",
+                                    "public.increment_solution_access(uuid)", "public.refresh_panic_analytics()"]
+          and left["recipes"] == ("5", "5"))
+
+
+def survey_g1_relations():
+    return ["panic_analytics_daily", "panic_events", "panic_preferences", "pre_computed_solutions",
+            "quick_action_shortcuts", "quick_actions_usage"]
 
 
 def damage_is_caught(backup, directory):
     changed = copy.deepcopy(backup)
     relation(changed, "translation_cache")["data"][0]["translated_text"] = "modifié"
-    _, differences, _ = trial.trial(changed)
+    differences = trial.trial(changed).differences
     check("a changed row is caught", "md5" in differences.get("relation translation_cache", []))
     missing = copy.deepcopy(backup)
     relation(missing, "context_rules")["data"].pop()
-    _, differences, _ = trial.trial(missing)
+    differences = trial.trial(missing).differences
     check("a missing row is caught", {"rows", "md5"} <= set(differences.get("relation context_rules", []))
           and "total_rows" in differences)
     path = as_the_editor_copies(changed, directory, "changed.json")
@@ -185,6 +212,7 @@ def main():
         with tempfile.TemporaryDirectory() as directory:
             restore_round_trip(backup, directory)
             maintain_grant(backup)
+            one_group_and_the_migrations(backup)
             damage_is_caught(backup, directory)
     finally:
         survey.run(f"DROP DATABASE IF EXISTS {SOURCE} WITH (FORCE);", database="postgres")
