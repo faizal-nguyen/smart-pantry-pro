@@ -15,7 +15,9 @@
  *   - `userRateLimit` : conservatif pour les 2 ops sensibles (export
  *     10/h free / 60/h premium ; delete-request 3/h free / 10/h premium).
  *   - Les RPC `export_user_data` / `delete_user_data` ont été durcis
- *     en migration `20260517071100` (guard `auth.uid() = p_user_id`).
+ *     en migration `20260517071100` (guard `auth.uid() = p_user_id`) ;
+ *     `delete_user_data`, sans appelant, est supprimé par V11-06 E8
+ *     (`20261129120400`).
  *
  * Décision : pas de wrapper destructeur direct. Le bouton
  * « Supprimer » côté UI crée un row `data_deletion_requests` (status

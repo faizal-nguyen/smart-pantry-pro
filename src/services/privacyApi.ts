@@ -5,7 +5,8 @@
  * `apps/api/src/routes/settings.privacy.routes.ts`. Remplace les
  * appels directs aux RPC Supabase `delete_user_data` /
  * `export_user_data` côté front (hotfix PR #26 + ce PR ferment
- * définitivement l'exposition front aux RPC sensibles).
+ * définitivement l'exposition front aux RPC sensibles). `delete_user_data`
+ * est supprimé par V11-06 E8.
  *
  * Le shape `PrivacySettings` est le même côté front/back — on
  * réutilise volontairement la même interface pour éviter le
