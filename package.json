@@ -77,6 +77,7 @@
     "test:storage:policies:db": "python3 scripts/test-storage-policies-db.py",
     "test:privacy:writes:db": "python3 scripts/test-privacy-settings-writes-db.py",
     "test:export:db": "python3 scripts/test-export-user-data-db.py",
+    "test:e8:db": "python3 scripts/test-e8-orphan-tables-db.py",
     "test:grocery-photos:db": "python3 scripts/test-grocery-photos-db.py",
     "test:security:db": "python3 scripts/test-security-baseline-db.py",
     "test:security:ownership:db": "python3 scripts/test-security-ownership-db.py",
