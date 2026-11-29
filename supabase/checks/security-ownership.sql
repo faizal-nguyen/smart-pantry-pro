@@ -21,13 +21,14 @@ old_inventory_functions AS (
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('consume_inventory_item', 'transfer_inventory', 'create_shopping_from_recipe')
 ),
--- Visitors without an account only read the catalogue and the reference tables.
+-- Visitors without an account only read the catalogue and the reference tables
+-- (active_promotions and store_partnerships went with V11-06 E8, 20261129120300).
 anon_grants AS (
   SELECT table_name || ':' || privilege_type AS name
   FROM information_schema.role_table_grants
   WHERE grantee = 'anon' AND table_schema = 'public'
-    AND (privilege_type <> 'SELECT' OR table_name NOT IN ('products', 'recipes_catalog', 'active_promotions',
-         'emergency_meal_templates', 'seasonal_products', 'store_partnerships'))
+    AND (privilege_type <> 'SELECT' OR table_name NOT IN ('products', 'recipes_catalog',
+         'emergency_meal_templates', 'seasonal_products'))
 ),
 -- TRUNCATE ignores RLS: only service_role keeps it (and TRIGGER, REFERENCES).
 dangerous_grants AS (

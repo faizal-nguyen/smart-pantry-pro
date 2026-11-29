@@ -3,7 +3,7 @@
  *
  * Avant : appels direct Supabase + RPC `delete_user_data` /
  * `export_user_data` (durcis en hotfix #26 mais toujours exposés au
- * client).
+ * client). `delete_user_data` est supprimé par V11-06 E8.
  *
  * Après : tout passe par `/api/v1/settings/*` (PR5). Le backend
  * force `auth.uid()` via RLS + middleware + RPC durci. Aucun

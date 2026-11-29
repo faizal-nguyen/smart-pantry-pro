@@ -30,10 +30,10 @@ CREATE TABLE public.weekly_meal_plans (id uuid PRIMARY KEY DEFAULT gen_random_uu
 CREATE TABLE public.meal_plan_entries (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   meal_plan_id uuid REFERENCES public.weekly_meal_plans(id) ON DELETE CASCADE, recipe_name text);
 CREATE TABLE public.user_meal_preferences (user_id uuid PRIMARY KEY, allergies text[]);
-CREATE TABLE public.active_promotions (id serial PRIMARY KEY, valid_until date);
+-- active_promotions and store_partnerships existed then; V11-06 E8 dropped them (both
+-- migrations of this fixture skip a missing table).
 CREATE TABLE public.emergency_meal_templates (id serial PRIMARY KEY, name text);
 CREATE TABLE public.seasonal_products (id serial PRIMARY KEY, is_active boolean);
-CREATE TABLE public.store_partnerships (id serial PRIMARY KEY, is_active boolean);
 CREATE TABLE public.recipes_catalog (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text,
   is_verified boolean, is_premium boolean);
 
