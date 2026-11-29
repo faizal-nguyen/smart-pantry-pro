@@ -35,6 +35,8 @@ KEY_FUNCTIONS = [
 checks = 0
 
 FIXTURE = r"""
+CREATE SCHEMA extensions;
+CREATE EXTENSION "uuid-ossp" SCHEMA extensions;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE SCHEMA private;
@@ -93,7 +95,11 @@ CREATE TABLE public.active_promotions (id serial PRIMARY KEY,
   store_id integer REFERENCES public.store_partnerships(id) ON DELETE CASCADE);
 CREATE TABLE public.context_cache (id serial PRIMARY KEY, expires_at timestamptz);
 CREATE TABLE public.contextual_user_preferences (id serial PRIMARY KEY, user_id uuid);
-CREATE TABLE public.context_rules (id serial PRIMARY KEY, updated_at timestamptz);
+CREATE TABLE public.context_rules (id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  rule_name varchar(100) NOT NULL UNIQUE, rule_type varchar(50) NOT NULL, trigger_conditions jsonb NOT NULL,
+  adaptations jsonb NOT NULL, priority integer DEFAULT 5, confidence_threshold decimal(3,2) DEFAULT 0.7,
+  active boolean DEFAULT true, family_mode_enabled boolean DEFAULT false, family_consensus_required boolean DEFAULT false,
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 CREATE TRIGGER update_store_partnerships_updated_at BEFORE UPDATE ON public.store_partnerships
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 CREATE FUNCTION public.cleanup_context_cache() RETURNS void LANGUAGE plpgsql AS $$
@@ -125,11 +131,22 @@ CREATE FUNCTION public.delete_user_data(p_user_id uuid) RETURNS void LANGUAGE pl
 BEGIN DELETE FROM public.analytics_events WHERE user_id = p_user_id; END $$;
 
 -- G6.
-CREATE TABLE public.allergen_translations (id serial PRIMARY KEY, allergen_key text, language_code text);
-CREATE TABLE public.translation_cache (id serial PRIMARY KEY);
-CREATE TABLE public.api_usage_tracking (id serial PRIMARY KEY, service text, cost numeric);
-CREATE TABLE public.recipe_price_estimates (id serial PRIMARY KEY,
-  recipe_id uuid REFERENCES public.recipes(id) ON DELETE CASCADE, updated_at timestamptz);
+CREATE TABLE public.allergen_translations (id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  allergen_key varchar(50) NOT NULL, language_code char(2) NOT NULL, translation varchar(100) NOT NULL,
+  common_ingredients text[] DEFAULT '{}', severity_level integer CHECK (severity_level >= 1 AND severity_level <= 5),
+  created_at timestamp DEFAULT now(), UNIQUE (allergen_key, language_code));
+CREATE TABLE public.translation_cache (id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  source_text text NOT NULL, source_language char(2) NOT NULL, target_language char(2) NOT NULL,
+  translated_text text NOT NULL, context varchar(50), created_at timestamp DEFAULT now(),
+  expires_at timestamp DEFAULT now() + interval '90 days',
+  UNIQUE (source_text, source_language, target_language, context));
+CREATE TABLE public.api_usage_tracking (id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  service varchar(50) NOT NULL, cost decimal(10,4) NOT NULL, tokens_used integer, endpoint varchar(200),
+  "timestamp" timestamp DEFAULT now(), batch_size integer DEFAULT 1, success boolean DEFAULT true, error_message text);
+CREATE TABLE public.recipe_price_estimates (id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  recipe_id uuid NOT NULL REFERENCES public.recipes(id) ON DELETE CASCADE, ingredient_estimates jsonb NOT NULL,
+  total_estimated_cost decimal(10,2) NOT NULL, estimate_source varchar(50) NOT NULL, currency varchar(3) DEFAULT 'EUR',
+  created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
 CREATE VIEW public.api_cost_monitoring AS
   SELECT service, sum(cost) AS daily_cost FROM public.api_usage_tracking GROUP BY service;
 CREATE FUNCTION public.detect_allergens(ingredient_list text[]) RETURNS text[] LANGUAGE plpgsql AS $$
@@ -141,11 +158,28 @@ BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
 CREATE TRIGGER update_recipe_price_estimates_timestamp BEFORE UPDATE ON public.recipe_price_estimates
   FOR EACH ROW EXECUTE FUNCTION public.update_recipe_price_estimates_updated_at();
 
--- Rows as counted in production (E0), cron jobs and Realtime.
-INSERT INTO public.allergen_translations (allergen_key, language_code) SELECT 'a' || i, 'fr' FROM generate_series(1, 16) i;
-INSERT INTO public.translation_cache (id) SELECT i FROM generate_series(1, 76) i;
-INSERT INTO public.api_usage_tracking (service, cost) SELECT 'openai', 0.01 FROM generate_series(1, 11);
-INSERT INTO public.context_rules (id) SELECT i FROM generate_series(1, 10) i;
+-- Rows as counted in production (E0), with values a copy can damage (quotes, accents, new lines,
+-- a dollar tag, an emoji, nulls), cron jobs and Realtime.
+INSERT INTO public.allergen_translations (allergen_key, language_code, translation, common_ingredients, severity_level, created_at)
+  SELECT 'allergène_' || i, 'fr', 'Traduction « ' || i || ' » de l''œuf', ARRAY['beurre d''arachide', 'noix $' || i],
+    1 + i % 5, timestamp '2025-01-05 10:00:00' + i * interval '1 minute' FROM generate_series(1, 16) i;
+INSERT INTO public.translation_cache (source_text, source_language, target_language, translated_text, context, created_at, expires_at)
+  SELECT 'Ligne ' || i || E'\nseconde ligne $e8$ \\ "citée" 🍅', 'en', 'fr', 'Texte traduit n°' || i,
+    CASE WHEN i % 3 = 0 THEN NULL ELSE 'ingredient' END, timestamp '2025-01-05 10:00:00.123456',
+    timestamp '2025-04-05 10:00:00' FROM generate_series(1, 76) i;
+INSERT INTO public.api_usage_tracking (service, cost, tokens_used, endpoint, "timestamp", batch_size, success, error_message)
+  SELECT 'openai', 0.0125 * i, CASE WHEN i % 2 = 0 THEN NULL ELSE i * 100 END, '/v1/chat/completions',
+    timestamp '2025-01-06 08:00:00' + i * interval '1 hour', i, i % 4 <> 0,
+    CASE WHEN i % 4 = 0 THEN 'quota "dépassé"' END FROM generate_series(1, 11) i;
+INSERT INTO public.recipes (id) SELECT format('30000000-0000-4000-8000-%s', lpad(i::text, 12, '0'))::uuid FROM generate_series(1, 5) i;
+INSERT INTO public.recipe_price_estimates (recipe_id, ingredient_estimates, total_estimated_cost, estimate_source, created_at, updated_at)
+  SELECT format('30000000-0000-4000-8000-%s', lpad((1 + i % 5)::text, 12, '0'))::uuid,
+    jsonb_build_object('items', jsonb_build_array(jsonb_build_object('nom', 'tomate', 'prix', 1.5 * i)), 'note', 'l''été'),
+    12.34 + i, 'standard', timestamp '2025-01-07 09:00:00', timestamp '2025-01-08 09:00:00' FROM generate_series(1, 17) i;
+INSERT INTO public.context_rules (rule_name, rule_type, trigger_conditions, adaptations, priority, created_at, updated_at)
+  SELECT 'règle ' || i, 'weather', jsonb_build_object('temp_max', i, 'saison', 'été'), '[{"action": "soupe"}]', i,
+    timestamptz '2025-08-30 12:00:00+02' + i * interval '1 day', timestamptz '2025-08-30 12:00:00+02'
+    FROM generate_series(1, 10) i;
 INSERT INTO public.recipe_corrections_log (id) SELECT i FROM generate_series(1, 114) i;
 INSERT INTO public.recipe_conversations (id) SELECT i FROM generate_series(1, 10) i;
 INSERT INTO cron.job (jobname, schedule, command) VALUES
