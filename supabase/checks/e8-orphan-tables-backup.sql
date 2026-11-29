@@ -6,9 +6,15 @@
 -- It holds, for the 22 relations of supabase/checks/e8-orphan-tables-survey.sql:
 -- - data: the rows of the 20 tables, as jsonb, ordered by their text; "md5" is md5 of
 --   that array's text: recomputed after a restore, an equal md5 means equal rows;
--- - the structure to rebuild them without the original migrations: columns, constraints,
---   indexes, triggers, row level security, policies, grants, owned sequences, comment,
---   view definitions; and the 9 G functions (definition, grants).
+-- - the structure to rebuild them without the original migrations: columns (collation,
+--   comment), constraints, indexes, triggers and their state, row level security, policies,
+--   grants, owned sequences and their grants, storage options, replica identity, Realtime
+--   publications, comments (also of constraints, indexes, triggers, policies), view
+--   definitions; and the 9 G functions (definition, grants, comment);
+-- - uncovered: what exists on a relation and the restore does not rebuild (statistics targets,
+--   storage, compression and grants of a column, extended statistics, rules, inheritance,
+--   security labels, unlogged table, tablespace, options of the toast table). Null everywhere:
+--   the restore is complete.
 -- scripts/e8-backup-trial.py restores it into a disposable local database and checks it.
 -- search_path is empty and TimeZone UTC for this transaction only: every definition is
 -- schema-qualified and every timestamp rendered the same way.
@@ -60,7 +66,7 @@ data(name, rows) AS (
 ),
 relations AS (
   SELECT t.grp, t.name, c.oid, c.relkind, c.relispopulated, c.relrowsecurity, c.relforcerowsecurity,
-    c.relowner, c.relacl, d.rows
+    c.relowner, c.relacl, c.reloptions, c.relreplident, c.relpersistence, c.reltablespace, c.reltoastrelid, d.rows
   FROM targets t
   JOIN pg_class c ON c.oid = to_regclass('public.' || t.name)
   LEFT JOIN data d ON d.name = t.name
@@ -80,17 +86,25 @@ relation_entries AS (
     'comment', obj_description(r.oid, 'pg_class'),
     'populated', CASE WHEN r.relkind = 'm' THEN r.relispopulated END,
     'definition', CASE WHEN r.relkind IN ('v', 'm') THEN pg_get_viewdef(r.oid, true) END,
+    'options', to_json(r.reloptions),
+    'replica_identity', CASE WHEN r.relkind = 'r' AND r.relreplident <> 'd' THEN r.relreplident::text END,
+    'replica_index', (SELECT ic.relname::text FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
+      WHERE i.indrelid = r.oid AND i.indisreplident),
     'columns', (SELECT json_agg(json_build_object(
         'name', a.attname, 'type', format_type(a.atttypid, a.atttypmod), 'not_null', a.attnotnull,
         'default', pg_get_expr(ad.adbin, ad.adrelid),
-        'identity', nullif(a.attidentity::text, ''), 'generated', nullif(a.attgenerated::text, '')) ORDER BY a.attnum)
-      FROM pg_attribute a LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+        'identity', nullif(a.attidentity::text, ''), 'generated', nullif(a.attgenerated::text, ''),
+        'collation', CASE WHEN a.attcollation <> ty.typcollation THEN a.attcollation::regcollation::text END,
+        'comment', col_description(r.oid, a.attnum)) ORDER BY a.attnum)
+      FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
+      LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
       WHERE a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped),
     'sequences', (SELECT json_agg(json_build_object(
         'name', s.oid::regclass::text, 'column', a.attname, 'identity', d.deptype = 'i',
         'data_type', q.data_type::text, 'start', q.start_value, 'increment', q.increment_by,
         'min', q.min_value, 'max', q.max_value, 'cache', q.cache_size, 'cycle', q.cycle,
-        'last_value', q.last_value) ORDER BY s.relname)
+        'last_value', q.last_value, 'owner', s.relowner::regrole::text, 'acl', to_json(s.relacl::text[]))
+        ORDER BY s.relname)
       FROM pg_depend d
       JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S'
       JOIN pg_namespace sn ON sn.oid = s.relnamespace
@@ -106,10 +120,42 @@ relation_entries AS (
         WHERE c.conrelid = r.oid AND c.conindid = i.indexrelid AND c.contype IN ('p', 'u', 'x'))),
     'triggers', (SELECT json_agg(pg_get_triggerdef(g.oid) ORDER BY g.tgname)
       FROM pg_trigger g WHERE g.tgrelid = r.oid AND NOT g.tgisinternal),
+    'trigger_states', (SELECT json_agg(json_build_object('name', g.tgname, 'enabled', g.tgenabled::text) ORDER BY g.tgname)
+      FROM pg_trigger g WHERE g.tgrelid = r.oid AND NOT g.tgisinternal AND g.tgenabled <> 'O'),
+    'publications', (SELECT json_agg(p.pubname::text ORDER BY p.pubname)
+      FROM pg_publication_rel pr JOIN pg_publication p ON p.oid = pr.prpubid WHERE pr.prrelid = r.oid),
+    'object_comments', (SELECT json_agg(json_build_object('kind', x.kind, 'name', x.name, 'comment', x.comment)
+        ORDER BY x.kind, x.name)
+      FROM (SELECT 'constraint' AS kind, c.conname::text AS name, obj_description(c.oid, 'pg_constraint') AS comment
+            FROM pg_constraint c WHERE c.conrelid = r.oid
+            UNION ALL SELECT 'index', ic.relname::text, obj_description(i.indexrelid, 'pg_class')
+            FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = r.oid
+            UNION ALL SELECT 'trigger', g.tgname::text, obj_description(g.oid, 'pg_trigger')
+            FROM pg_trigger g WHERE g.tgrelid = r.oid AND NOT g.tgisinternal
+            UNION ALL SELECT 'policy', pl.polname::text, obj_description(pl.oid, 'pg_policy')
+            FROM pg_policy pl WHERE pl.polrelid = r.oid) x
+      WHERE x.comment IS NOT NULL),
     'policies', (SELECT json_agg(json_build_object(
         'name', p.policyname, 'permissive', p.permissive, 'command', p.cmd, 'roles', p.roles,
         'using', p.qual, 'with_check', p.with_check) ORDER BY p.policyname)
       FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = r.name),
+    'uncovered', (SELECT json_agg(u.entry ORDER BY u.entry) FROM (
+        SELECT 'column ' || a.attname || ': ' || x.what AS entry
+        FROM pg_attribute a JOIN pg_type ty ON ty.oid = a.atttypid
+        CROSS JOIN LATERAL (VALUES
+          (coalesce(a.attstattarget, -1) <> -1, 'statistics target'),
+          (a.attstorage <> ty.typstorage, 'storage'),
+          (a.attcompression::text <> '', 'compression'),
+          (a.attacl IS NOT NULL, 'column grants')) x(found, what)
+        WHERE a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped AND x.found
+        UNION ALL SELECT 'extended statistics ' || s.stxname FROM pg_statistic_ext s WHERE s.stxrelid = r.oid
+        UNION ALL SELECT 'rule ' || w.rulename FROM pg_rewrite w WHERE w.ev_class = r.oid AND w.rulename <> '_RETURN'
+        UNION ALL SELECT 'inheritance' FROM pg_inherits h WHERE r.oid IN (h.inhrelid, h.inhparent)
+        UNION ALL SELECT 'security label ' || l.provider FROM pg_seclabel l
+          WHERE l.classoid = 'pg_class'::regclass AND l.objoid = r.oid
+        UNION ALL SELECT 'unlogged' WHERE r.relpersistence = 'u'
+        UNION ALL SELECT 'tablespace' WHERE r.reltablespace <> 0
+        UNION ALL SELECT 'toast options' FROM pg_class tc WHERE tc.oid = r.reltoastrelid AND tc.reloptions IS NOT NULL) u),
     'data', r.rows
   ) AS entry
   FROM relations r
@@ -118,6 +164,7 @@ function_entries AS (
   SELECT t.grp, p.oid::regprocedure::text AS signature, json_build_object(
     'group', t.grp, 'name', t.name, 'signature', p.oid::regprocedure::text,
     'owner', p.proowner::regrole::text, 'acl', to_json(p.proacl::text[]),
+    'comment', obj_description(p.oid, 'pg_proc'),
     'definition', pg_get_functiondef(p.oid)) AS entry
   FROM function_targets t
   JOIN pg_proc p ON p.proname = t.name
@@ -125,6 +172,7 @@ function_entries AS (
 )
 SELECT json_build_object(
   'backup', 'V11-06 E8 G1-G6',
+  'format', 2,
   'read_only', current_setting('transaction_read_only')::boolean,
   'search_path', current_setting('search_path'),
   'timezone', current_setting('TimeZone'),

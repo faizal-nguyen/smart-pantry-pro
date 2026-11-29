@@ -357,6 +357,20 @@ def dependencies(report):
     check("only G tables in Realtime", report["realtime"] == ["supabase_realtime:panic_events"])
 
 
+def unquoted_capitals():
+    """PostgreSQL folds unquoted names to lower case: the text searches do too."""
+    run("""
+      INSERT INTO cron.job (jobname, schedule, command) VALUES ('capitals', '0 3 * * *', 'SELECT Public.CLEANUP_OLD_DATA();');
+      CREATE FUNCTION public.kept_capitals() RETURNS bigint LANGUAGE sql AS $$ SELECT count(*) FROM PUBLIC.Families $$;
+    """)
+    report = survey()
+    run("DELETE FROM cron.job WHERE jobname = 'capitals'; DROP FUNCTION public.kept_capitals();")
+    check("a cron job naming a G object in capitals",
+          [job["jobname"] for job in report["cron_jobs"]] == ["cleanup-old-data", "capitals"])
+    check("a body naming a G object in capitals", by(report["citing_functions"], "function").get("kept_capitals()") == {
+        "function": "kept_capitals()", "in_g": False, "cites": ["families"]})
+
+
 def read_only():
     statement_by_statement = survey(one_query=False)
     check("statement by statement the transaction is not read-only, and says so",
@@ -393,6 +407,7 @@ def main():
         report = key_functions_match_the_repository()
         inventory(report)
         dependencies(report)
+        unquoted_capitals()
         read_only()
         run(REMOVE_BLOCKING)
         check("without them nothing blocks", survey()["blocking_dependents"] is None)

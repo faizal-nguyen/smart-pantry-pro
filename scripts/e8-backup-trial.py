@@ -3,13 +3,23 @@
 
     python3 scripts/e8-backup-trial.py <backup.json>                     # restore trial, report
     python3 scripts/e8-backup-trial.py <backup.json> --sql [G1 ...]      # restore SQL (of these groups)
+    python3 scripts/e8-backup-trial.py <backup.json> --sql G6 --not-valid # same, keys outside not validated
     python3 scripts/e8-backup-trial.py <backup.json> --apply <file.sql>... # trial, then these migrations
 
 The trial rebuilds the relations and functions of the backup in a disposable local database,
-from the backup alone, reloads the rows, runs the backup query again on the result and compares:
-rows, md5 of the rows, columns, constraints, indexes, triggers, policies, grants, sequences,
-definitions. With --apply, it then runs each migration twice on that copy of production and
-reports what remains. Exit code 0 only when everything matches (and nothing remains).
+from the backup alone, reloads the rows, runs the backup query again on the result and compares
+everything the backup holds: rows, md5 of the rows, columns (collation, comment), constraints,
+indexes, triggers and their state, row level security, policies, grants, sequences and their
+grants, storage options, replica identity, publications, comments, definitions. What the backup
+lists under "uncovered" (the restore does not rebuild it) makes the trial fail. With --apply, it
+first compares the migrations' guards with the backup's rows and md5, then runs each migration
+twice on that copy of production and reports what remains. Exit code 0 only when everything
+matches (and nothing remains).
+
+--not-valid: a row restored from the backup may cite a recipe or an account deleted since the
+DROP. Its foreign key then refuses the whole restore; with --not-valid the keys to tables outside
+the backup are added NOT VALID: every row comes back, new rows are checked, and
+ALTER TABLE ... VALIDATE CONSTRAINT works once the citing rows are dealt with.
 
 The restore SQL needs what the G objects reference outside G1-G6 (auth.users, public.recipes,
 the shared trigger functions, auth.uid(), the roles, uuid-ossp in schema extensions). The trial
@@ -33,6 +43,7 @@ SOCKET = "/private/tmp/smart-grocery-v10-pg"
 PORT = "55438"
 BACKUP_QUERY = ROOT / "supabase/checks/e8-orphan-tables-backup.sql"
 MARKER = "V11-06 E8 G1-G6"
+FORMAT = 2  # format 1 (the first backup of 2026-11-29) lacks options, states and comments
 PRIVILEGES = {"r": "SELECT", "a": "INSERT", "w": "UPDATE", "d": "DELETE", "D": "TRUNCATE", "x": "REFERENCES",
               "t": "TRIGGER", "m": "MAINTAIN", "X": "EXECUTE", "U": "USAGE"}
 # Roles that Supabase grants by default on every new object: revoked before the backup's grants.
@@ -43,7 +54,12 @@ TRIGGER_FUNCTION = re.compile(r"EXECUTE (?:FUNCTION|PROCEDURE) ([\w.\"]+)\(")
 # policies of recipe_price_estimates read recipes.user_id and recipes.is_public).
 STAND_IN_COLUMNS = {"public.recipes": ("user_id uuid", "is_public boolean DEFAULT false")}
 COMPARED = ("kind", "rows", "md5", "row_level_security", "force_row_level_security", "comment", "populated",
-            "definition", "columns", "sequences", "constraints", "indexes", "triggers", "policies")
+            "definition", "options", "replica_identity", "replica_index", "columns", "constraints", "indexes",
+            "triggers", "trigger_states", "policies", "publications", "object_comments", "uncovered")
+TRIGGER_STATES = {"D": "DISABLE TRIGGER", "R": "ENABLE REPLICA TRIGGER", "A": "ENABLE ALWAYS TRIGGER"}
+REPLICA_IDENTITIES = {"f": "FULL", "n": "NOTHING"}
+# A row of a migration guard: (table, rows, md5) of the backup of 2026-11-29.
+GUARD = re.compile(r"\('(\w+)', (\d+), '([0-9a-f]{32})'\)")
 
 
 def load(path):
@@ -115,6 +131,8 @@ def sequence_options(seq):
 
 def column_sql(column, sequences):
     sql = f"{ident(column['name'])} {column['type']}"
+    if column.get("collation"):
+        sql += f" COLLATE {column['collation']}"
     if column["generated"]:
         sql += f" GENERATED ALWAYS AS ({column['default']}) STORED"
     elif column["identity"]:
@@ -126,10 +144,33 @@ def column_sql(column, sequences):
     return sql + (" NOT NULL" if column["not_null"] else "")
 
 
-def restore_sql(backup, ignored=frozenset(), groups=None):
+def with_options(relation):
+    return f" WITH ({', '.join(relation['options'])})" if relation.get("options") else ""
+
+
+def comment_statements(relation, name):
+    out = []
+    if relation["comment"] is not None:
+        kind = {"table": "TABLE", "view": "VIEW", "materialized view": "MATERIALIZED VIEW"}[relation["kind"]]
+        out.append(f"COMMENT ON {kind} {name} IS {literal(relation['comment'])};")
+    for column in relation["columns"] or []:
+        if column.get("comment") is not None:
+            out.append(f"COMMENT ON COLUMN {name}.{ident(column['name'])} IS {literal(column['comment'])};")
+    for item in relation.get("object_comments") or []:
+        target = {"constraint": f"CONSTRAINT {ident(item['name'])} ON {name}",
+                  "index": f"INDEX public.{ident(item['name'])}",
+                  "trigger": f"TRIGGER {ident(item['name'])} ON {name}",
+                  "policy": f"POLICY {ident(item['name'])} ON {name}"}[item["kind"]]
+        out.append(f"COMMENT ON {target} IS {literal(item['comment'])};")
+    return out
+
+
+def restore_sql(backup, ignored=frozenset(), groups=None, outside_keys_not_valid=False):
     """Plain SQL rebuilding the backup's relations, rows and functions, in one transaction.
     ignored: privilege letters the target server does not know (MAINTAIN before PostgreSQL 17).
-    groups: only these groups (the groups are independent: no key, policy or view joins two)."""
+    groups: only these groups (the groups are independent: no key, policy or view joins two).
+    outside_keys_not_valid: foreign keys to tables outside the backup are added NOT VALID."""
+    names = {f"public.{r['name']}" for r in backup["relations"]}
     relations = [r for r in backup["relations"] if not groups or r["group"] in groups]
     functions = [f for f in backup["functions"] or [] if not groups or f["group"] in groups]
     tables = [r for r in relations if r["kind"] == "table"]
@@ -142,7 +183,8 @@ def restore_sql(backup, ignored=frozenset(), groups=None):
     for table in tables:
         name = f"public.{ident(table['name'])}"
         sequences = table["sequences"] or []
-        out.append(f"CREATE TABLE {name} ({', '.join(column_sql(c, sequences) for c in table['columns'])});")
+        out.append(f"CREATE TABLE {name} ({', '.join(column_sql(c, sequences) for c in table['columns'])})"
+                   f"{with_options(table)};")
         for seq in table["sequences"] or []:
             if not seq["identity"]:
                 out.append(f"ALTER SEQUENCE {seq['name']} OWNED BY {name}.{ident(seq['column'])};")
@@ -163,22 +205,31 @@ def restore_sql(backup, ignored=frozenset(), groups=None):
         for table in tables:
             for constraint in table["constraints"] or []:
                 if (constraint["type"] == "f") == foreign:
+                    target = FOREIGN_KEY.search(constraint["definition"]) if foreign else None
+                    outside = target is not None and target.group(2) not in names
+                    not_valid = " NOT VALID" if outside and outside_keys_not_valid else ""
                     out.append(f"ALTER TABLE public.{ident(table['name'])} ADD CONSTRAINT {ident(constraint['name'])} "
-                               f"{constraint['definition']};")
+                               f"{constraint['definition']}{not_valid};")
     for view in views:
         definition = view["definition"].rstrip().rstrip(";")
         if view["kind"] == "view":
-            out.append(f"CREATE VIEW public.{ident(view['name'])} AS {definition};")
+            out.append(f"CREATE VIEW public.{ident(view['name'])}{with_options(view)} AS {definition};")
         else:
-            out.append(f"CREATE MATERIALIZED VIEW public.{ident(view['name'])} AS {definition} "
+            out.append(f"CREATE MATERIALIZED VIEW public.{ident(view['name'])}{with_options(view)} AS {definition} "
                        f"WITH {'DATA' if view['populated'] else 'NO DATA'};")
     for relation in relations:
         out.extend(f"{index};" for index in relation["indexes"] or [])
+        identity = relation.get("replica_identity")
+        if identity:
+            how = REPLICA_IDENTITIES.get(identity) or f"USING INDEX {ident(relation['replica_index'])}"
+            out.append(f"ALTER TABLE public.{ident(relation['name'])} REPLICA IDENTITY {how};")
     for function in functions:
         out.append(function["definition"].rstrip() + ";")
     for relation in relations:
         name = f"public.{ident(relation['name'])}"
         out.extend(f"{trigger};" for trigger in relation["triggers"] or [])
+        out.extend(f"ALTER TABLE {name} {TRIGGER_STATES[state['enabled']]} {ident(state['name'])};"
+                   for state in relation.get("trigger_states") or [])
         if relation["row_level_security"]:
             out.append(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY;")
         if relation["force_row_level_security"]:
@@ -191,11 +242,16 @@ def restore_sql(backup, ignored=frozenset(), groups=None):
             if policy["with_check"] is not None:
                 sql += f" WITH CHECK ({policy['with_check']})"
             out.append(sql + ";")
-        if relation["comment"] is not None:
-            kind = {"table": "TABLE", "view": "VIEW", "materialized view": "MATERIALIZED VIEW"}[relation["kind"]]
-            out.append(f"COMMENT ON {kind} {name} IS {literal(relation['comment'])};")
+        out.extend(comment_statements(relation, name))
         out.extend(grant_statements(relation["acl"], relation["owner"], f"TABLE {name}", ignored))
+        for seq in relation["sequences"] or []:
+            if "acl" in seq:
+                out.extend(grant_statements(seq["acl"], seq["owner"], f"SEQUENCE {seq['name']}", ignored))
+        out.extend(f"ALTER PUBLICATION {ident(publication)} ADD TABLE {name};"
+                   for publication in relation.get("publications") or [])
     for function in functions:
+        if function.get("comment") is not None:
+            out.append(f"COMMENT ON FUNCTION {function['signature']} IS {literal(function['comment'])};")
         out.extend(grant_statements(function["acl"], function["owner"], f"FUNCTION {function['signature']}", ignored))
     out.append("COMMIT;")
     return "\n".join(out) + "\n"
@@ -222,6 +278,9 @@ def stand_ins(backup):
         "CREATE OR REPLACE FUNCTION auth.email() RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULL::text $$;",
         "CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{}'::jsonb $$;",
     ]
+    publications = sorted({p for r in backup["relations"] for p in r.get("publications") or []})
+    out += [f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = {literal(name)}) THEN "
+            f"CREATE PUBLICATION {ident(name)}; END IF; END $$;" for name in publications]
     names = {f"public.{r['name']}" for r in backup["relations"]}
     for relation in backup["relations"]:
         types = {c["name"]: c["type"] for c in relation["columns"] or []}
@@ -289,6 +348,10 @@ def normalized(entry, ignored):
     compared = {key: rewritten(entry[key]) if key not in ("md5", "rows") else entry[key]
                 for key in COMPARED if key in entry}
     compared["grants"] = acl_items(entry["acl"], entry["owner"], ignored)
+    # Owners differ between production (postgres) and the trial: grants compared without them.
+    compared["sequences"] = [{**{k: v for k, v in seq.items() if k not in ("acl", "owner")},
+                              "grants": acl_items(seq.get("acl"), seq.get("owner"), ignored)}
+                             for seq in entry.get("sequences") or []]
     return compared
 
 
@@ -334,6 +397,33 @@ def unknown_privileges(database="postgres"):
     """Privilege letters the local server does not know: MAINTAIN ('m') before PostgreSQL 17."""
     version = int(psql(database, sql="SHOW server_version_num;").strip())
     return frozenset("m") if version < 170000 else frozenset()
+
+
+def guard_values(text):
+    """{table: (rows, md5)} of a migration's guard."""
+    return {table: (int(rows), md5) for table, rows, md5 in GUARD.findall(text)}
+
+
+def fit_guards(text, backup):
+    """The migration with its guards set to this backup's rows and md5 (the tests' fixtures)."""
+    tables = {r["name"]: r for r in backup["relations"] if r["kind"] == "table"}
+
+    def fitted(match):
+        table = tables.get(match.group(1))
+        return f"('{match.group(1)}', {table['rows']}, '{table['md5']}')" if table else match.group(0)
+    return GUARD.sub(fitted, text)
+
+
+def guard_mismatches(backup, migrations):
+    """(migration, table, (rows, md5) in its guard, (rows, md5) in the backup) where they differ."""
+    tables = {r["name"]: (r["rows"], r["md5"]) for r in backup["relations"] if r["kind"] == "table"}
+    return [(Path(path).name, table, expected, tables.get(table))
+            for path in migrations for table, expected in guard_values(Path(path).read_text()).items()
+            if tables.get(table) != expected]
+
+
+def uncovered(backup):
+    return [f"{r['name']}: {entry}" for r in backup["relations"] for entry in r.get("uncovered") or []]
 
 
 class Trial(NamedTuple):
@@ -383,6 +473,8 @@ def arguments(argv):
     mode.add_argument("--sql", nargs="*", metavar="GROUP", help="print the restore SQL (of these groups only)")
     mode.add_argument("--apply", nargs="+", metavar="MIGRATION", type=Path,
                       help="after the trial, run these migrations twice each and report what is left")
+    parser.add_argument("--not-valid", action="store_true",
+                        help="with --sql: add the foreign keys to tables outside the backup NOT VALID")
     return parser.parse_args(argv[1:])
 
 
@@ -394,8 +486,19 @@ def main(argv):
         if unknown:
             print(f"unknown groups: {', '.join(unknown)}", file=sys.stderr)
             return 2
-        sys.stdout.write(restore_sql(backup, groups=set(args.sql)))
+        sys.stdout.write(restore_sql(backup, groups=set(args.sql), outside_keys_not_valid=args.not_valid))
         return 0
+    if backup.get("format") != FORMAT:
+        print("backup taken with an earlier version of supabase/checks/e8-orphan-tables-backup.sql: it lacks "
+              "options, trigger states and comments; run the query again (--sql still restores it)")
+        return 2
+    if args.apply:
+        mismatches = guard_mismatches(backup, args.apply)
+        if mismatches:
+            print("guards that do not match this backup (rows, md5), nothing applied:")
+            for migration, table, expected, found in mismatches:
+                print(f"  {migration} {table}: guard {expected}, backup {found}")
+            return 1
     restored, differences, ignored, left = trial(backup, args.apply or ())
     tables = [r for r in backup["relations"] if r["kind"] == "table"]
     print(f"backup taken at {backup['taken_at']} (PostgreSQL {backup['server_version']}), read-only: {backup['read_only']}")
@@ -413,6 +516,11 @@ def main(argv):
             after = next(r for r in restored["relations"] if r["name"] == table["name"])
             same = "same md5" if after["md5"] == table["md5"] else "MD5 DIFFERS"
             print(f"  {table['group']} {table['name']}: {table['rows']} -> {after['rows']} rows, {same}")
+    missing = uncovered(backup)
+    if missing:
+        print("not rebuilt by the restore (the backup lists them under uncovered):")
+        for entry in missing:
+            print(f"  {entry}")
     if differences:
         print("restore differs from the backup:")
         for name, detail in sorted(differences.items()):
@@ -421,6 +529,7 @@ def main(argv):
     print("restore identical to the backup")
     if left is None:
         return 0
+    print(f"guards of the {len(args.apply)} migrations: the rows and md5 of this backup")
     print(f"after {len(args.apply)} migrations, each run twice: {len(left['relations'])} of "
           f"{len(backup['relations'])} relations and {len(left['functions'])} of {len(backup['functions'] or [])} "
           f"functions left; recipes stand-in rows {left['recipes'][0]} -> {left['recipes'][1]}")

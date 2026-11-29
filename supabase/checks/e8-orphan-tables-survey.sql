@@ -119,13 +119,14 @@ triggers AS (
   WHERE NOT g.tgisinternal
     AND (g.tgrelid IN (SELECT oid FROM relation_oids) OR g.tgfoid IN (SELECT oid FROM function_oids))
 ),
--- Bodies that name a G object (plpgsql and plain SQL bodies record no dependency).
+-- Bodies that name a G object (plpgsql and plain SQL bodies record no dependency). The text
+-- searches ignore case: PostgreSQL folds unquoted names to lower case.
 citing AS (
   SELECT p.oid::regprocedure::text AS function, p.oid IN (SELECT oid FROM function_oids) AS in_g,
     json_agg(DISTINCT x.name ORDER BY x.name) AS cites
   FROM pg_proc p
   JOIN pg_namespace s ON s.oid = p.pronamespace
-  JOIN target_names x ON p.prosrc ~ ('\m' || x.name || '\M') AND NOT (s.nspname = 'public' AND p.proname = x.name)
+  JOIN target_names x ON p.prosrc ~* ('\m' || x.name || '\M') AND NOT (s.nspname = 'public' AND p.proname = x.name)
   WHERE s.nspname NOT IN ('pg_catalog', 'information_schema')
     AND NOT EXISTS (SELECT 1 FROM pg_depend e
       WHERE e.classid = 'pg_proc'::regclass::oid AND e.objid = p.oid AND e.deptype = 'e')
@@ -133,7 +134,7 @@ citing AS (
 ),
 cron_jobs AS (
   SELECT j.jobid, j.jobname, j.schedule, j.active, j.command FROM cron.job j
-  WHERE EXISTS (SELECT 1 FROM target_names x WHERE j.command ~ ('\m' || x.name || '\M'))
+  WHERE EXISTS (SELECT 1 FROM target_names x WHERE j.command ~* ('\m' || x.name || '\M'))
 ),
 realtime AS (
   SELECT p.pubname || ':' || p.tablename AS entry FROM pg_publication_tables p
@@ -142,7 +143,7 @@ realtime AS (
 keys AS (
   SELECT k.signature, k.repo_migration, p.oid IS NOT NULL AS present, md5(p.prosrc) AS prod_md5,
     md5(p.prosrc) = k.repo_md5 AS same_as_repo,
-    (SELECT json_agg(x.name ORDER BY x.name) FROM target_names x WHERE p.prosrc ~ ('\m' || x.name || '\M')) AS cites
+    (SELECT json_agg(x.name ORDER BY x.name) FROM target_names x WHERE p.prosrc ~* ('\m' || x.name || '\M')) AS cites
   FROM key_targets k LEFT JOIN pg_proc p ON p.oid = to_regprocedure(k.signature)
 ),
 key_overloads AS (
