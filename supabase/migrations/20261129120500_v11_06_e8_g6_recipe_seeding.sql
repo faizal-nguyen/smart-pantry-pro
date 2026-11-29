@@ -6,30 +6,42 @@
 -- nothing outside G1-G6 depends on them. These 120 rows and the structure are in the backup of
 -- 2026-11-29, restored on trial with the same md5 (scripts/e8-backup-trial.py).
 --
--- The guard stops on a cron job that calls one of these, and if a table holds more rows than at
--- the survey: they would not be in the backup. The view reads api_usage_tracking and goes first; the trigger function goes after its
--- table. recipes keep their rows: the foreign key goes from the estimates to the recipes. No
--- CASCADE: an object that depends on one of these stops the migration and nothing is dropped.
--- Idempotent. Production order: G1, G3, G4, G2, G5, G6.
+-- The guard compares each table with the backup, by row count and md5 of the rows computed as
+-- the backup does: a row added, changed or removed since would be lost, so it stops. It locks
+-- each table until COMMIT, so nothing is written between the comparison and the DROP. It also
+-- stops on a cron job that names one of these objects, in any case. No CASCADE: an object that
+-- depends on one of these stops the migration and nothing is dropped.
+-- The view reads api_usage_tracking and goes first; the trigger function goes after its table.
+-- recipes keep their rows: the foreign key goes from the estimates to the recipes.
+-- Idempotent. Production order: G1, G3, G4, G2, G5, G6 (independent groups). If it stops in the
+-- SQL editor, run ROLLBACK; before anything else.
 -- Rollback: python3 scripts/e8-backup-trial.py <backup> --sql G6, run in the SQL editor.
 BEGIN;
 
 DO $$
-DECLARE v_table text; v_max bigint; v_rows bigint; v_jobs text;
+DECLARE v_table text; v_rows bigint; v_md5 text; v_found_rows bigint; v_found_md5 text; v_jobs text;
 BEGIN
-  FOR v_table, v_max IN SELECT * FROM (VALUES ('allergen_translations', 16), ('translation_cache', 76),
-      ('api_usage_tracking', 11), ('recipe_price_estimates', 17)) AS t(name, max_rows) LOOP
+  -- Rows rendered as by supabase/checks/e8-orphan-tables-backup.sql: timestamps in UTC (for this
+  -- transaction only). Rows and md5 of the backup of 2026-11-29.
+  PERFORM set_config('TimeZone', 'UTC', true);
+  FOR v_table, v_rows, v_md5 IN SELECT * FROM (VALUES
+      ('allergen_translations', 16, '9341e91ccfa07e6d87a14d8ca35dd40c'),
+      ('translation_cache', 76, '83055efd6c274f2ce91187431fdac6ff'),
+      ('api_usage_tracking', 11, 'ee8563800059bf714621db85d39b368d'),
+      ('recipe_price_estimates', 17, '01a7df1c0e925352a0e52a41f9e81592')) AS t(name, row_count, md5) LOOP
     IF to_regclass('public.' || v_table) IS NOT NULL THEN
-      EXECUTE format('SELECT count(*) FROM public.%I', v_table) INTO v_rows;
-      IF v_rows > v_max THEN
-        RAISE EXCEPTION 'E8 G6: public.% has % rows, % at the survey of 2026-11-29: they are not in the backup',
-          v_table, v_rows, v_max;
+      EXECUTE format('LOCK TABLE public.%I IN ACCESS EXCLUSIVE MODE', v_table);
+      EXECUTE format('SELECT count(*), md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), ''[]'')::text) FROM public.%I t',
+        v_table) INTO v_found_rows, v_found_md5;
+      IF v_found_rows <> v_rows OR v_found_md5 <> v_md5 THEN
+        RAISE EXCEPTION 'E8 G6: public.% does not match the backup of 2026-11-29 (% rows, md5 %; in the backup: % rows, md5 %): take a new backup first',
+          v_table, v_found_rows, v_found_md5, v_rows, v_md5;
       END IF;
     END IF;
   END LOOP;
   -- A cron job is no dependency: it would fail at each run once these are gone.
   IF to_regclass('cron.job') IS NOT NULL THEN
-    EXECUTE 'SELECT string_agg(coalesce(jobname, jobid::text), '', '' ORDER BY jobid) FROM cron.job WHERE command ~ $1'
+    EXECUTE 'SELECT string_agg(coalesce(jobname, jobid::text), '', '' ORDER BY jobid) FROM cron.job WHERE command ~* $1'
       INTO v_jobs USING '\m(api_cost_monitoring|allergen_translations|translation_cache|api_usage_tracking|recipe_price_estimates|detect_allergens|estimate_api_cost|update_recipe_price_estimates_updated_at)\M';
     IF v_jobs IS NOT NULL THEN
       RAISE EXCEPTION 'E8 G6: cron jobs call these objects (%): unschedule them first', v_jobs;

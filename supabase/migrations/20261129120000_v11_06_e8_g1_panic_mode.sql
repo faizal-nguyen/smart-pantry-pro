@@ -5,29 +5,43 @@
 -- structure are in the backup of 2026-11-29 (supabase/checks/e8-orphan-tables-backup.sql),
 -- restored on trial (scripts/e8-backup-trial.py).
 --
--- The guard stops on a cron job that calls one of these, and if a table holds more rows than at
--- the survey: they would not be in the backup. No CASCADE: an object that depends on one of
--- these stops the migration and nothing is dropped. The triggers go with their tables; update_updated_at_column serves 16 other tables
--- and stays. Idempotent. Production order: G1, G3, G4, G2, G5, G6 (independent groups).
+-- The guard compares each table with the backup, by row count and md5 of the rows computed as
+-- the backup does: a row added, changed or removed since would be lost, so it stops. It locks
+-- each table until COMMIT, so nothing is written between the comparison and the DROP. It also
+-- stops on a cron job that names one of these objects, in any case. No CASCADE: an object that
+-- depends on one of these stops the migration and nothing is dropped.
+-- The triggers go with their tables; update_updated_at_column serves 16 other tables and
+-- stays.
+-- Idempotent. Production order: G1, G3, G4, G2, G5, G6 (independent groups). If it stops in the
+-- SQL editor, run ROLLBACK; before anything else.
 -- Rollback: python3 scripts/e8-backup-trial.py <backup> --sql G1, run in the SQL editor.
 BEGIN;
 
 DO $$
-DECLARE v_table text; v_max bigint; v_rows bigint; v_jobs text;
+DECLARE v_table text; v_rows bigint; v_md5 text; v_found_rows bigint; v_found_md5 text; v_jobs text;
 BEGIN
-  FOR v_table, v_max IN SELECT * FROM (VALUES ('panic_events', 0), ('pre_computed_solutions', 0),
-      ('panic_preferences', 0), ('quick_action_shortcuts', 0), ('quick_actions_usage', 0)) AS t(name, max_rows) LOOP
+  -- Rows rendered as by supabase/checks/e8-orphan-tables-backup.sql: timestamps in UTC (for this
+  -- transaction only). Rows and md5 of the backup of 2026-11-29.
+  PERFORM set_config('TimeZone', 'UTC', true);
+  FOR v_table, v_rows, v_md5 IN SELECT * FROM (VALUES
+      ('panic_events', 0, 'd751713988987e9331980363e24189ce'),
+      ('pre_computed_solutions', 0, 'd751713988987e9331980363e24189ce'),
+      ('panic_preferences', 0, 'd751713988987e9331980363e24189ce'),
+      ('quick_action_shortcuts', 0, 'd751713988987e9331980363e24189ce'),
+      ('quick_actions_usage', 0, 'd751713988987e9331980363e24189ce')) AS t(name, row_count, md5) LOOP
     IF to_regclass('public.' || v_table) IS NOT NULL THEN
-      EXECUTE format('SELECT count(*) FROM public.%I', v_table) INTO v_rows;
-      IF v_rows > v_max THEN
-        RAISE EXCEPTION 'E8 G1: public.% has % rows, % at the survey of 2026-11-29: they are not in the backup',
-          v_table, v_rows, v_max;
+      EXECUTE format('LOCK TABLE public.%I IN ACCESS EXCLUSIVE MODE', v_table);
+      EXECUTE format('SELECT count(*), md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), ''[]'')::text) FROM public.%I t',
+        v_table) INTO v_found_rows, v_found_md5;
+      IF v_found_rows <> v_rows OR v_found_md5 <> v_md5 THEN
+        RAISE EXCEPTION 'E8 G1: public.% does not match the backup of 2026-11-29 (% rows, md5 %; in the backup: % rows, md5 %): take a new backup first',
+          v_table, v_found_rows, v_found_md5, v_rows, v_md5;
       END IF;
     END IF;
   END LOOP;
   -- A cron job is no dependency: it would fail at each run once these are gone.
   IF to_regclass('cron.job') IS NOT NULL THEN
-    EXECUTE 'SELECT string_agg(coalesce(jobname, jobid::text), '', '' ORDER BY jobid) FROM cron.job WHERE command ~ $1'
+    EXECUTE 'SELECT string_agg(coalesce(jobname, jobid::text), '', '' ORDER BY jobid) FROM cron.job WHERE command ~* $1'
       INTO v_jobs USING '\m(panic_analytics_daily|panic_events|pre_computed_solutions|panic_preferences|quick_action_shortcuts|quick_actions_usage|cleanup_expired_solutions|increment_solution_access|get_user_panic_patterns|refresh_panic_analytics)\M';
     IF v_jobs IS NOT NULL THEN
       RAISE EXCEPTION 'E8 G1: cron jobs call these objects (%): unschedule them first', v_jobs;

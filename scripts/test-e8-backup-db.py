@@ -5,9 +5,13 @@ scripts/e8-backup-trial.py (V11-06 E8), in disposable local databases.
 Source: the fixture of test-e8-orphan-tables-db.py (realistic columns and awkward values in the
 five tables that hold rows), completed with what the backup must also carry: an identity column,
 a generated column, a used serial sequence, an index on a materialized view, forced row level
-security, policies, comments, grants with and without grant option, a revoked function grant.
-The backup is copied as the Supabase SQL editor does, restored by the trial into another
-database, backed up again: both must match. A changed or a missing row must be caught.
+security, policies, comments (of tables, views, columns, functions, constraints, indexes,
+triggers, policies), grants with and without grant option, a revoked function grant, a granted
+sequence, a column collation, storage options (a security_invoker view), a replica identity, a
+disabled trigger, Realtime. The backup is copied as the Supabase SQL editor does, restored by the
+trial into another database, backed up again: both must match. A changed or a missing row must
+be caught; what the restore cannot rebuild is named; the migrations' guards are compared with
+the backup; a recipe deleted after G6 leaves the foreign key to be restored NOT VALID.
 """
 import copy
 import importlib.util
@@ -66,6 +70,31 @@ GRANT ALL ON public.translation_cache TO service_role;
 GRANT SELECT ON public.api_cost_monitoring TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.cleanup_old_data() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.cleanup_old_data() TO service_role;
+ALTER TABLE public.allergen_translations ADD COLUMN sort_key text COLLATE "C";
+COMMENT ON COLUMN public.recipe_price_estimates.estimate_source IS 'Source de l''estimation';
+ALTER VIEW public.api_cost_monitoring SET (security_invoker = true);
+ALTER TABLE public.context_rules SET (fillfactor = 70);
+ALTER TABLE public.api_usage_tracking REPLICA IDENTITY FULL;
+ALTER TABLE public.translation_cache REPLICA IDENTITY USING INDEX translation_cache_pkey;
+ALTER TABLE public.recipe_price_estimates DISABLE TRIGGER update_recipe_price_estimates_timestamp;
+COMMENT ON FUNCTION public.detect_allergens(text[]) IS 'Allergènes « détectés »';
+GRANT USAGE ON SEQUENCE public.panic_preferences_id_seq TO anon;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.context_cache;
+COMMENT ON CONSTRAINT context_rules_rule_type_check ON public.context_rules IS 'Deux types';
+COMMENT ON INDEX public.idx_translation_cache_lookup IS 'Recherche';
+COMMENT ON TRIGGER update_recipe_price_estimates_timestamp ON public.recipe_price_estimates IS 'Horodatage';
+COMMENT ON POLICY admin_writes ON public.api_usage_tracking IS 'Administrateurs';
+"""
+# What the restore does not rebuild: the backup must name it, the trial must refuse it.
+UNCOVERED = """
+ALTER TABLE public.translation_cache ALTER COLUMN target_language SET STATISTICS 500;
+GRANT SELECT (source_text) ON public.translation_cache TO anon;
+CREATE STATISTICS e8_translation_stats ON source_text, target_language FROM public.translation_cache;
+"""
+REMOVE_UNCOVERED = """
+ALTER TABLE public.translation_cache ALTER COLUMN target_language SET STATISTICS -1;
+REVOKE SELECT (source_text) ON public.translation_cache FROM anon;
+DROP STATISTICS public.e8_translation_stats;
 """
 ROWS = {"allergen_translations": 16, "translation_cache": 76, "api_usage_tracking": 11, "recipe_price_estimates": 17,
         "context_rules": 10, "quick_action_shortcuts": 2, "panic_preferences": 3}
@@ -125,6 +154,37 @@ def backup_content(backup):
     cleanup = next(f for f in backup["functions"] if f["name"] == "cleanup_old_data")
     check("a revoked function grant", not any(item.startswith("=") for item in cleanup["acl"])
           and any(item.startswith("service_role=X/") for item in cleanup["acl"]))
+    check("format 2 of the backup", backup["format"] == 2)
+    columns = {c["name"]: c for c in relation(backup, "allergen_translations")["columns"]}
+    estimates = relation(backup, "recipe_price_estimates")
+    check("column collation and column comment", columns["sort_key"]["collation"] == '"C"'
+          and columns["id"]["collation"] is None
+          and {c["name"]: c["comment"] for c in estimates["columns"]}["estimate_source"] == "Source de l'estimation")
+    check("storage options of a view and of a table",
+          relation(backup, "api_cost_monitoring")["options"] == ["security_invoker=true"]
+          and relation(backup, "context_rules")["options"] == ["fillfactor=70"]
+          and relation(backup, "translation_cache")["options"] is None)
+    check("replica identity", relation(backup, "api_usage_tracking")["replica_identity"] == "f"
+          and relation(backup, "translation_cache")["replica_identity"] == "i"
+          and relation(backup, "translation_cache")["replica_index"] == "translation_cache_pkey"
+          and relation(backup, "context_rules")["replica_identity"] is None)
+    check("a disabled trigger", estimates["trigger_states"] == [
+        {"name": "update_recipe_price_estimates_timestamp", "enabled": "D"}])
+    detect = next(f for f in backup["functions"] if f["name"] == "detect_allergens")
+    check("a function comment", detect["comment"] == "Allergènes « détectés »" and cleanup["comment"] is None)
+    check("the grants of a sequence", any(item.startswith("anon=U/")
+                                          for item in relation(backup, "panic_preferences")["sequences"][0]["acl"]))
+    check("Realtime publications", relation(backup, "context_cache")["publications"] == ["supabase_realtime"]
+          and relation(backup, "panic_events")["publications"] == ["supabase_realtime"]
+          and relation(backup, "families")["publications"] is None)
+    check("comments of a constraint, an index, a trigger and a policy", [
+        relation(backup, name)["object_comments"] for name in
+        ("context_rules", "translation_cache", "recipe_price_estimates", "api_usage_tracking")] == [
+        [{"kind": "constraint", "name": "context_rules_rule_type_check", "comment": "Deux types"}],
+        [{"kind": "index", "name": "idx_translation_cache_lookup", "comment": "Recherche"}],
+        [{"kind": "trigger", "name": "update_recipe_price_estimates_timestamp", "comment": "Horodatage"}],
+        [{"kind": "policy", "name": "admin_writes", "comment": "Administrateurs"}]])
+    check("nothing the restore cannot rebuild", all(r["uncovered"] is None for r in backup["relations"]))
 
 
 def restore_round_trip(backup, directory):
@@ -155,23 +215,86 @@ def maintain_grant(backup):
           ignored == frozenset("m") and differences == {})
 
 
-def one_group_and_the_migrations(backup):
+def one_group_and_the_migrations(backup, directory):
     sql = trial.restore_sql(backup, groups={"G2"})
     check("--sql G2 rebuilds G2 alone", 'CREATE TABLE public."context_rules"' in sql
           and "translation_cache" not in sql and "panic" not in sql)
+    paths = [MIGRATIONS[group] for group in ("G1", "G3", "G4", "G2", "G5", "G6")]
+    mismatches = trial.guard_mismatches(backup, paths)
+    check("the guards, fitted to production, name the fixture's tables that differ: " + json.dumps(mismatches),
+          sorted(table for _, table, _, _ in mismatches) == sorted(ROWS))
     try:
         trial.trial(backup, [MIGRATIONS["G1"]])
         stopped = ""
     except RuntimeError as error:
         stopped = str(error)
-    check("on the restored copy the row guard stops G1 (rows the survey did not count)",
-          "E8 G1: public.panic_preferences has 3 rows, 0 at the survey" in stopped)
-    left = trial.trial(backup, [MIGRATIONS[group] for group in ("G3", "G4", "G2", "G5", "G6")]).after_migrations
-    check("the five other migrations, each run twice, leave G1 alone: " + json.dumps(left),
+    check("on the restored copy the guard stops G1 (rows not in the backup of 2026-11-29)",
+          "E8 G1: public.panic_preferences does not match the backup of 2026-11-29 (3 rows" in stopped)
+    path = as_the_editor_copies(backup, directory, "fixture.json")
+    result = subprocess.run([sys.executable, str(HERE / "e8-backup-trial.py"), str(path), "--apply", *map(str, paths)],
+                            text=True, capture_output=True)
+    check("--apply says which guards would stop, and applies nothing",
+          result.returncode == 1 and "guards that do not match this backup" in result.stdout
+          and "context_rules" in result.stdout and "after 6 migrations" not in result.stdout)
+    fitted = []
+    for group in ("G3", "G4", "G2", "G5", "G6"):
+        target = Path(directory) / MIGRATIONS[group].name
+        target.write_text(trial.fit_guards(MIGRATIONS[group].read_text(), backup))
+        fitted.append(target)
+    check("fitted to this backup, the guards match it", trial.guard_mismatches(backup, fitted) == [])
+    left = trial.trial(backup, fitted).after_migrations
+    check("the five other migrations, fitted, each run twice, leave G1 alone: " + json.dumps(left),
           left["relations"] == sorted(f'public."{name}"' for name in survey_g1_relations())
           and left["functions"] == ["public.cleanup_expired_solutions()", "public.get_user_panic_patterns(uuid)",
                                     "public.increment_solution_access(uuid)", "public.refresh_panic_analytics()"]
           and left["recipes"] == ("5", "5"))
+
+
+def a_recipe_deleted_since(backup):
+    """After G6, a recipe that an estimate cited is deleted: the plain restore of G6 stops whole,
+    --not-valid restores every row and leaves that foreign key to be validated."""
+    database = "e8_backup_orphan_" + uuid.uuid4().hex[:12]
+    ignored = trial.unknown_privileges()
+    recipe = relation(backup, "recipe_price_estimates")["data"][0]["recipe_id"]
+    survey.run(f"CREATE DATABASE {database};", database="postgres")
+    try:
+        trial.psql(database, sql=trial.stand_ins(backup))
+        survey.run(f"DELETE FROM public.recipes WHERE id = '{recipe}';", database=database)
+        try:
+            trial.psql(database, sql=trial.restore_sql(backup, ignored, groups={"G6"}))
+            failed = ""
+        except RuntimeError as error:
+            failed = str(error)
+        check("the plain restore stops on the foreign key, and restores nothing",
+              "violates foreign key constraint" in failed
+              and survey.run("SELECT to_regclass('public.recipe_price_estimates') IS NULL;", database=database) == "t")
+        trial.psql(database, sql=trial.restore_sql(backup, ignored, groups={"G6"}, outside_keys_not_valid=True))
+        check("--not-valid restores every row, the key to the recipes not validated", survey.run(
+            "SELECT (SELECT count(*) FROM public.recipe_price_estimates)::text || ',' || "
+            "(SELECT convalidated FROM pg_constraint WHERE conname = 'recipe_price_estimates_recipe_id_fkey');",
+            database=database) == "17,false")
+    finally:
+        survey.run(f"DROP DATABASE IF EXISTS {database} WITH (FORCE);", database="postgres")
+    result = subprocess.run([sys.executable, str(HERE / "e8-backup-trial.py"), "--help"], text=True, capture_output=True)
+    check("the command offers --not-valid", "--not-valid" in result.stdout)
+
+
+def what_the_restore_cannot_rebuild(directory):
+    survey.run(UNCOVERED, database=SOURCE)
+    try:
+        backup = trial.take_backup(SOURCE)
+    finally:
+        survey.run(REMOVE_UNCOVERED, database=SOURCE)
+    check("the backup names what the restore does not rebuild: "
+          + json.dumps(relation(backup, "translation_cache")["uncovered"]),
+          relation(backup, "translation_cache")["uncovered"] == [
+              "column source_text: column grants", "column target_language: statistics target",
+              "extended statistics e8_translation_stats"])
+    path = as_the_editor_copies(backup, directory, "uncovered.json")
+    result = subprocess.run([sys.executable, str(HERE / "e8-backup-trial.py"), str(path)], text=True, capture_output=True)
+    check("the trial refuses to call that restore identical",
+          result.returncode == 1 and "not rebuilt by the restore" in result.stdout
+          and "restore identical" not in result.stdout)
 
 
 def survey_g1_relations():
@@ -212,8 +335,10 @@ def main():
         with tempfile.TemporaryDirectory() as directory:
             restore_round_trip(backup, directory)
             maintain_grant(backup)
-            one_group_and_the_migrations(backup)
+            one_group_and_the_migrations(backup, directory)
+            a_recipe_deleted_since(backup)
             damage_is_caught(backup, directory)
+            what_the_restore_cannot_rebuild(directory)
     finally:
         survey.run(f"DROP DATABASE IF EXISTS {SOURCE} WITH (FORCE);", database="postgres")
     print(f"E8 backup DB checks passed: {checks}")
