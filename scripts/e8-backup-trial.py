@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Restore trial of the V11-06 E8 backup (supabase/checks/e8-orphan-tables-backup.sql).
 
-    python3 scripts/e8-backup-trial.py <backup.json>         # restore trial, prints the report
-    python3 scripts/e8-backup-trial.py <backup.json> --sql   # prints the restore SQL only
+    python3 scripts/e8-backup-trial.py <backup.json>                     # restore trial, report
+    python3 scripts/e8-backup-trial.py <backup.json> --sql [G1 ...]      # restore SQL (of these groups)
+    python3 scripts/e8-backup-trial.py <backup.json> --apply <file.sql>... # trial, then these migrations
 
 The trial rebuilds the relations and functions of the backup in a disposable local database,
 from the backup alone, reloads the rows, runs the backup query again on the result and compares:
 rows, md5 of the rows, columns, constraints, indexes, triggers, policies, grants, sequences,
-definitions. Exit code 0 only when everything matches.
+definitions. With --apply, it then runs each migration twice on that copy of production and
+reports what remains. Exit code 0 only when everything matches (and nothing remains).
 
 The restore SQL needs what the G objects reference outside G1-G6 (auth.users, public.recipes,
 the shared trigger functions, auth.uid(), the roles, uuid-ossp in schema extensions). The trial
@@ -15,12 +17,14 @@ creates stand-ins for them; on a real database they exist. Objects belong to who
 restore (postgres in the Supabase SQL editor). Uses the local test server of
 docs/implementations/V10-01.md (Unix socket only, never an existing database).
 """
+import argparse
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -122,10 +126,12 @@ def column_sql(column, sequences):
     return sql + (" NOT NULL" if column["not_null"] else "")
 
 
-def restore_sql(backup, ignored=frozenset()):
+def restore_sql(backup, ignored=frozenset(), groups=None):
     """Plain SQL rebuilding the backup's relations, rows and functions, in one transaction.
-    ignored: privilege letters the target server does not know (MAINTAIN before PostgreSQL 17)."""
-    relations = backup["relations"]
+    ignored: privilege letters the target server does not know (MAINTAIN before PostgreSQL 17).
+    groups: only these groups (the groups are independent: no key, policy or view joins two)."""
+    relations = [r for r in backup["relations"] if not groups or r["group"] in groups]
+    functions = [f for f in backup["functions"] or [] if not groups or f["group"] in groups]
     tables = [r for r in relations if r["kind"] == "table"]
     views = [r for r in relations if r["kind"] in ("view", "materialized view")]
     out = ["BEGIN;", "SET LOCAL search_path = '';", "SET LOCAL check_function_bodies = off;"]
@@ -168,7 +174,7 @@ def restore_sql(backup, ignored=frozenset()):
                        f"WITH {'DATA' if view['populated'] else 'NO DATA'};")
     for relation in relations:
         out.extend(f"{index};" for index in relation["indexes"] or [])
-    for function in backup["functions"] or []:
+    for function in functions:
         out.append(function["definition"].rstrip() + ";")
     for relation in relations:
         name = f"public.{ident(relation['name'])}"
@@ -189,7 +195,7 @@ def restore_sql(backup, ignored=frozenset()):
             kind = {"table": "TABLE", "view": "VIEW", "materialized view": "MATERIALIZED VIEW"}[relation["kind"]]
             out.append(f"COMMENT ON {kind} {name} IS {literal(relation['comment'])};")
         out.extend(grant_statements(relation["acl"], relation["owner"], f"TABLE {name}", ignored))
-    for function in backup["functions"] or []:
+    for function in functions:
         out.extend(grant_statements(function["acl"], function["owner"], f"FUNCTION {function['signature']}", ignored))
     out.append("COMMIT;")
     return "\n".join(out) + "\n"
@@ -330,9 +336,33 @@ def unknown_privileges(database="postgres"):
     return frozenset("m") if version < 170000 else frozenset()
 
 
-def trial(backup):
-    """Restores the backup into a disposable database; returns (restored backup, differences,
-    privilege letters left out because the local server does not know them)."""
+class Trial(NamedTuple):
+    restored: dict           # the backup query run again on the restored database
+    differences: dict        # by object: what differs from the backup
+    ignored: frozenset       # privilege letters the local server does not know
+    after_migrations: dict   # with migrations: G objects left, rows of the recipes stand-in
+
+
+def after_migrations(database, backup, migrations):
+    """Runs each migration twice on the restored copy; what is left of the backup's objects."""
+    recipes = "SELECT CASE WHEN to_regclass('public.recipes') IS NULL THEN NULL ELSE (SELECT count(*) FROM public.recipes) END;"
+    before = psql(database, sql=recipes).strip()
+    for path in migrations:
+        for _ in range(2):
+            psql(database, args=["-f", str(path)])
+    relations = ", ".join(literal(f"public.{ident(r['name'])}") for r in backup["relations"])
+    functions = ", ".join(literal(f["signature"]) for f in backup["functions"] or []) or "NULL"
+    left = json.loads(psql(database, sql=(
+        f"SELECT json_build_object("
+        f"'relations', (SELECT json_agg(n ORDER BY n) FROM unnest(ARRAY[{relations}]::text[]) n WHERE to_regclass(n) IS NOT NULL), "
+        f"'functions', (SELECT json_agg(n ORDER BY n) FROM unnest(ARRAY[{functions}]::text[]) n "
+        f"WHERE n IS NOT NULL AND to_regprocedure(n) IS NOT NULL));")))
+    return {"relations": left["relations"] or [], "functions": left["functions"] or [],
+            "recipes": (before, psql(database, sql=recipes).strip())}
+
+
+def trial(backup, migrations=()):
+    """Restores the backup into a disposable database, compares, then runs the migrations."""
     database = "e8_trial_" + uuid.uuid4().hex[:12]
     ignored = unknown_privileges()
     psql("postgres", sql=f"CREATE DATABASE {database};")
@@ -340,20 +370,33 @@ def trial(backup):
         psql(database, sql=stand_ins(backup))
         psql(database, sql=restore_sql(backup, ignored))
         restored = take_backup(database)
-        return restored, compare(backup, restored, ignored), ignored
+        left = after_migrations(database, backup, migrations) if migrations else None
+        return Trial(restored, compare(backup, restored, ignored), ignored, left)
     finally:
         psql("postgres", sql=f"DROP DATABASE IF EXISTS {database} WITH (FORCE);")
 
 
+def arguments(argv):
+    parser = argparse.ArgumentParser(description="Restore trial of the V11-06 E8 backup.")
+    parser.add_argument("backup", help="the JSON value of supabase/checks/e8-orphan-tables-backup.sql")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--sql", nargs="*", metavar="GROUP", help="print the restore SQL (of these groups only)")
+    mode.add_argument("--apply", nargs="+", metavar="MIGRATION", type=Path,
+                      help="after the trial, run these migrations twice each and report what is left")
+    return parser.parse_args(argv[1:])
+
+
 def main(argv):
-    if len(argv) not in (2, 3) or (len(argv) == 3 and argv[2] != "--sql"):
-        print(__doc__.strip().splitlines()[2], file=sys.stderr)
-        return 2
-    backup = load(argv[1])
-    if len(argv) == 3:
-        sys.stdout.write(restore_sql(backup))
+    args = arguments(argv)
+    backup = load(args.backup)
+    if args.sql is not None:
+        unknown = sorted(set(args.sql) - {r["group"] for r in backup["relations"]})
+        if unknown:
+            print(f"unknown groups: {', '.join(unknown)}", file=sys.stderr)
+            return 2
+        sys.stdout.write(restore_sql(backup, groups=set(args.sql)))
         return 0
-    restored, differences, ignored = trial(backup)
+    restored, differences, ignored, left = trial(backup, args.apply or ())
     tables = [r for r in backup["relations"] if r["kind"] == "table"]
     print(f"backup taken at {backup['taken_at']} (PostgreSQL {backup['server_version']}), read-only: {backup['read_only']}")
     if ignored:
@@ -376,7 +419,14 @@ def main(argv):
             print(f"  {name}: {detail}")
         return 1
     print("restore identical to the backup")
-    return 0
+    if left is None:
+        return 0
+    print(f"after {len(args.apply)} migrations, each run twice: {len(left['relations'])} of "
+          f"{len(backup['relations'])} relations and {len(left['functions'])} of {len(backup['functions'] or [])} "
+          f"functions left; recipes stand-in rows {left['recipes'][0]} -> {left['recipes'][1]}")
+    for name in left["relations"] + left["functions"]:
+        print(f"  still there: {name}")
+    return 1 if left["relations"] or left["functions"] or left["recipes"][0] != left["recipes"][1] else 0
 
 
 if __name__ == "__main__":
