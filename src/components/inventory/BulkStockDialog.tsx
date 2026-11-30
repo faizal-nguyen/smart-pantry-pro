@@ -14,6 +14,7 @@ interface BulkStockDialogProps {
 }
 
 const lotsLabel = (count: number) => `${count} ${count > 1 ? 'lots' : 'lot'}`;
+const emptyLabel = (count: number) => `Marquer ${lotsLabel(count)} ${count > 1 ? 'épuisés' : 'épuisé'}`;
 
 /**
  * V11-05 E5 — the confirmation of a bulk edit: the lots it changes, then one command, all or
@@ -37,9 +38,11 @@ export default function BulkStockDialog({ action, lots, onConfirm, onOpenChange 
     <Dialog open onOpenChange={value => { if (!busy) onOpenChange(value); }}>
       <DialogContent className="routine-dialog">
         <DialogHeader>
-          <DialogTitle>{move ? `Déplacer ${lotsLabel(lots.length)}` : `Marquer ${lotsLabel(lots.length)} épuisés`}</DialogTitle>
+          <DialogTitle>{move ? `Déplacer ${lotsLabel(lots.length)}` : emptyLabel(lots.length)}</DialogTitle>
           <DialogDescription>
-            {move ? 'Leurs quantités et dates ne changent pas.' : 'Leur quantité passe à zéro ; ils restent dans « Épuisés ».'} Une seule modification, annulable en une fois.
+            {lots.length > 1
+              ? move ? 'Leurs quantités et dates ne changent pas.' : 'Leur quantité passe à zéro ; ils restent dans « Épuisés ».'
+              : move ? 'Sa quantité et sa date ne changent pas.' : 'Sa quantité passe à zéro ; il reste dans « Épuisés ».'} Une seule modification, annulable en une fois.
           </DialogDescription>
         </DialogHeader>
         <ul aria-label="Lots concernés" className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2 text-sm">
@@ -52,7 +55,7 @@ export default function BulkStockDialog({ action, lots, onConfirm, onOpenChange 
         {error && <p role="alert" className="text-destructive">{error}</p>}
         <div className="routine-dialog-footer space-y-2">
           <Button className="min-h-11 w-full" disabled={busy || (move && !chosen)} onClick={() => void confirm()}>
-            {busy ? 'Confirmation…' : move ? `Déplacer ${lotsLabel(lots.length)}` : `Marquer ${lotsLabel(lots.length)} épuisés`}
+            {busy ? 'Confirmation…' : move ? `Déplacer ${lotsLabel(lots.length)}` : emptyLabel(lots.length)}
           </Button>
           <Button className="min-h-11 w-full" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Annuler</Button>
         </div>

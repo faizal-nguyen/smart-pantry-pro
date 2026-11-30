@@ -59,7 +59,6 @@ const CATEGORY_DEFS: readonly CategoryDef[] = [
   { key: 'autres',      label: 'Autres',      icon: '📦', matchers: [] },
 ] as const;
 
-const ALL_CATEGORY_KEY = 'all';
 
 // Name-based heuristics. The catalogue.category column is unreliable
 // (~50% of voice-created products default to 'autres', a handful have
@@ -311,8 +310,8 @@ export default function Inventory() {
     onStep={step => steps.step(item,step)} onEdit={() => setEditing(item)} onSheet={() => setSheet(item)}
     onShopping={() => void shopping(item)} onDiscard={() => { try { prepareDiscard(user.id,item);setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } }} />;
   const chosen = rows.filter(item => selected.has(item.id));
-  /** The lots of the bulk edit being confirmed: the selection, or the one lot of a menu or a swipe. */
-  const bulkLots = bulk ? stock.inventory.filter(item => bulk.ids.includes(item.id)) : [];
+  /** The lots of the bulk edit being confirmed, in the order shown: the selection, or the one lot of a menu or a swipe. */
+  const bulkLots = (bulk?.ids ?? []).flatMap(id => stock.inventory.filter(item => item.id===id));
   const endSelection = () => { setSelecting(false); setSelected(new Set()); setBulk(null); };
   const lotsText = (count:number) => `${count} ${count>1 ? 'lots' : 'lot'}`;
   /** One adjust_inventory for the chosen lots; a lot changed meanwhile refuses it all, then the stock is read again. */

@@ -1,0 +1,118 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import Inventory from '../Inventory';
+import { STEP_DELAY_MS } from '@/hooks/useStockSteps';
+
+const lot = (id: string, name: string, quantity: number, unit: string, expiry: string | null, location: string | null, version = 1) => ({
+  id, product_id: `p-${id}`, quantity, unit, expiry_date: expiry, location, stock_version: version,
+  created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', product: { id: `p-${id}`, name, category: 'epicerie', unit_type: unit },
+});
+const LOTS = [
+  lot('riz', 'Riz', 2, 'paquet', '2026-12-20', 'Placard'),
+  lot('beurre', 'Beurre', 1, 'pièce', '2026-12-02', 'Réfrigérateur'),
+  lot('lentilles', 'Lentilles', 3, 'pièce', null, null),
+  lot('farine', 'Farine', 500, 'g', '2026-12-10', 'Placard'),
+];
+const stock = {
+  inventory: LOTS, loading: false, error: null as Error | null, isSyncing: false,
+  refetch: jest.fn().mockResolvedValue(undefined), refetchInventory: jest.fn().mockResolvedValue(undefined),
+  updateInventoryItem: jest.fn().mockResolvedValue({ command_id: 'cmd-step' }),
+  adjustLots: jest.fn().mockResolvedValue({ command_id: 'cmd-bulk' }), consumeItem: jest.fn(),
+};
+jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
+jest.mock('@/hooks/useInventory', () => ({ useInventory: () => stock }));
+jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => ({ addToShoppingList: jest.fn() }) }));
+jest.mock('@/hooks/useRoutinePreferences', () => ({ useRoutinePreferences: () => ({ data: { stock_view: 'list' }, update: jest.fn().mockResolvedValue(undefined) }) }));
+jest.mock('@/hooks/useCalendarNow', () => ({ useCalendarNow: () => new Date('2026-11-30T10:00:00+01:00') }));
+jest.mock('@/hooks/useProductPhotos', () => ({ useProductPhotos: () => new Map() }));
+jest.mock('@/hooks/useStorageLocations', () => ({ useStorageLocations: () => ({ custom: [], available: true, create: jest.fn() }) }));
+jest.mock('@/services/stockCommands', () => ({ undoStockCommand: jest.fn().mockResolvedValue({}), pendingIntent: jest.fn().mockResolvedValue(null) }));
+jest.mock('@/services/stockDiscard', () => ({ DiscardDraftSchema: { safeParse: () => ({ success: false }) }, prepareDiscard: jest.fn() }));
+// Dialogs not opened here; their modules pull the Supabase client.
+jest.mock('@/components/inventory/QuickStockDialog', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/inventory/RoutineDiscardDialog', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/inventory/ProductSheet', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/inventory/ProduceReviewPanel', () => ({ __esModule: true, default: () => null }));
+
+beforeEach(() => { localStorage.clear(); jest.clearAllMocks(); });
+afterEach(() => { jest.useRealTimers(); });
+const renderPage = () => render(<MemoryRouter><Inventory /></MemoryRouter>);
+const lotNames = () => screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
+
+test('lots come to use first by default: nearest date first, then those without date', () => {
+  renderPage();
+  expect(lotNames()).toEqual(['Beurre', 'Farine', 'Riz', 'Lentilles']);
+  expect((screen.getByRole('combobox', { name: 'Trier par' }) as HTMLSelectElement).value).toBe('use_first');
+});
+
+test('the sort chosen is kept for the next visit', () => {
+  const first = renderPage();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Trier par' }), { target: { value: 'name' } });
+  expect(lotNames()).toEqual(['Beurre', 'Farine', 'Lentilles', 'Riz']);
+  first.unmount();
+  renderPage();
+  expect(lotNames()).toEqual(['Beurre', 'Farine', 'Lentilles', 'Riz']);
+});
+
+test('grouped by location: one heading per location with its count, « À ranger » last', () => {
+  renderPage();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Regrouper par emplacement' }));
+  expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Frigo · 1 lot', 'Placard · 2 lots', 'À ranger · 1 lot']);
+  const placard = screen.getByRole('list', { name: 'Ingrédients : Placard' });
+  expect(within(placard).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['Farine', 'Riz']);
+});
+
+test('three quick steps leave as one correction, which the status line can undo', async () => {
+  jest.useFakeTimers();
+  renderPage();
+  const plus = screen.getByRole('button', { name: 'Ajouter 1 pièce à Lentilles' });
+  fireEvent.click(plus); fireEvent.click(plus); fireEvent.click(plus);
+  expect(screen.getByText(/6 pièce/)).toBeTruthy();
+  expect(screen.getByText('En attente…')).toBeTruthy();
+  await act(async () => { jest.advanceTimersByTime(STEP_DELAY_MS); for (let tick = 0; tick < 10; tick += 1) await Promise.resolve(); });
+  expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1);
+  expect(stock.updateInventoryItem).toHaveBeenCalledWith('lentilles', { quantity: 6 });
+  expect(screen.getByText('Correction confirmée. Le stock est à jour.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Annuler cette correction' })).toBeTruthy();
+});
+
+test('selected lots are marked empty in one command, undone in one go', async () => {
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Sélectionner' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Riz' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Farine' }));
+  expect(within(screen.getByRole('complementary', { name: 'Sélection de lots' })).getByRole('status').textContent).toBe('2 lots sélectionnés');
+  fireEvent.click(screen.getByRole('button', { name: 'Marquer épuisés' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Marquer 2 lots épuisés' }));
+  await waitFor(() => expect(stock.adjustLots).toHaveBeenCalledWith([{ id: 'farine', quantity: 0 }, { id: 'riz', quantity: 0 }]));
+  expect(await screen.findByText('2 lots marqués épuisés.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Annuler ces modifications' })).toBeTruthy();
+  expect(screen.queryByRole('complementary', { name: 'Sélection de lots' })).toBeNull();
+});
+
+test('a lot changed meanwhile refuses the bulk edit: the stock is read again and the dialog says so', async () => {
+  stock.adjustLots.mockRejectedValueOnce(Object.assign(new Error('Le stock ou l’achat a changé.'), { code: 'CONFLICT', status: 409 }));
+  renderPage();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Autres actions pour Riz' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Il n’en reste plus' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Marquer 1 lot épuisé' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Un des lots a changé : vérifie la sélection et confirme de nouveau.');
+  expect(stock.refetchInventory).toHaveBeenCalled();
+});
+
+test('at the keyboard, a row reads in order and every control says which lot it acts on', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  const row = document.getElementById('stock-lentilles') as HTMLElement;
+  within(row).getByRole('button', { name: 'Voir la fiche de Lentilles' }).focus();
+  const reached: string[] = [];
+  for (let step = 0; step < 6; step += 1) {
+    reached.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+    await user.tab();
+  }
+  expect(reached).toEqual([
+    'Voir la fiche de Lentilles', 'Corriger Lentilles', 'Retirer 1 pièce de Lentilles', 'Ajouter 1 pièce à Lentilles',
+    'Cuisiner avec', 'Autres actions pour Lentilles',
+  ]);
+});
