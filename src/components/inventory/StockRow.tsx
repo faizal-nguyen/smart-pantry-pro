@@ -3,6 +3,7 @@ import { ChefHat, MoreHorizontal, Pencil } from 'lucide-react';
 import { calendarDaysUntil, formatNumber, pantryDateLabel } from '@smart/shared';
 import type { InventoryItem } from '@/hooks/useInventory';
 import { stepsFor, type StockStep } from '@/lib/stockSteps';
+import { SWIPE_REVEAL_PX, useSwipeReveal } from '@/hooks/useSwipeReveal';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import NutriScoreBadge from './NutriScoreBadge';
@@ -28,6 +29,9 @@ export interface StockRowProps {
   onSheet: () => void;
   onShopping: () => void;
   onDiscard: () => void;
+  /** « Déplacer… » and « Il n'en reste plus »: from the menu or a swipe, each opens its confirmation. */
+  onMove: () => void;
+  onEmpty: () => void;
 }
 
 const STEP_TEXT: Record<StockStep, string> = { minus: '−', plus: '+', half: 'La moitié', empty: 'Il n’en reste plus' };
@@ -42,15 +46,28 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
 
 /**
  * V11-05 E5 — one lot of « Mon stock », in the list or as a card. Its quick steps (D7) change
- * the quantity shown at once; the page sends them together after a pause (useStockSteps).
+ * the quantity shown at once; the page sends them together after a pause (useStockSteps). A touch
+ * swipe to the left reveals « Il n'en reste plus » and « Déplacer », also in the menu; each opens
+ * its confirmation, never validating by itself.
  */
 export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, disabled,
-  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard }: StockRowProps) {
+  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
   const steps = stepsFor(quantity, unit);
+  const swipe = useSwipeReveal<HTMLLIElement>(!selecting && !disabled && !pending);
+  const fromSwipe = (action: () => void) => () => { swipe.close(); action(); };
   return (
-    <li id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`} data-selected={selecting ? selected === true : undefined}>
+    <li ref={swipe.root} id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`} data-selected={selecting ? selected === true : undefined}>
+      {swipe.showActions && (
+        <div className="kitchen-stock-swipe-actions" style={{ width: SWIPE_REVEAL_PX }}>
+          <Button type="button" variant="secondary" className="min-h-11 h-full flex-1 whitespace-normal rounded-none" disabled={item.quantity <= 0}
+            aria-label={`Il n’en reste plus de ${name} (confirmation)`} onClick={fromSwipe(onEmpty)}>Il n’en reste plus</Button>
+          <Button type="button" className="min-h-11 h-full flex-1 rounded-none" aria-label={`Déplacer ${name}`} onClick={fromSwipe(onMove)}>Déplacer</Button>
+        </div>
+      )}
+      <div className="kitchen-stock-swipe" data-open={swipe.revealed} style={{ transform: swipe.offset ? `translateX(${swipe.offset}px)` : undefined,
+        touchAction: swipe.active ? 'pan-y' : undefined }} {...swipe.handlers}>
       {selecting && (
         <label className="flex min-h-11 items-center gap-2 border-b px-4 text-sm">
           <input type="checkbox" className="h-5 w-5" checked={selected === true} onChange={event => onSelect?.(event.target.checked)} />
@@ -90,11 +107,13 @@ export default function StockRow({ item, now, heading: Heading = 'h2', highlight
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="min-h-11" onSelect={onSheet}>Voir la fiche</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={onShopping}>Ajouter aux courses</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={onEdit}>Utiliser ou déplacer</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={onMove}>Déplacer…</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onEmpty}>Il n’en reste plus</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onDiscard}>Déclarer une perte</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </div>
       </div>
     </li>
   );

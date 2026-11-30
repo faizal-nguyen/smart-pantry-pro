@@ -9,7 +9,7 @@ const lot = (extra: Partial<InventoryItem> = {}): InventoryItem => ({
   product: { id: 'p-1', name: 'Riz', category: 'epicerie', unit_type: 'paquet' }, ...extra,
 } as InventoryItem);
 const renderRow = (props: Partial<StockRowProps> = {}) => {
-  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn() };
+  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn() };
   const item = props.item ?? lot();
   render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={item.quantity} pending={false} {...handlers} {...props} /></ul></MemoryRouter>);
   return handlers;
