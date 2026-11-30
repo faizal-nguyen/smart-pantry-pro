@@ -217,11 +217,6 @@
       "count": 3
     }
   },
-  "apps/api/src/services/imports/RecipeExtractionService.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    }
-  },
   "apps/api/src/services/imports/platforms/htmlParsers.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 9
