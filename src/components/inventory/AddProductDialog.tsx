@@ -23,6 +23,7 @@ import { useBarcodeAPI, ProductInfo } from "@/hooks/useBarcodeAPI";
 const BarcodeScanner = lazy(() => import("./BarcodeScanner"));
 import { ImageUploadSection } from "./ImageUploadSection";
 import { toast } from "sonner";
+import LocationPicker from './LocationPicker';
 
 const CATEGORIES = [
   "Fruits et légumes",
@@ -602,15 +603,8 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="location">Localisation (optionnel)</Label>
-                <Input
-                  id="location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="ex: Frigo, Placard cuisine..."
-                />
-              </div>
+              <LocationPicker id="location" label="Localisation (optionnel)" value={location}
+                onChange={(next) => setLocation(next ?? "")} />
 
               <div className="flex gap-2">
                 <Button 

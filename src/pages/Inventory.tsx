@@ -24,6 +24,7 @@ import ProductSheet from '@/components/inventory/ProductSheet';
 import StockAvatar from '@/components/inventory/StockAvatar';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { DiscardDraftSchema,prepareDiscard,type DiscardDraft } from '@/services/stockDiscard';
+import { inZone, zoneFilterValue, zoneOptions } from '@/lib/stockZones';
 const AddProductDialog = lazy(() => import('@/components/inventory/AddProductDialog'));
 
 interface CategoryDef {
@@ -264,7 +265,7 @@ export default function Inventory() {
     const name = item.product?.name ?? 'Produit', days = calendarDaysUntil(item.expiry_date,now);
     return (!filters.search || `${name} ${item.location ?? ''}`.toLocaleLowerCase(APP_LOCALE).includes(filters.search.toLocaleLowerCase(APP_LOCALE)))
       && (filters.category === 'all' || categorizeProduct(item.product?.category,name) === filters.category)
-      && (filters.zone === 'all' || item.location === filters.zone)
+      && inZone(item.location,filters.zone)
       && (filters.status !== 'available' || item.quantity>0)
       && (filters.status !== 'soon' || item.quantity>0 && days != null && days<=7)
       && (filters.status !== 'empty' || item.quantity===0);
@@ -290,7 +291,7 @@ export default function Inventory() {
 <div className="flex justify-end gap-1" role="group" aria-label="Présentation du stock">{(['list','grid'] as const).map(mode => <Button key={mode} className="min-h-11" variant={view===mode ? 'secondary' : 'ghost'} aria-pressed={view===mode} onClick={() => { try { setLocalView(mode); void preferences.update({ stock_view:mode }).then(() => setLocalView(null)).catch(fail); } catch (failure) { fail(failure); } }}>{mode==='list' ? <List className="h-4 w-4 mr-2" aria-hidden="true" /> : <LayoutGrid className="h-4 w-4 mr-2" aria-hidden="true" />}{mode==='list' ? 'Liste' : 'Cartes'}</Button>)}</div>
 </div>
     <details className="kitchen-stock-refine"><summary className="min-h-11 cursor-pointer text-sm">Filtrer et présenter le stock{filters.category!=='all' || filters.zone!=='all' || filters.status!=='available' ? ' · filtres actifs' : ''}</summary><div className="space-y-3 pt-2">
-    <div className="flex flex-wrap gap-2"><label className="text-sm flex-1 min-w-[140px]">Catégorie<select className="culinary-select" value={filters.category} onChange={e => updateFilters({ category:e.target.value })}><option value="all">Toutes</option>{categoryChips.map(category => <option key={category.key} value={category.key}>{category.label}</option>)}</select></label><label className="text-sm flex-1 min-w-[140px]">Zone<select className="culinary-select" value={filters.zone} onChange={e => updateFilters({ zone:e.target.value })}><option value="all">Toutes les zones</option>{[...new Set(stock.inventory.map(item => item.location).filter(Boolean))].map(zone => <option key={zone} value={zone}>{zone}</option>)}</select></label></div>
+    <div className="flex flex-wrap gap-2"><label className="text-sm flex-1 min-w-[140px]">Catégorie<select className="culinary-select" value={filters.category} onChange={e => updateFilters({ category:e.target.value })}><option value="all">Toutes</option>{categoryChips.map(category => <option key={category.key} value={category.key}>{category.label}</option>)}</select></label><label className="text-sm flex-1 min-w-[140px]">Zone<select className="culinary-select" value={zoneFilterValue(filters.zone)} onChange={e => updateFilters({ zone:e.target.value })}><option value="all">Toutes les zones</option>{zoneOptions(stock.inventory.map(item => item.location)).map(zone => <option key={zone.key} value={zone.key}>{zone.label}</option>)}</select></label></div>
             <div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" onClick={() => setManualOpen(true)}>Fiche produit</Button><Button className="min-h-11" variant="outline" onClick={() => setScannerOpen(true)}><Camera className="h-4 w-4 mr-2" aria-hidden="true" />Scanner</Button><Button className="min-h-11" variant="ghost" asChild><Link to="/insights">Mes analyses</Link></Button></div>
     </div></details>
     {discard && <div role="status" className="rounded-lg border p-3 space-y-2"><p>{discard.stock_confirmed ? 'Stock confirmé, déclaration de perte à reprendre' : 'Déclaration de perte à reprendre'} : {discard.product_name}.</p><Button className="min-h-11" variant="outline" onClick={()=>setDiscardOpen(true)}>Reprendre la déclaration de perte</Button></div>}

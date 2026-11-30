@@ -1,11 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BookOpen, ChefHat, Palette, Shield, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, ChefHat, Palette, Refrigerator, Shield, User as UserIcon } from 'lucide-react';
 import { useSettingsSection, type SettingsSection } from '@/hooks/useSettingsSection';
 import { cn } from '@/lib/utils';
 
 const sections = [
   { id: 'cooking', label: 'Profil alimentaire', detail: 'Goûts, contraintes, objectifs, temps et portions', icon: ChefHat },
+  { id: 'storage', label: 'Emplacements du stock', detail: 'Frigo, congélateur, placard et les tiens', icon: Refrigerator },
   { id: 'assistant-memory', label: 'Mémoire de l’assistant', detail: 'Souvenirs enregistrés et conversations', icon: BookOpen },
   { id: 'assistant-models', label: 'Modèles de l’assistant', detail: 'Configuration, modèles servis et coûts', icon: BookOpen },
   { id: 'data-privacy', label: 'Données et confidentialité', detail: 'Historique, export et conservation', icon: Shield },

@@ -10,6 +10,10 @@ import { normalizeIngredientName } from './quantities.js';
 
 export type StorageLocationKind = 'fridge' | 'freezer' | 'pantry' | 'other';
 export const STORAGE_LOCATION_KINDS: readonly StorageLocationKind[] = ['fridge', 'freezer', 'pantry', 'other'];
+/** How a location keeps food, as the screens name it. */
+export const STORAGE_KIND_LABELS: Readonly<Record<StorageLocationKind, string>> = {
+  fridge: 'Au frais', freezer: 'Congelé', pantry: 'À température ambiante', other: 'Autre',
+};
 /** As inventory.location and storage_locations.name in the database. */
 export const LOCATION_MAX = 100;
 

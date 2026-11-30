@@ -5,6 +5,7 @@ import { pendingIntent } from '@/services/stockCommands';
 const OWNER='00000000-0000-4000-8000-000000000001',ID='50000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:OWNER }) }));
 jest.mock('@/services/stockCommands',()=>({ pendingIntent:jest.fn() }));
+jest.mock('@/hooks/useStorageLocations',()=>({ useStorageLocations:()=>({ custom:[{ id:'c1',name:'Cave',kind:'pantry',sort_order:0 }],available:true,create:jest.fn() }) }));
 const items=[{ id:ID,product_id:ID,quantity:1,unit:'kg',stock_version:2,is_purchased:true,priority:1,created_at:'',updated_at:'',product:{ id:ID,name:'Farine',category:'Épicerie',unit_type:'kg' } }];
 beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();jest.mocked(pendingIntent).mockResolvedValue(null); });
 test('reviewed values survive rejection and reopening; unknown date remains null on confirmation',async()=>{
@@ -14,8 +15,11 @@ test('reviewed values survive rejection and reopening; unknown date remains null
   await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer le rangement' })).toBeEnabled());
   fireEvent.change(screen.getByLabelText('Quantité de rangement de Farine'),{ target:{ value:'750' } });
   fireEvent.change(screen.getByLabelText('Unité de rangement de Farine'),{ target:{ value:'g' } });
+  fireEvent.change(screen.getByRole('combobox',{ name:'Zone de Farine' }),{ target:{ value:'Placard' } });
   fireEvent.click(screen.getByRole('button',{ name:'Confirmer le rangement' }));
   await screen.findByRole('alert');
+  expect(confirm).toHaveBeenCalledWith([expect.objectContaining({ location:'Placard' })]);
+  fireEvent.change(screen.getByRole('combobox',{ name:'Zone de Farine' }),{ target:{ value:'' } });
   page.unmount();render(<MemoryRouter><ShoppingStorageReview {...props}/></MemoryRouter>);
   await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer le rangement' })).toBeEnabled());
   expect(screen.getByLabelText('Quantité de rangement de Farine')).toHaveValue('750');

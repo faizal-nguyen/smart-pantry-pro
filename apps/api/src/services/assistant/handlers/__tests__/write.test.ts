@@ -17,6 +17,7 @@ import {
   WriteHandlerError,
 } from '../write.js';
 import type { ToolExecutionContext } from '../types.js';
+import { TOOL_SPECS } from '../../schemas/tools.js';
 import type { ProductRow } from '../../ProductResolver.js';
 
 const USER = '11111111-1111-1111-1111-111111111111';
@@ -530,6 +531,14 @@ describe('UpdateInventoryItemHandler', () => {
     const { client } = makeClient({ routes: {} });
     await expect(new UpdateInventoryItemHandler().execute(makeCtx(client),{ inventory_id: 'missing', quantity: 3 })).rejects.toMatchObject({ code: 'INVENTORY_NOT_FOUND' });
     await expect(new UpdateInventoryItemHandler().execute(makeCtx(client),{ inventory_id: 'missing' })).rejects.toMatchObject({ code: 'EMPTY_UPDATE' });
+  });
+  // V11-05 E3: a location over 100 characters passed the tool, then the stock command refused it.
+  it('bounds the location as the stock command and the database do', () => {
+    const spec = TOOL_SPECS.find(tool => tool.name === 'update_inventory_item')!;
+    const id = '22222222-2222-4222-8222-222222222222';
+    expect(spec.schema.safeParse({ inventory_id: id, location: 'x'.repeat(100) }).success).toBe(true);
+    expect(spec.schema.safeParse({ inventory_id: id, location: 'x'.repeat(101) }).success).toBe(false);
+    expect(JSON.stringify(spec.jsonSchema)).toContain('"maxLength":100');
   });
 });
 

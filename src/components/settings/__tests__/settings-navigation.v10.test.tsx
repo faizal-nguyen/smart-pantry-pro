@@ -34,11 +34,12 @@ test('the former nutrition section opens the dietary profile and rewrites its ad
   expect(screen.getByRole('link',{ name:/Profil alimentaire/ })).toHaveAttribute('aria-current','page');
   expect(screen.getByRole('heading',{ name:'Profil alimentaire' })).toHaveFocus();
 });
-test('the list offers seven destinations, the dietary profile covering goals',()=>{
+test('the list offers eight destinations, the dietary profile covering goals and the stock locations',()=>{
   render(<MemoryRouter initialEntries={['/settings']}><SettingsNavigation renderSection={renderSection}/></MemoryRouter>);
-  expect(within(screen.getByRole('navigation',{ name:'Rubriques des paramètres' })).getAllByRole('link')).toHaveLength(7);
+  expect(within(screen.getByRole('navigation',{ name:'Rubriques des paramètres' })).getAllByRole('link')).toHaveLength(8);
   expect(screen.queryByText('Nutrition et bien-être')).not.toBeInTheDocument();
   expect(screen.getByRole('link',{ name:/Profil alimentaire/ })).toHaveTextContent('Goûts, contraintes, objectifs, temps et portions');
+  expect(screen.getByRole('link',{ name:/Emplacements du stock/ })).toHaveAttribute('href','/settings?section=storage');
 });
 test.each(['inconnue','','toString','__proto__','Nutrition'])('the section « %s » shows the list, without opening one or rewriting the address',async(value)=>{
   const search=`?section=${encodeURIComponent(value)}`;
