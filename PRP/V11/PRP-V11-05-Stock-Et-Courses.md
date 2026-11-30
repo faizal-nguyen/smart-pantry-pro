@@ -1,6 +1,6 @@
 # PRP V11-05 — Stock facile à tenir et courses efficaces en magasin
 
-> Statut : en réalisation. E0, E1, E2, D15 et E3 sont faites ([E3](../../docs/implementations/V11-05-E3.md), 30 novembre 2026). D4, D6 et D12 à D17 sont validées ; les autres décisions restent proposées.
+> Statut : en réalisation. E0, E1, E2, D15, E3 et E5 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026). D4, D6, D7 et D12 à D17 sont validées ; les autres décisions restent proposées.
 > Date : 2026-11-22.
 > Relecture : Codex, 22 novembre 2026 ; constats vérifiés dans le code et intégrés.
 > Priorité : P0 pour E0 (nettoyage nocturne) ; P1 pour le contrat des écritures de la liste, les dates, les seuils et l'ergonomie du stock ; P1 pour le regroupement par rayon et l'agrégation ; P2 pour les équivalences d'unités, précédées d'une instruction.
@@ -100,7 +100,7 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D4 | Produits de base | **Validée le 30 novembre 2026.** Réglage par compte et par produit : case « Produit de base » et seuil facultatif, toujours avec son unité ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) | Seuil global sans unité (actuel) | E3 |
 | D5 | Réassort | Suggestion du déficit jusqu'au seuil, acceptée, modifiée ou écartée ; aucune écriture sans geste | Ajout automatique sous le seuil | E7 |
 | D6 | Emplacements | **Validée le 30 novembre 2026.** Trois de base, Frigo, Congélateur et Placard (synonymes rattachés : réfrigérateur, frigidaire ; congélo, freezer), plus des personnalisés par compte ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) ; pendant la transition, le texte `location` fait foi et la base en dérive l'identifiant ; pas de renommage | Liste fermée ; ou bascule immédiate sur l'identifiant | E3 |
-| D7 | Pas rapides | « − » et « + » sur la ligne pour les unités de comptage ; pour masse et volume, « la moitié » et « il n'en reste plus » | Pas fixe de 1 quelle que soit l'unité | E5 |
+| D7 | Pas rapides | **Validée le 30 novembre 2026.** « − » et « + » sur la ligne pour les unités de comptage et les conditionnements (paquet, pot, tube) ; pour masse et volume, « la moitié » et « il n'en reste plus » ([compte rendu E5](../../docs/implementations/V11-05-E5.md)) | Pas fixe de 1 quelle que soit l'unité | E5 |
 | D8 | Ordre des rayons | Un ordre par compte ; rayon déduit de la catégorie à défaut | Plans par magasin (`store_layouts`) | E6 |
 | D9 | Prix | Nouvelle colonne nullable `estimated_line_price` (prix de la ligne entière, vide = inconnu) ; `estimated_price` historique conservé, non réinterprété ; prix de ligne effacé et marqué « à revoir » si une fusion change la quantité | Réinterpréter `estimated_price`, documenté comme prix unitaire | E6 |
 | D10 | Rachats fréquents | Dérivés des rangements effectifs : commandes `transfer_shopping` non annulées, une ligne d'achat comptée une fois même rangée de nouveau après annulation | Réutiliser `shopping_patterns` ; compter chaque `source_shopping` | E7 |
