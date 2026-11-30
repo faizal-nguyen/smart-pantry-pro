@@ -1,8 +1,8 @@
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { useMemo, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Package, Plus, Pencil, ChefHat, LayoutGrid, List, Camera, MoreHorizontal } from 'lucide-react';
-import { APP_LOCALE, calendarDaysUntil, pantryDateLabel } from '@smart/shared';
+import { Package, Plus, LayoutGrid, List, Camera } from 'lucide-react';
+import { APP_LOCALE, calendarDaysUntil } from '@smart/shared';
 import { useInventory, type InventoryItem } from '@/hooks/useInventory';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
@@ -14,14 +14,13 @@ import { describeShoppingChanges } from '@/lib/shoppingChanges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import ProduceReviewPanel from '@/components/inventory/ProduceReviewPanel';
 import QuickStockCorrection from '@/components/inventory/QuickStockCorrection';
 import QuickStockDialog from '@/components/inventory/QuickStockDialog';
 import RoutineDiscardDialog from '@/components/inventory/RoutineDiscardDialog';
-import NutriScoreBadge from '@/components/inventory/NutriScoreBadge';
 import ProductSheet from '@/components/inventory/ProductSheet';
-import StockAvatar from '@/components/inventory/StockAvatar';
+import StockRow from '@/components/inventory/StockRow';
+import { useStockSteps } from '@/hooks/useStockSteps';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { DiscardDraftSchema,prepareDiscard,type DiscardDraft } from '@/services/stockDiscard';
 import { inZone, zoneFilterValue, zoneOptions } from '@/lib/stockZones';
@@ -287,9 +286,18 @@ export default function Inventory() {
     catch (failure) { fail(failure); }
   };
   const availableLots=stock.inventory.filter(item=>item.quantity>0).length;
+  // V11-05 E5: quick steps leave together after a pause, one lot at a time (useStockSteps).
+  const steps = useStockSteps({
+    save: (id, quantity) => stock.updateInventoryItem(id, { quantity }),
+    refetch: () => stock.refetch(),
+    onConfirmed: commandId => { setMessage('Correction confirmée. Le stock est à jour.'); setActionError(null); remember(commandId); },
+    onRefused: setActionError,
+  });
   /** One lot; its name is a level-3 heading under its location's heading when grouped. */
-  const renderRow = (item:InventoryItem,Heading:'h2'|'h3'='h2') => <li id={`stock-${item.id}`} key={item.id} className={`kitchen-stock-row ${params.get('product')===item.id ? 'ring-2 ring-primary' : ''}`}><div className="kitchen-stock-main"><div className="kitchen-stock-identity"><StockAvatar key={photos.get(item.product_id) ?? 'none'} name={item.product?.name ?? 'ce produit'} photoUrl={photos.get(item.product_id)} onOpen={() => setSheet(item)} /><div className="min-w-0"><Heading className="font-semibold break-words">{item.product?.name ?? 'Produit à vérifier'}<NutriScoreBadge grade={item.product?.nutrition_json?.scores?.nutriScore} /></Heading><p className="font-medium">{Number.isFinite(item.quantity) ? `${item.quantity} ${item.unit ?? item.product?.unit_type ?? 'unité à vérifier'}` : 'Quantité à vérifier'}{item.quantity===0 ? ' · épuisé' : ''}</p><p className="text-sm text-muted-foreground">{item.location || 'Zone non renseignée'}</p>{item.notes?.trim() && <p className="whitespace-pre-wrap break-words text-sm">{item.notes}</p>}<p className="kitchen-stock-date" data-soon={item.quantity>0 && (calendarDaysUntil(item.expiry_date,now) ?? Infinity)<=7}>{pantryDateLabel(item.expiry_date,now)}</p></div></div><Button variant="outline" className="min-h-11 shrink-0" aria-label={`Corriger ${item.product?.name ?? 'ce produit'}`} onClick={() => setEditing(item)}><Pencil className="h-4 w-4 mr-2" aria-hidden="true" />Corriger</Button></div>
-      <div className="kitchen-stock-commands"><Button variant="ghost" className="min-h-11" asChild><Link to={`/kitchen/recipes?ingredient=${item.product_id}&ingredient_name=${encodeURIComponent(item.product?.name ?? '')}`}><ChefHat className="h-4 w-4 mr-1" aria-hidden="true" />Cuisiner avec</Link></Button><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Autres actions pour ${item.product?.name ?? 'ce produit'}`}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={()=>setSheet(item)}>Voir la fiche</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={()=>void shopping(item)}>Ajouter aux courses</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={()=>setEditing(item)}>Utiliser ou déplacer</DropdownMenuItem><DropdownMenuItem className="min-h-11" disabled={item.quantity<=0} onSelect={()=>{ try { prepareDiscard(user.id,item);setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } }}>Déclarer une perte</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div></li>;
+  const renderRow = (item:InventoryItem,heading:'h2'|'h3'='h2') => <StockRow key={item.id} item={item} now={now} heading={heading}
+    highlighted={params.get('product')===item.id} photoUrl={photos.get(item.product_id)} quantity={steps.shown(item)} pending={steps.isPending(item.id)}
+    disabled={undoing} onStep={step => steps.step(item,step)} onEdit={() => setEditing(item)} onSheet={() => setSheet(item)}
+    onShopping={() => void shopping(item)} onDiscard={() => { try { prepareDiscard(user.id,item);setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } }} />;
   const listClass = view==='grid' ? 'kitchen-stock-grid' : 'kitchen-stock-list';
   return <div className="culinary-page kitchen-page kitchen-stock-page">
     <KitchenPageHeader title="Mon stock" description={stock.loading ? 'Chargement du stock…' : stock.error ? 'Le stock doit être relu. Les dernières informations restent consultables.' : <>{availableLots} {availableLots>1 ? 'lots disponibles':'lot disponible'} · Garde un œil sur ce qu’il reste, cuisine ce qui arrive à date.</>} actions={<Button className="min-h-11" onClick={()=>setQuickOpen(true)}><Plus className="h-4 w-4" aria-hidden="true"/>Ajouter</Button>}/>
