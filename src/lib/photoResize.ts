@@ -13,6 +13,8 @@ export const KEPT_PHOTO_SIDE = 1024;
  * keeps its lines legible, about 500 KB in JPEG, under the API's 4 MB.
  */
 export const RECEIPT_PHOTO_SIDE = 2048;
+/** V11-06 S3: a recipe page is dense print; the same 2048 px keep it legible, under the API's 4 MB. */
+export const RECIPE_PAGE_PHOTO_SIDE = 2048;
 
 const UNREADABLE = 'Cette photo ne peut pas être lue sur cet appareil.';
 const CONVERTER_UNAVAILABLE = 'La conversion de la photo HEIC n’a pas pu démarrer. Vérifie ta connexion et réessaie.';

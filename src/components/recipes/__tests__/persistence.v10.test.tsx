@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AddRecipeDialog from '../AddRecipeDialog';
 import { saveRecipeWithIngredients } from '@/services/recipePersistence';
 import { pendingIntent } from '@/services/stockCommands';
+import { scanRecipePage } from '@/services/recipeScan';
+import { toast } from 'sonner';
 
 jest.mock('@/services/recipePersistence', () => ({ saveRecipeWithIngredients: jest.fn() }));
 jest.mock('@/services/stockCommands', () => ({ pendingIntent: jest.fn(async () => null) }));
@@ -11,6 +13,9 @@ const capture = jest.fn();
 const extract = jest.fn();
 jest.mock('@/hooks/useSocialRecipeImports', () => ({ useSocialRecipeImports: () => ({ capture, extract, getCurrentDraft: jest.fn() }) }));
 jest.mock('../RecipeVoiceInput', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/lib/photoResize', () => ({ RECIPE_PAGE_PHOTO_SIDE: 2048, resizePhoto: jest.fn(async () => new Blob(['jpeg'], { type: 'image/jpeg' })) }));
+jest.mock('@/services/recipeScan', () => ({ scanRecipePage: jest.fn() }));
+jest.mock('sonner', () => ({ toast: Object.assign(jest.fn(), { error: jest.fn(), success: jest.fn() }) }));
 
 const save = jest.mocked(saveRecipeWithIngredients);
 beforeEach(() => { localStorage.clear(); jest.clearAllMocks(); jest.mocked(pendingIntent).mockResolvedValue(null); });
@@ -68,14 +73,35 @@ describe('manual recipe persistence', () => {
 });
 
 describe('add modes', () => {
-  test('offers no book scanner: its OCR route no longer exists', () => {
+  test('a recipe page can be read from a photo (V11-06 S3), next to the other modes', () => {
     render(<AddRecipeDialog open onOpenChange={jest.fn()} />);
-    expect(screen.queryByRole('tab', { name: /Scanner/ })).toBeNull();
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent?.trim())).toEqual(['Manuel', 'URL', 'Vocal', 'Social']);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent?.trim())).toEqual(['Manuel', 'URL', 'Vocal', 'Photo', 'Social']);
   });
-  test('without link import, only manual and voice modes remain', () => {
+  test('without link import, the manual, voice and photo modes remain', () => {
     render(<AddRecipeDialog open onOpenChange={jest.fn()} allowLinkImport={false} />);
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent?.trim())).toEqual(['Manuel', 'Vocal']);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent?.trim())).toEqual(['Manuel', 'Vocal', 'Photo']);
+  });
+});
+
+describe('Photo tab', () => {
+  const draft = {
+    title: 'Tarte aux poireaux', description: 'Une tarte de saison.', prepTimeMinutes: 20, cookTimeMinutes: 30, servings: 6, tags: [],
+    ingredients: [{ name: 'beef bacon en des', quantity: 80, unit: 'g' }, { name: 'Poireaux', quantity: 3 }],
+    instructions: [{ step: 1, description: 'Émincer les poireaux.' }, { step: 2, description: 'Cuire 30 minutes.' }],
+    source: { platform: 'manual', importedAt: '2026-11-30T10:00:00.000Z', extractionMethod: 'screenshot_ocr' }, confidence: 0.9, extractionWarnings: [],
+  };
+  test('a page read from a photo fills the manual form for verification, and the adapted ingredients are named', async () => {
+    jest.mocked(scanRecipePage).mockResolvedValueOnce({ draft, adaptations: [{ path: 'ingredients.0.name', from: 'lardons', to: 'beef bacon en des' }] } as never);
+    render(<AddRecipeDialog open onOpenChange={jest.fn()} allowLinkImport={false} />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Photo' }), { button: 0 });
+    fireEvent.change(await screen.findByLabelText('Image de la page'), { target: { files: [new File(['jpeg'], 'page.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(screen.getByLabelText(/Nom de la recette/)).toHaveValue('Tarte aux poireaux'));
+    expect(scanRecipePage).toHaveBeenCalledWith('account-A', expect.any(Blob), expect.any(AbortSignal));
+    expect(screen.getByRole('tab', { name: 'Manuel' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByPlaceholderText('Nom ingrédient').map(input => (input as HTMLInputElement).value)).toEqual(['beef bacon en des', 'Poireaux']);
+    expect(screen.getByLabelText(/Instructions/)).toHaveValue('1. Émincer les poireaux.\n2. Cuire 30 minutes.');
+    expect(toast).toHaveBeenCalledWith('Recette lue', { description: expect.stringContaining('lardons → beef bacon en des') });
+    expect(save).not.toHaveBeenCalled();
   });
 });
 
