@@ -108,7 +108,7 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D12 | Tables et fonctions orphelines | **Validée le 22 novembre 2026.** Suppression exécutée par V11-06 E8, après l'inventaire de V11-06 E0, une sauvegarde vérifiée et une liste arrêtée table par table par l'utilisateur ; dépendances SQL traitées avant (section 12) | Réutilisation partielle | E1 |
 | D13 | Nettoyage nocturne | **Validée le 22 novembre 2026.** Retrait de la fonction et de la tâche | Authentifier l'appelant et garder la purge | E0 |
 | D14 | Purge des conversations | **Validée le 22 novembre 2026.** Non remplacée | La réécrire ailleurs | E0 |
-| D15 | Écritures directes sur `shopping_list` | **Validée le 22 novembre 2026.** Droits `INSERT`, `UPDATE`, `DELETE` de `authenticated` révoqués après migration de tous les écrivains et un cycle de publication | Les laisser ouvertes durablement | Fin E2 |
+| D15 | Écritures directes sur `shopping_list` | **Validée le 22 novembre 2026.** Droits `INSERT`, `UPDATE`, `DELETE` de `authenticated` révoqués après migration de tous les écrivains et un cycle de publication. Migration préparée le 30 novembre 2026 ([compte rendu](../../docs/implementations/V11-05-D15.md)) | Les laisser ouvertes durablement | Fin E2 |
 | D16 | Cible d'une fusion | **Validée le 23 novembre 2026.** Cible explicite à sa version, sinon ligne non cochée convertible la plus ancienne (`created_at`, puis `id`, les identifiants étant des UUID aléatoires) ; jamais une ligne cochée | Ligne la plus récente ; fusion avec un achat à ranger | E2 |
 | D17 | Réglages et emplacements | Écriture directe sous RLS, tous les invariants en base | Routes API dédiées | E3 |
 
