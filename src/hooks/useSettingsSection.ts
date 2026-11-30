@@ -17,6 +17,7 @@ const SETTINGS_SECTIONS = [
   'assistant-memory',
   'assistant-models',
   'cooking',
+  'storage',
   'data-privacy',
   'notifications',
   'appearance',

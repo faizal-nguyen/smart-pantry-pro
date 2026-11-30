@@ -70,7 +70,8 @@ export interface InventoryItem {
   /** Owner's lot details: remaining level, opened packaging, or storage checks. */
   notes?: string | null;
   expiry_date?: string;
-  location?: string;
+  /** Written as text; null for no location (V11-05 E3: the database derives the location from it). */
+  location?: string | null;
   product?: Product;
   user_id?: string;
 }

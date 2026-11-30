@@ -5,6 +5,7 @@ import { pendingIntent } from '@/services/stockCommands';
 const OWNER='00000000-0000-4000-8000-000000000001',ID='20000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:OWNER }) }));
 jest.mock('@/services/stockCommands',()=>({ pendingIntent:jest.fn() }));
+jest.mock('@/hooks/useStorageLocations',()=>({ useStorageLocations:()=>({ custom:[{ id:'c1',name:'Cave',kind:'pantry',sort_order:0 }],available:true,create:jest.fn() }) }));
 const item={ id:ID,product_id:ID,quantity:1,unit:'kg',expiry_date:'2026-10-09',product:{ id:ID,name:'Farine',unit_type:'kg',category:'Épicerie' } };
 beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();jest.mocked(pendingIntent).mockResolvedValue(null); });
 test('failed corrections retain quantities, units and dates across closing and reopening',async()=>{
@@ -39,4 +40,17 @@ test('an uncertain correction restores and freezes exactly the saved command val
   expect(screen.getByLabelText('Quantité')).toHaveValue('0.6');
   expect(screen.getByLabelText('Quantité')).toBeDisabled();
   expect(screen.getByLabelText('Date utile (facultative)')).toHaveValue('');
+});
+// V11-05 E3: the zone is picked among the locations; « Aucun emplacement » sends null, never an empty text.
+test('the zone is picked among the base and own locations; none is sent as null',async()=>{
+  const save=jest.fn().mockResolvedValue(undefined);
+  render(<QuickStockCorrection item={{ ...item,location:'congélateur' }} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  expect(screen.getByRole('combobox',{ name:'Zone' })).toHaveValue('Congélateur');
+  fireEvent.change(screen.getByRole('combobox',{ name:'Zone' }),{ target:{ value:'Cave' } });
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(ID,expect.objectContaining({ location:'Cave' })));
+  fireEvent.change(screen.getByRole('combobox',{ name:'Zone' }),{ target:{ value:'' } });
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenLastCalledWith(ID,expect.objectContaining({ location:null })));
 });

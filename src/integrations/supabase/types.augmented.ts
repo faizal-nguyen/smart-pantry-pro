@@ -310,8 +310,10 @@ type WithStockFields<T extends 'inventory' | 'shopping_list'> = {
 };
 // Local migration contract V10-03; this is not generated from the remote database.
 type LotMetadata={ date_kind:'use_by'|'best_before'|'unknown';quantity_quality:'measured'|'estimated'|'unknown' };
+// V11-05 E3 (20261130150000): derived by the database from the location text, never written by the app.
+type LotLocation={ location_id:string|null };
 type WithLotMetadata={
-  Row:WithStockFields<'inventory'>['Row'] & LotMetadata;
+  Row:WithStockFields<'inventory'>['Row'] & LotMetadata & LotLocation;
   Insert:WithStockFields<'inventory'>['Insert'] & Partial<LotMetadata>;
   Update:WithStockFields<'inventory'>['Update'] & Partial<LotMetadata>;
   Relationships:WithStockFields<'inventory'>['Relationships'];
@@ -349,6 +351,9 @@ export type Database = Omit<BaseDatabase, 'public'> & {
       mobile_routine_preferences: LooseTable<{ user_id: string; introduction: 'new'|'stock'|'recipe'|'done'|'skipped'; stock_view:'list'|'grid'; updated_at:string },'user_id'>;
       // V11-01 (20261125090000): « Je l'ai déjà », an ingredient name linked to a product of the account's stock.
       ingredient_product_links: LooseTable<{ user_id: string; ingredient_key: string; product_id: string; created_at: string; updated_at: string },'user_id' | 'ingredient_key' | 'product_id'>;
+      // V11-05 E3 (20261130150000, 20261130150100): the account's locations and product settings, written under RLS.
+      storage_locations: LooseTable<{ id: string; user_id: string; name: string; name_key: string; kind: 'fridge'|'freezer'|'pantry'|'other'; sort_order: number; created_at: string },'user_id' | 'name'>;
+      pantry_product_settings: LooseTable<{ user_id: string; product_id: string; is_staple: boolean; min_quantity: number | null; min_unit: string | null; settings_version: number; created_at: string; updated_at: string },'user_id' | 'product_id'>;
       user_meal_preferences: {
         Row: UserMealPreferencesRow;
         Insert: UserMealPreferencesInsert;

@@ -1,5 +1,5 @@
 import {
-  BASE_STORAGE_LOCATIONS, LOCATION_MAX, STORAGE_LOCATION_KINDS, baseStorageLocation, baseStorageLocationKeys, storageLocationKey,
+  BASE_STORAGE_LOCATIONS, LOCATION_MAX, STORAGE_KIND_LABELS, STORAGE_LOCATION_KINDS, baseStorageLocation, baseStorageLocationKeys, storageLocationKey,
 } from '@smart/shared';
 
 describe('storage locations (V11-05 E3, D6)', () => {
@@ -8,6 +8,7 @@ describe('storage locations (V11-05 E3, D6)', () => {
       ['Frigo', 'fridge'], ['Congélateur', 'freezer'], ['Placard', 'pantry'],
     ]);
     expect(STORAGE_LOCATION_KINDS).toEqual(['fridge', 'freezer', 'pantry', 'other']);
+    expect(STORAGE_LOCATION_KINDS.map(kind => STORAGE_KIND_LABELS[kind])).toEqual(['Au frais', 'Congelé', 'À température ambiante', 'Autre']);
     expect(LOCATION_MAX).toBe(100);
   });
 

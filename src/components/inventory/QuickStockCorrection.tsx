@@ -7,6 +7,7 @@ import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import LocationPicker from './LocationPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 interface Fields { quantity:string;unit:string;location:string;date:string;dateKind:LotDateKind;quality:QuantityQuality }
 export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: { item:InventoryItem;open:boolean;onOpenChange:(value:boolean)=>void;onSave:(id:string,updates:Partial<InventoryItem>)=>Promise<void> }) {
@@ -34,7 +35,7 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
     if (busy) return; const quantity = Number(fields.quantity.replace(',','.'));
     if (!fields.quantity.trim() || !Number.isFinite(quantity) || quantity<0 || !fields.unit.trim()) { setError('Indique une quantité positive ou nulle et son unité.'); return; }
     setBusy(true); setError(null);
-    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}) }); onOpenChange(false); }
+    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location.trim() || null,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}) }); onOpenChange(false); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Correction non confirmée.'); setPending(await pendingIntent(`inventory-adjust:${item.id}`).catch(()=>null)); }
     finally { setBusy(false); }
   };
@@ -46,7 +47,7 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
       <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => patch({ quantity:String(Math.max(0,Number(fields.quantity.replace(',','.'))-1)) })}>− 1</Button><Button type="button" variant="outline" onClick={() => patch({ quantity:String(Number(fields.quantity.replace(',','.'))+1) })}>+ 1</Button><Button type="button" variant="outline" onClick={() => patch({ quantity:'0' })}>Il n’en reste plus</Button></div>
       <label className="block space-y-1">Unité<Input value={fields.unit} onChange={e => patch({ unit:e.target.value })} /></label>
       <details><summary className="min-h-11 flex items-center cursor-pointer text-sm">Zone, date et précision</summary><div className="space-y-4 pt-2">
-      <label className="block space-y-1">Zone<Input list="stock-zones" value={fields.location} onChange={e => patch({ location:e.target.value })} /><datalist id="stock-zones"><option>Frigo</option><option>Congélateur</option><option>Placard</option></datalist></label>
+      <LocationPicker id={`zone-${item.id}`} label="Zone" value={fields.location} onChange={location => patch({ location:location ?? '' })} />
       <label className="block space-y-1">Date utile (facultative)<Input type="date" value={fields.date} onChange={e => patch({ date:e.target.value })} /></label>
       <LotQualificationFields dateKind={fields.dateKind ?? 'unknown'} quality={fields.quality ?? 'unknown'} onDateKind={dateKind=>patch({ dateKind })} onQuality={quality=>patch({ quality })} />
       </div></details>

@@ -19,6 +19,7 @@
  * pure metadata + validation.
  */
 import { z } from 'zod';
+import { LOCATION_MAX } from '@smart/shared';
 
 import { isValidGtin } from '../../products/gtin.js';
 
@@ -291,7 +292,8 @@ const updateInventoryItemArgs = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
-  location: z.string().max(200).nullable().optional(),
+  // As the stock command and inventory.location (V11-05 E3): a longer text was refused after the tool call.
+  location: z.string().max(LOCATION_MAX).nullable().optional(),
 });
 export type UpdateInventoryItemArgs = z.infer<typeof updateInventoryItemArgs>;
 
@@ -752,7 +754,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
           oneOf: [{ type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, { type: 'null' }],
         },
         location: {
-          oneOf: [{ type: 'string', maxLength: 200 }, { type: 'null' }],
+          oneOf: [{ type: 'string', maxLength: LOCATION_MAX }, { type: 'null' }],
         },
       },
       additionalProperties: false,
