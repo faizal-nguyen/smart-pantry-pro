@@ -10,8 +10,9 @@ export function usePrefersReducedMotion(): boolean {
     if (!list) return undefined;
     const update = () => setReduced(list.matches);
     update();
-    list.addEventListener?.('change', update);
-    return () => list.removeEventListener?.('change', update);
+    // Older Safari only knows addListener.
+    if (list.addEventListener) list.addEventListener('change', update); else list.addListener?.(update);
+    return () => { if (list.removeEventListener) list.removeEventListener('change', update); else list.removeListener?.(update); };
   }, []);
   return reduced;
 }

@@ -77,8 +77,12 @@ test('with reduced motion, in selection mode or while writing, no swipe: the men
   expect(surface().style.touchAction).toBe('');
 });
 
-test('the swipe stays off while selecting or writing', () => {
-  renderRow({ selecting: true });
-  swipe([300, 100], [150, 100]);
-  expect(screen.queryByRole('button', { name: 'Déplacer Riz' })).toBeNull();
+test('the swipe stays off while selecting, while a step waits, or when its outcome is unknown', () => {
+  for (const props of [{ selecting: true }, { pending: true }, { failed: true }, { disabled: true }]) {
+    const { unmount } = render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={2} pending={false} onStep={jest.fn()} onEdit={jest.fn()} onSheet={jest.fn()}
+      onShopping={jest.fn()} onDiscard={jest.fn()} onMove={jest.fn()} onEmpty={jest.fn()} {...props} /></ul></MemoryRouter>);
+    swipe([300, 100], [150, 100]);
+    expect(screen.queryByRole('button', { name: 'Déplacer Riz' })).toBeNull();
+    unmount();
+  }
 });

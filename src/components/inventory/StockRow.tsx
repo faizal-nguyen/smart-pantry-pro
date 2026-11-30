@@ -19,6 +19,9 @@ export interface StockRowProps {
   /** The quantity to show: the one stepped to while the correction waits, or the lot's. */
   quantity: number;
   pending: boolean;
+  /** The correction sent has no known outcome (a lost reply): shown as sent, to send again. */
+  failed?: boolean;
+  onRetry?: () => void;
   disabled?: boolean;
   /** Selection mode (V11-05 E5): a box per row, and no quick step meanwhile. */
   selecting?: boolean;
@@ -50,12 +53,13 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
  * swipe to the left reveals « Il n'en reste plus » and « Déplacer », also in the menu; each opens
  * its confirmation, never validating by itself.
  */
-export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, disabled,
+export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, failed, onRetry, disabled,
   selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
   const steps = stepsFor(quantity, unit);
-  const swipe = useSwipeReveal<HTMLLIElement>(!selecting && !disabled && !pending);
+  const swipe = useSwipeReveal<HTMLLIElement>(!selecting && !disabled && !pending && !failed);
+  const quantityText = Number.isFinite(quantity) ? `${formatNumber(quantity)} ${unit ?? 'unité à vérifier'}` : 'Quantité à vérifier';
   const fromSwipe = (action: () => void) => () => { swipe.close(); action(); };
   return (
     <li ref={swipe.root} id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`} data-selected={selecting ? selected === true : undefined}>
@@ -80,10 +84,14 @@ export default function StockRow({ item, now, heading: Heading = 'h2', highlight
           <div className="min-w-0">
             <Heading className="font-semibold break-words">{item.product?.name ?? 'Produit à vérifier'}<NutriScoreBadge grade={item.product?.nutrition_json?.scores?.nutriScore} /></Heading>
             <p className="font-medium">
-              {Number.isFinite(quantity) ? `${formatNumber(quantity)} ${unit ?? 'unité à vérifier'}` : 'Quantité à vérifier'}
+              {quantityText}
               {quantity === 0 ? ' · épuisé' : ''}
-              <span className="ml-2 text-xs font-normal text-muted-foreground" aria-live="polite">{pending ? 'En attente…' : ''}</span>
+              {/* Announced at each step with the new quantity, the visible text staying short. */}
+              <span className="ml-2 text-xs font-normal text-muted-foreground" aria-live="polite">
+                {failed ? 'Non confirmée' : pending ? <>En attente…<span className="sr-only"> {name} : {quantityText}</span></> : ''}
+              </span>
             </p>
+            {failed && <Button type="button" variant="outline" className="mt-1 min-h-11" aria-label={`Renvoyer la correction de ${name}`} onClick={onRetry}>Renvoyer</Button>}
             <p className="text-sm text-muted-foreground">{item.location || 'Zone non renseignée'}</p>
             {item.notes?.trim() && <p className="whitespace-pre-wrap break-words text-sm">{item.notes}</p>}
             <p className="kitchen-stock-date" data-soon={item.quantity > 0 && (calendarDaysUntil(item.expiry_date, now) ?? Infinity) <= 7}>{pantryDateLabel(item.expiry_date, now)}</p>
@@ -95,7 +103,7 @@ export default function StockRow({ item, now, heading: Heading = 'h2', highlight
         {steps.length > 0 && (
           <div role="group" aria-label={`Ajuster la quantité de ${name}`} className="flex flex-wrap gap-1 py-1">
             {steps.map(step => (
-              <Button key={step} type="button" variant="outline" className="min-h-11 min-w-11" disabled={disabled || selecting || (step !== 'plus' && quantity === 0)}
+              <Button key={step} type="button" variant="outline" className="min-h-11 min-w-11" disabled={disabled || selecting || failed || (step !== 'plus' && quantity === 0)}
                 aria-label={stepLabel(step, name, unit ?? '')} onClick={() => onStep(step)}>{STEP_TEXT[step]}</Button>
             ))}
           </div>

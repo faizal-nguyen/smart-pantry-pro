@@ -32,10 +32,11 @@ test('a lot in grams keeps half or none, shown with a decimal comma', () => {
   expect(onStep.mock.calls).toEqual([['half'], ['empty']]);
 });
 
-test('a stepped quantity shows as waiting; at nothing only « + » stays', () => {
+test('a stepped quantity shows as waiting and is announced with its value; at nothing only « + » stays', () => {
   renderRow({ quantity: 0, pending: true });
   expect(screen.getByText(/0 paquet · épuisé/)).toBeTruthy();
   expect(screen.getByText('En attente…')).toBeTruthy();
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('En attente… Riz : 0 paquet');
   expect(screen.getByRole('button', { name: 'Retirer 1 paquet de Riz' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeEnabled();
 });
@@ -61,4 +62,14 @@ test('in selection mode, a box names the lot and the quick steps wait', () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Riz' }));
   expect(onSelect).toHaveBeenCalledWith(true);
   expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeDisabled();
+});
+
+// Review 2026-11-30: a lost reply blocked the lot's steps with no way to send the correction again.
+test('a correction with no known outcome shows as such, steps wait, and it can be sent again', () => {
+  const onRetry = jest.fn();
+  renderRow({ quantity: 3, pending: true, failed: true, onRetry });
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('Non confirmée');
+  expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Renvoyer la correction de Riz' }));
+  expect(onRetry).toHaveBeenCalled();
 });

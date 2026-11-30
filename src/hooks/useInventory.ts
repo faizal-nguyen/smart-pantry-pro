@@ -323,7 +323,12 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     } finally { writing.current = false; setIsSyncing(false); }
   };
 
-  const updateInventoryItem = async (id: string, updates: Partial<InventoryItem>) => {
+  /**
+   * One lot corrected in one adjust_inventory. `expectedVersion` is the version the caller read (the
+   * quick steps keep the one of their first step); `reportError: false` leaves the refusal to the caller.
+   */
+  const updateInventoryItem = async (id: string, updates: Partial<InventoryItem>,
+    options: { expectedVersion?: number; reportError?: boolean } = {}) => {
     const item = inventory.find(row => row.id === id);
     if (!item) throw new Error('Ce lot n’est plus disponible. Actualisez le stock.');
     const intent = `inventory-adjust:${id}`;
@@ -343,7 +348,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       const command = pending ?? await commandForIntent('adjust_inventory', intent, { items: [{
         id, quantity: updates.quantity ?? item.quantity,
         unit: updates.unit ?? item.unit ?? item.product?.unit_type ?? '',
-        expected_version: item.stock_version ?? 0,
+        expected_version: options.expectedVersion ?? item.stock_version ?? 0,
         ...(updates.location !== undefined ? { location: updates.location } : {}),
         ...(updates.expiry_date !== undefined ? { expiry_date: updates.expiry_date || null } : {}),
         ...(updates.date_kind!==undefined ? { date_kind:updates.date_kind } : {}),
@@ -355,7 +360,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       return result;
     } catch (err) {
       if (enableOptimisticUpdates) rollback();
-      setError(err instanceof Error ? err : new Error('Correction non confirmée.'));
+      if (options.reportError !== false) setError(err instanceof Error ? err : new Error('Correction non confirmée.'));
       throw err;
     } finally { writing.current = false; setIsSyncing(false); }
   };
@@ -366,15 +371,17 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
    * version read. A response lost on the way is replayed as is; another edit waiting is settled
    * first and the user checks again, never run in place of the new one.
    */
-  const adjustLots = async (changes: Array<{ id: string; quantity?: number; location?: string | null }>) => {
+  const adjustLots = async (changes: Array<{ id: string; quantity?: number; location?: string | null; expected_version?: number }>) => {
     if (!changes.length) throw new Error('Sélectionne au moins un lot.');
     if (changes.length > 100) throw new Error('Réduis la sélection à 100 lots au plus.');
-    const items = changes.map(change => {
+    // In id order, as the command treats them: the same edit always makes the same payload.
+    const items = [...changes].sort((a, b) => a.id.localeCompare(b.id)).map(change => {
       const item = inventory.find(row => row.id === change.id);
       if (!item) throw new Error('Un des lots n’est plus dans ton stock. Actualise et vérifie la sélection.');
       return {
         id: item.id, quantity: change.quantity ?? item.quantity, unit: item.unit ?? item.product?.unit_type ?? '',
-        expected_version: item.stock_version ?? 0, ...(change.location !== undefined ? { location: change.location } : {}),
+        expected_version: change.expected_version ?? item.stock_version ?? 0,
+        ...(change.location !== undefined ? { location: change.location } : {}),
       };
     });
     const intent = 'inventory-bulk';
@@ -383,9 +390,12 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       takeSnapshot();
       setInventory(prev => prev.map(row => {
         const change = changes.find(entry => entry.id === row.id);
-        return change ? { ...row, ...change } : row;
+        if (!change) return row;
+        const { expected_version: _version, ...shown } = change;
+        return { ...row, ...shown };
       }));
     }
+    let readAgain = false;
     try {
       await requireOwner();
       const pending = await pendingIntent(intent);
@@ -394,10 +404,12 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       const result = await executeStockCommand(command);
       await finishIntent(intent);
       await fetchInventory();
+      readAgain = true;
       if (pending && !sameRequest) throw new Error('Ta modification groupée précédente vient d’être confirmée. Vérifie la sélection et confirme de nouveau.');
       return result;
     } catch (err) {
-      if (enableOptimisticUpdates) rollback();
+      // The stock just read is the truth: putting the snapshot back would show the state before.
+      if (enableOptimisticUpdates && !readAgain) rollback();
       throw err;
     } finally { writing.current = false; setIsSyncing(false); }
   };

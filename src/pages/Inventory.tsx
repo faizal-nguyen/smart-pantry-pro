@@ -1,5 +1,5 @@
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
-import { useMemo, useState, lazy, Suspense } from 'react';
+import { useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Package, Plus, LayoutGrid, List, Camera } from 'lucide-react';
 import { APP_LOCALE, calendarDaysUntil } from '@smart/shared';
@@ -297,31 +297,43 @@ export default function Inventory() {
   const availableLots=stock.inventory.filter(item=>item.quantity>0).length;
   // V11-05 E5: quick steps leave together after a pause, one lot at a time (useStockSteps).
   const steps = useStockSteps({
-    save: (id, quantity) => stock.updateInventoryItem(id, { quantity }),
-    refetch: () => stock.refetch(),
+    save: (id, quantity, version) => stock.updateInventoryItem(id, { quantity }, { expectedVersion:version, reportError:false }),
+    refetch: () => stock.refetchInventory(),
     onConfirmed: commandId => { setMessage('Correction confirmée. Le stock est à jour.'); setActionError(null); remember(commandId); },
     onRefused: setActionError,
   });
+  // Review 2026-11-30: steps waiting on a lot are written before any other write of the stock, which they
+  // would otherwise overwrite; the other write then starts from the lot as it now is.
+  const inventoryRef = useRef(stock.inventory);
+  inventoryRef.current = stock.inventory;
+  const fresh = (item:InventoryItem) => inventoryRef.current.find(row => row.id===item.id) ?? item;
+  const afterSteps = (action:() => void) => { void steps.flush().then(action); };
+  const statusRef = useRef<HTMLDivElement>(null);
   /** One lot; its name is a level-3 heading under its location's heading when grouped. */
   const renderRow = (item:InventoryItem,heading:'h2'|'h3'='h2') => <StockRow key={item.id} item={item} now={now} heading={heading}
     highlighted={params.get('product')===item.id} photoUrl={photos.get(item.product_id)} quantity={steps.shown(item)} pending={steps.isPending(item.id)}
+    failed={steps.isFailed(item.id)} onRetry={() => steps.retry(item.id)}
     disabled={undoing} selecting={selecting} selected={selected.has(item.id)} onSelect={value => setSelected(current => { const next = new Set(current); if (value) next.add(item.id); else next.delete(item.id); return next; })}
-    onMove={() => setBulk({ action:'move',ids:[item.id] })} onEmpty={() => setBulk({ action:'empty',ids:[item.id] })}
-    onStep={step => steps.step(item,step)} onEdit={() => setEditing(item)} onSheet={() => setSheet(item)}
-    onShopping={() => void shopping(item)} onDiscard={() => { try { prepareDiscard(user.id,item);setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } }} />;
+    onMove={() => afterSteps(() => setBulk({ action:'move',ids:[item.id] }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:[item.id] }))}
+    onStep={step => steps.step(item,step)} onEdit={() => afterSteps(() => setEditing(fresh(item)))} onSheet={() => setSheet(item)}
+    onShopping={() => void shopping(item)} onDiscard={() => afterSteps(() => { try { prepareDiscard(user.id,fresh(item));setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } })} />;
   const chosen = rows.filter(item => selected.has(item.id));
   /** The lots of the bulk edit being confirmed, in the order shown: the selection, or the one lot of a menu or a swipe. */
   const bulkLots = (bulk?.ids ?? []).flatMap(id => stock.inventory.filter(item => item.id===id));
   const endSelection = () => { setSelecting(false); setSelected(new Set()); setBulk(null); };
   const lotsText = (count:number) => `${count} ${count>1 ? 'lots' : 'lot'}`;
   /** One adjust_inventory for the chosen lots; a lot changed meanwhile refuses it all, then the stock is read again. */
-  const confirmBulk = async (location?:string|null) => {
+  const confirmBulk = async (lots:InventoryItem[],location?:string|null) => {
     if (!bulk) return;
-    const count = bulkLots.length;
+    const count = lots.length;
     try {
-      const result = await stock.adjustLots(bulk.action==='move' ? bulkLots.map(item => ({ id:item.id,location:location ?? null })) : bulkLots.map(item => ({ id:item.id,quantity:0 })));
+      // On the versions read when the confirmation opened: a lot changed since refuses the whole command.
+      const result = await stock.adjustLots(lots.map(item => ({ id:item.id,expected_version:item.stock_version ?? 0,
+        ...(bulk.action==='move' ? { location:location ?? null } : { quantity:0 }) })));
       setMessage(bulk.action==='move' ? `${lotsText(count)} ${count>1 ? 'déplacés' : 'déplacé'} ${location ? `vers ${location}` : 'hors de tout emplacement'}.` : `${lotsText(count)} ${count>1 ? 'marqués épuisés' : 'marqué épuisé'}.`);
       setActionError(null); remember(result.command_id,'bulk'); endSelection();
+      // The bar and the dialog are gone: the focus goes to the outcome and its undo.
+      setTimeout(() => statusRef.current?.focus(), 0);
     } catch (failure) {
       if ((failure as { code?:string } | null)?.code !== 'CONFLICT') throw failure;
       await stock.refetchInventory().catch(() => undefined);
@@ -343,12 +355,12 @@ export default function Inventory() {
     {discard && <div role="status" className="rounded-lg border p-3 space-y-2"><p>{discard.stock_confirmed ? 'Stock confirmé, déclaration de perte à reprendre' : 'Déclaration de perte à reprendre'} : {discard.product_name}.</p><Button className="min-h-11" variant="outline" onClick={()=>setDiscardOpen(true)}>Reprendre la déclaration de perte</Button></div>}
     {(discardStorageError || discardRaw && !discard) && <p role="alert">{discardStorageError || 'La déclaration de perte enregistrée doit être vérifiée.'}</p>}
     {(stock.error || actionError || storageError) && <div role="alert" className="rounded-lg border border-destructive p-3 space-y-2"><p>{actionError || storageError || 'Impossible de relire le stock. Réessaie.'}</p><Button className="min-h-11" variant="outline" onClick={() => void stock.refetch()}>Actualiser le stock</Button></div>}
-    {message && <div role="status" className="rounded-lg border p-3"><p>{message}</p>{lastCommand && <Button className="min-h-11" variant="outline" disabled={undoing} onClick={() => { const id=lastCommand; setUndoing(true); void undoStockCommand(id).then(() => { setLastCommand(current=>current===id ? null : current); setActionError(null); setMessage(UNDO_TEXT[lastKind].done); void stock.refetch(); }).catch(fail).finally(()=>setUndoing(false)); }}>{undoing ? 'Vérification de l’annulation…' : UNDO_TEXT[lastKind].action}</Button>}</div>}
+    {message && <div ref={statusRef} tabIndex={-1} role="status" className="rounded-lg border p-3"><p>{message}</p>{lastCommand && <Button className="min-h-11" variant="outline" disabled={undoing || steps.hasPending} onClick={() => { const id=lastCommand; setUndoing(true); void undoStockCommand(id).then(() => { setLastCommand(current=>current===id ? null : current); setActionError(null); setMessage(UNDO_TEXT[lastKind].done); void stock.refetch(); }).catch(fail).finally(()=>setUndoing(false)); }}>{undoing ? 'Vérification de l’annulation…' : UNDO_TEXT[lastKind].action}</Button>}</div>}
     {!stock.loading&&!stock.error&&<ProduceReviewPanel key={user.id} items={stock.inventory} now={now} disabled={stock.isSyncing||undoing}
-      onKeep={async item=>{const result=await stock.updateInventoryItem(item.id,{});remember(result.command_id);setActionError(null);setMessage('Présence confirmée. Quantité et date de péremption inchangées.');}}
-      onConsumed={async item=>{const result=await stock.consumeItem(item.id,item.quantity);remember(result.command_id);setActionError(null);setMessage('Lot déclaré entièrement consommé.');}}
+      onKeep={async item=>{await steps.flush();const result=await stock.updateInventoryItem(item.id,{});remember(result.command_id);setActionError(null);setMessage('Présence confirmée. Quantité et date de péremption inchangées.');}}
+      onConsumed={async item=>{await steps.flush();const lot=fresh(item);const result=await stock.consumeItem(lot.id,lot.quantity);remember(result.command_id);setActionError(null);setMessage('Lot déclaré entièrement consommé.');}}
       onCorrect={setEditing} onDiscard={item=>{try{prepareDiscard(user.id,item,'other');setDiscardOpen(true);setActionError(null);}catch(failure){fail(failure);}}}/>}
-    {selecting && <StockSelectionBar count={chosen.length} visible={rows.length} onSelectAll={() => setSelected(new Set(rows.map(item => item.id)))} onClear={() => setSelected(new Set())} onMove={() => setBulk({ action:'move',ids:chosen.map(item => item.id) })} onEmpty={() => setBulk({ action:'empty',ids:chosen.map(item => item.id) })} onDone={endSelection} />}
+    {selecting && <StockSelectionBar count={chosen.length} visible={rows.length} onSelectAll={() => setSelected(new Set(rows.map(item => item.id)))} onClear={() => setSelected(new Set())} onMove={() => afterSteps(() => setBulk({ action:'move',ids:chosen.map(item => item.id) }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:chosen.map(item => item.id) }))} onDone={endSelection} />}
     {stock.loading ? <p role="status">Chargement du stock…</p> : stock.error && !rows.length ? null : !rows.length ? <Card><CardContent className="p-5 space-y-3"><Package aria-hidden="true" /><h2 className="font-semibold">{stock.inventory.length ? 'Aucun produit pour ces filtres' : 'Ton premier stock'}</h2><p>Ajoute tes ingrédients avec leur quantité. Les autres informations peuvent attendre.</p><Button className="min-h-11" onClick={() => stock.inventory.length ? updateFilters({ search:'',category:'all',zone:'all',status:'all' }) : setQuickOpen(true)}>{stock.inventory.length ? 'Voir tout le stock' : 'Ajouter quelques ingrédients'}</Button></CardContent></Card> : grouped ? <div className="space-y-5">{groupByLocation(rows).map((group,index) => <section key={group.key ?? 'none'} aria-labelledby={`stock-group-${index}`} className="space-y-2"><h2 id={`stock-group-${index}`} className="font-semibold">{group.label} · {group.lots.length} {group.lots.length>1 ? 'lots' : 'lot'}</h2><ul className={listClass} aria-label={`Ingrédients : ${group.label}`}>{group.lots.map(item => renderRow(item,'h3'))}</ul></section>)}</div> : <ul className={listClass} aria-label="Ingrédients en stock">
       {rows.map(item => renderRow(item))}
     </ul>}

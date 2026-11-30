@@ -68,11 +68,11 @@ test('three quick steps leave as one correction, which the status line can undo'
   renderPage();
   const plus = screen.getByRole('button', { name: 'Ajouter 1 pièce à Lentilles' });
   fireEvent.click(plus); fireEvent.click(plus); fireEvent.click(plus);
-  expect(screen.getByText(/6 pièce/)).toBeTruthy();
+  expect(document.getElementById('stock-lentilles')?.querySelector('p.font-medium')?.textContent).toMatch(/^6 pièce/);
   expect(screen.getByText('En attente…')).toBeTruthy();
   await act(async () => { jest.advanceTimersByTime(STEP_DELAY_MS); for (let tick = 0; tick < 10; tick += 1) await Promise.resolve(); });
   expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1);
-  expect(stock.updateInventoryItem).toHaveBeenCalledWith('lentilles', { quantity: 6 });
+  expect(stock.updateInventoryItem).toHaveBeenCalledWith('lentilles', { quantity: 6 }, { expectedVersion: 1, reportError: false });
   expect(screen.getByText('Correction confirmée. Le stock est à jour.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Annuler cette correction' })).toBeTruthy();
 });
@@ -84,8 +84,8 @@ test('selected lots are marked empty in one command, undone in one go', async ()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Farine' }));
   expect(within(screen.getByRole('complementary', { name: 'Sélection de lots' })).getByRole('status').textContent).toBe('2 lots sélectionnés');
   fireEvent.click(screen.getByRole('button', { name: 'Marquer épuisés' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Marquer 2 lots épuisés' }));
-  await waitFor(() => expect(stock.adjustLots).toHaveBeenCalledWith([{ id: 'farine', quantity: 0 }, { id: 'riz', quantity: 0 }]));
+  fireEvent.click(await screen.findByRole('button', { name: 'Marquer 2 lots épuisés' }));
+  await waitFor(() => expect(stock.adjustLots).toHaveBeenCalledWith([{ id: 'farine', expected_version: 1, quantity: 0 }, { id: 'riz', expected_version: 1, quantity: 0 }]));
   expect(await screen.findByText('2 lots marqués épuisés.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Annuler ces modifications' })).toBeTruthy();
   expect(screen.queryByRole('complementary', { name: 'Sélection de lots' })).toBeNull();
@@ -96,9 +96,24 @@ test('a lot changed meanwhile refuses the bulk edit: the stock is read again and
   renderPage();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Autres actions pour Riz' }), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Il n’en reste plus' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Marquer 1 lot épuisé' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Marquer 1 lot épuisé' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Un des lots a changé : vérifie la sélection et confirme de nouveau.');
   expect(stock.refetchInventory).toHaveBeenCalled();
+});
+
+// Review 2026-11-30: a step waiting overwrote a correction made from the dialog, an edit or an undo.
+test('a step waiting is written before the correction dialog opens, and undo waits for it', async () => {
+  jest.useFakeTimers();
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Ajouter 1 pièce à Lentilles' }));
+  await act(async () => { jest.advanceTimersByTime(STEP_DELAY_MS); for (let tick = 0; tick < 10; tick += 1) await Promise.resolve(); });
+  fireEvent.click(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' }));
+  expect(screen.getByRole('button', { name: 'Annuler cette correction' })).toBeDisabled();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Corriger Riz' })); for (let tick = 0; tick < 10; tick += 1) await Promise.resolve(); });
+  expect(stock.updateInventoryItem).toHaveBeenLastCalledWith('riz', { quantity: 3 }, { expectedVersion: 1, reportError: false });
+  expect(screen.getByRole('dialog', { name: 'Corriger Riz' })).toBeTruthy();
+  // The correction dialog is modal: the page behind it is hidden from assistive technologies.
+  expect(screen.getByRole('button', { name: 'Annuler cette correction', hidden: true })).toBeEnabled();
 });
 
 test('at the keyboard, a row reads in order and every control says which lot it acts on', async () => {

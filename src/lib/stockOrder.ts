@@ -21,6 +21,7 @@ export function isStockSort(value: unknown): value is StockSort {
 
 interface SortableLot {
   id: string;
+  quantity?: number;
   expiry_date?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -33,7 +34,9 @@ const byName = (a: SortableLot, b: SortableLot) =>
   nameOf(a).localeCompare(nameOf(b), APP_LOCALE, { sensitivity: 'base' }) || a.id.localeCompare(b.id);
 const time = (value: string | undefined) => (value ? Date.parse(value) : Number.NEGATIVE_INFINITY) || Number.NEGATIVE_INFINITY;
 /** Unknown values go last whatever the direction. */
-const ascending = (a: number | null, b: number | null) => (a ?? Infinity) - (b ?? Infinity);
+const ascending = (a: number | null, b: number | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a - b);
+/** A lot with nothing left has nothing to use first. */
+const emptyLast = (a: SortableLot, b: SortableLot) => Number(a.quantity === 0) - Number(b.quantity === 0);
 
 /** Base locations first in their order (0 to 2), any other location after (3), no location last (4). */
 function locationRank(location: string | null | undefined): number {
@@ -50,7 +53,7 @@ const byLocation = (a: SortableLot, b: SortableLot) =>
 /** A sorted copy of the lots; ties are broken by name, then by id, so the order never jumps. */
 export function sortLots<T extends SortableLot>(lots: readonly T[], sort: StockSort, now: Date): T[] {
   const compare: Record<StockSort, (a: T, b: T) => number> = {
-    use_first: (a, b) => ascending(calendarDaysUntil(a.expiry_date, now), calendarDaysUntil(b.expiry_date, now)),
+    use_first: (a, b) => emptyLast(a, b) || ascending(calendarDaysUntil(a.expiry_date, now), calendarDaysUntil(b.expiry_date, now)),
     recent: (a, b) => time(b.created_at) - time(a.created_at),
     name: () => 0,
     updated: (a, b) => time(b.updated_at) - time(a.updated_at),
