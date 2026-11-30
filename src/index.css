@@ -839,6 +839,9 @@
   .kitchen-stock-row { position:relative; }
   .kitchen-stock-swipe { position:relative; z-index:1; @apply bg-card; transition:transform 200ms cubic-bezier(.16,1,.3,1); }
   .kitchen-stock-swipe-actions { position:absolute; inset-block:0; right:0; display:flex; }
+  /* V11-05 E5: the selection bar is opaque, and the page keeps room for it above the phone's navigation. */
+  .kitchen-shopping-summary.kitchen-stock-selection { @apply bg-card; }
+  .kitchen-stock-page.is-selecting { padding-bottom:200px; }
   @media (prefers-reduced-motion: reduce) { .kitchen-stock-swipe { transition:none; } }
   .kitchen-stock-main { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px; }
   .kitchen-stock-identity { display:flex; min-width:0; align-items:flex-start; gap:12px; }
@@ -847,7 +850,7 @@
   button.kitchen-stock-avatar { cursor:pointer; }
   button.kitchen-stock-avatar:focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2; }
   .kitchen-stock-avatar img { width:100%; height:100%; object-fit:cover; }
-  .kitchen-stock-identity :is(h2,h3) { font-family:Georgia,'Times New Roman',serif; font-size:1.25rem; line-height:1.2; letter-spacing:-.02em; margin-bottom:6px; }
+  .kitchen-stock-identity :is(h2,h3) { hyphens:auto; font-family:Georgia,'Times New Roman',serif; font-size:1.25rem; line-height:1.2; letter-spacing:-.02em; margin-bottom:6px; }
   .kitchen-stock-date { @apply text-muted-foreground; font-size:.75rem; margin-top:6px; }
   .kitchen-stock-date[data-soon="true"] { @apply text-primary; }
   .kitchen-stock-commands { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:0 8px; border-top:1px solid oklch(var(--border)); }
@@ -1111,6 +1114,7 @@
     .kitchen-shopping-summary[data-ready="true"] .kitchen-shopping-stock-link { display:inline-flex; }
     .kitchen-shopping-summary[data-ready="true"] h2 { font-family:Georgia,'Times New Roman',serif; font-size:1.35rem; }
     .kitchen-shopping-page.has-purchases { padding-bottom:28px; }
+    .kitchen-stock-page.is-selecting { padding-bottom:28px; }
   }
   @media(min-width:1024px) {
     .kitchen-assistant-layout { grid-template-columns:minmax(0,1fr) 280px; }

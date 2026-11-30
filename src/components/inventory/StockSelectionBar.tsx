@@ -22,7 +22,7 @@ export default function StockSelectionBar({ count, visible, onSelectAll, onClear
   const tooMany = count > BULK_MAX;
   const ready = count > 0 && !tooMany;
   return (
-    <aside className="kitchen-shopping-summary space-y-2" data-ready={ready} aria-label="Sélection de lots">
+    <aside className="kitchen-shopping-summary kitchen-stock-selection space-y-2" data-ready={ready} aria-label="Sélection de lots">
       <p role="status" className="font-medium">{count === 0 ? 'Aucun lot sélectionné' : `${count} ${count > 1 ? 'lots sélectionnés' : 'lot sélectionné'}`}</p>
       {tooMany && <p className="text-sm">Réduis la sélection à {BULK_MAX} lots au plus.</p>}
       <div className="flex flex-wrap gap-2">
