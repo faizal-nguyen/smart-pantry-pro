@@ -1,6 +1,6 @@
 # Politique de confidentialité — Kitchen OS
 
-*Mise à jour le 27 novembre 2026. Cette politique décrit ce que fait réellement l'application à cette date ; elle remplace la version de janvier 2025.*
+*Mise à jour le 30 novembre 2026. Cette politique décrit ce que fait réellement l'application à cette date ; elle remplace la version de janvier 2025.*
 
 ## 1. Qui traite vos données
 
@@ -48,7 +48,8 @@ Aucune mesure d'usage dédiée n'est active : l'application n'analyse pas les fo
 
 ### 2.6 Photos
 
-- Une photo n'est analysée que lorsque vous l'envoyez pour cela : produits à ajouter depuis l'assistant, ticket de caisse.
+- Une photo n'est analysée que lorsque vous l'envoyez pour cela : produits à ajouter depuis l'assistant, ticket de caisse, page de recette.
+- La photo d'une page de recette n'est pas conservée : elle est réduite et réencodée sur votre appareil avant l'envoi, puis seule la recette lue revient dans le formulaire d'ajout ; cette recette n'est gardée que si vous l'enregistrez.
 - Les codes-barres sont lus sur votre appareil ; le numéro lu sert ensuite à retrouver le produit.
 - Sont conservées avec vos données : les photos ajoutées à un produit ou à une recette, celles des produits ajoutés depuis l'assistant, les miniatures des recettes importées, et la copie d'image d'une recette importée si vous cochez la case prévue.
 - Les photos de produits et de recettes, ainsi que les copies d'images importées, sont déposées dans des espaces publics : quiconque connaît leur adresse peut les afficher. Seul votre compte peut les remplacer ou les supprimer. L'adresse d'une copie d'image importée contient l'identifiant technique de votre compte.
@@ -81,7 +82,7 @@ Vos données sont traitées par les services suivants, chacun pour ce qui le con
 | --- | --- | --- |
 | Supabase | Base de données, authentification, stockage des photos | Toutes les données décrites en section 2, hébergées à Paris (région `eu-west-3`) |
 | Vercel | Hébergement de l'application et de son API (fonctions exécutées à Francfort, région `fra1`) ; journaux techniques | Requêtes et journaux décrits en section 7 |
-| OpenAI | Assistant et résumés de conversation, transcription des dictées, lecture des photos de produits et de tickets, extraction des recettes importées, recherche de recettes sur le web, rapprochement des noms de produits | Vos demandes et dictées, les photos envoyées, le contenu de la recette importée, les extraits de stock, de recettes, de courses et de menus utiles à la demande, l'historique et la mémoire s'ils sont activés, le profil alimentaire seulement si vous l'autorisez. Aucun identifiant de compte n'est transmis |
+| OpenAI | Assistant et résumés de conversation, transcription des dictées, lecture des photos de produits, de tickets et de pages de recettes, extraction des recettes importées, recherche de recettes sur le web, rapprochement des noms de produits | Vos demandes et dictées, les photos envoyées, le contenu de la recette importée, les extraits de stock, de recettes, de courses et de menus utiles à la demande, l'historique et la mémoire s'ils sont activés, le profil alimentaire seulement si vous l'autorisez. Aucun identifiant de compte n'est transmis |
 | Open Food Facts | Base de produits alimentaires | Le code-barres ou le nom recherché, sans identifiant de compte |
 | Meta (Instagram), TikTok, Google (YouTube) | Lecture d'une publication ou d'une vidéo dont vous importez la recette : la page, sa description et, pour YouTube, ses sous-titres | L'adresse de la publication, sans identifiant de compte |
 | Sites de recettes | Lecture d'une page dont vous importez la recette, ou trouvée par la recherche web de l'assistant | L'adresse de la page, téléchargée par le serveur |
