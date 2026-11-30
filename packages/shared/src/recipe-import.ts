@@ -164,3 +164,20 @@ export function safeParseImportedRecipeDraft(
   const r = ImportedRecipeDraftSchema.safeParse(input);
   return r.success ? { success: true, data: r.data } : { success: false, issues: r.error.issues };
 }
+
+// === Recipe page scan (V11-06 S3) ======================================
+
+/** One ingredient changed by the food policy (PRP-239), shown before the user saves. */
+export const RecipeAdaptationSchema = z.object({
+  path: z.string().max(100),
+  from: z.string().max(500),
+  to: z.string().max(500),
+});
+export type RecipeAdaptation = z.infer<typeof RecipeAdaptationSchema>;
+
+/** `POST /api/v1/recipes/scan`: the recipe read on a page photo, never the photo itself. */
+export const RecipeScanResultSchema = z.object({
+  draft: ImportedRecipeDraftSchema,
+  adaptations: z.array(RecipeAdaptationSchema).max(200),
+});
+export type RecipeScanResult = z.infer<typeof RecipeScanResultSchema>;
