@@ -34,15 +34,17 @@ describe('the selection bar', () => {
 });
 
 describe('the bulk confirmation', () => {
-  test('a move lists the lots, asks where, and confirms once', async () => {
+  test('a move lists the lots, asks where, and confirms once, with the lots as listed at opening', async () => {
     const confirm = jest.fn().mockResolvedValue(undefined);
-    render(<BulkStockDialog action="move" lots={LOTS} onConfirm={confirm} onOpenChange={jest.fn()} />);
+    const { rerender } = render(<BulkStockDialog action="move" lots={LOTS} onConfirm={confirm} onOpenChange={jest.fn()} />);
+    rerender(<BulkStockDialog action="move" lots={[LOTS[0]]} onConfirm={confirm} onOpenChange={jest.fn()} />);
+    expect(screen.getByText('Choisis où les ranger, « Aucun emplacement » compris.')).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Lots concernés' });
     expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Riz · 2 paquet', 'Farine · 500 g']);
     expect(screen.getByRole('button', { name: 'Déplacer 2 lots' })).toBeDisabled();
     fireEvent.change(screen.getByRole('combobox', { name: 'Ranger dans' }), { target: { value: 'Cave' } });
     fireEvent.click(screen.getByRole('button', { name: 'Déplacer 2 lots' }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith('Cave'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(LOTS, 'Cave'));
   });
 
   test('moving to no location is a choice of its own', async () => {
@@ -51,7 +53,7 @@ describe('the bulk confirmation', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Ranger dans' }), { target: { value: 'Frigo' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Ranger dans' }), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Déplacer 2 lots' }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(null));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(LOTS, null));
   });
 
   test('marking empty says it can be undone, and a refusal stays in the dialog with its reason', async () => {
@@ -60,6 +62,6 @@ describe('the bulk confirmation', () => {
     expect(screen.getByText(/annulable en une fois/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Marquer 2 lots épuisés' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Un des lots a changé : vérifie la sélection et confirme de nouveau.');
-    expect(confirm).toHaveBeenCalledWith(undefined);
+    expect(confirm).toHaveBeenCalledWith(LOTS, undefined);
   });
 });

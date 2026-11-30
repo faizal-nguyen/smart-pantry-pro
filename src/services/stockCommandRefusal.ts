@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/api';
+import { isRolledBackStatus } from '@/lib/apiError';
 
 /**
  * True only when the stock command route refused the command for a business reason, which
@@ -11,6 +12,5 @@ import { ApiError } from '@/lib/api';
  * - network errors and 5xx.
  */
 export function isRolledBackRefusal(error: unknown): boolean {
-  return error instanceof ApiError && error.status >= 400 && error.status < 500
-    && error.status !== 401 && error.status !== 429 && error.code !== 'IDEMPOTENCY_CONFLICT';
+  return error instanceof ApiError && isRolledBackStatus(error.status, error.code);
 }

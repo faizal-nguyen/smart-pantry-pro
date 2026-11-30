@@ -25,6 +25,12 @@ test('to use first: the nearest date first, then lots without date, a tie by nam
   expect(ids('use_first')).toBe('dbace');
 });
 
+// Review 2026-11-30: an empty lot near its date came before the lots still there.
+test('to use first, a lot with nothing left comes after the lots still there', () => {
+  const empty = { ...lot('z', 'Zestes', { expiry_date: '2026-11-30' }), quantity: 0 };
+  expect(sortLots([...LOTS, empty], 'use_first', NOW).map(item => item.id).join('')).toBe('dbacez');
+});
+
 test('last added, by name ignoring case and accents, last changed', () => {
   expect(ids('recent')).toBe('cbead');
   expect(ids('name')).toBe('dbcea');
