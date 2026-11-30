@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   allocateRecipeStock, allocateCookingStock, canAddToShoppingList, needsPurchase, StockCommandSchema,
-  SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY,
+  SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY, LINE_PRICE_CAPABILITY,
   type RecipeReference, type RecipeStockPreview, type ResolvedStockRecipe,
   type StockCommand, type StockCommandResult, type StockLot,
 } from '@smart/shared';
@@ -139,8 +139,10 @@ export class StockCommandService {
     const requiresMenuEdit = command.command_type==='update_menu';
     // V11-01 E5a: a receipt applied to the list.
     const requiresReceipt = command.command_type==='reconcile_receipt';
-    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt) {
-      const required = requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
+    // V11-05 E6: a line price, which an older database would ignore without a word.
+    const requiresLinePrice = command.command_type==='shopping_update' && command.payload.items.some(item => item.estimated_line_price !== undefined);
+    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice) {
+      const required = requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
         : requiresShopping ? SHOPPING_COMMANDS_CAPABILITY : requiresMetadata ? 3 : 2;
       const capabilities = await this.client.rpc('stock_routine_capabilities');
       if (capabilities.error || typeof capabilities.data!=='number' || capabilities.data<required) throw new StockCommandError('MIGRATION_REQUIRED',503);
