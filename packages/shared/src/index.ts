@@ -4,6 +4,7 @@ export * from './social-video-import.js';
 export * from './quantities.js';
 export * from './shopping-units.js';
 export * from './lot-qualification.js';
+export * from './storage-locations.js';
 export * from './menu-shopping.js';
 export * from './menu-week-proposal.js';
 export * from './stock-commands.js';
