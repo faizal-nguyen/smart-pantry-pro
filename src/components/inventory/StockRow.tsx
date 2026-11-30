@@ -19,6 +19,10 @@ export interface StockRowProps {
   quantity: number;
   pending: boolean;
   disabled?: boolean;
+  /** Selection mode (V11-05 E5): a box per row, and no quick step meanwhile. */
+  selecting?: boolean;
+  selected?: boolean;
+  onSelect?: (selected: boolean) => void;
   onStep: (step: StockStep) => void;
   onEdit: () => void;
   onSheet: () => void;
@@ -41,12 +45,18 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
  * the quantity shown at once; the page sends them together after a pause (useStockSteps).
  */
 export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, disabled,
-  onStep, onEdit, onSheet, onShopping, onDiscard }: StockRowProps) {
+  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
   const steps = stepsFor(quantity, unit);
   return (
-    <li id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`}>
+    <li id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`} data-selected={selecting ? selected === true : undefined}>
+      {selecting && (
+        <label className="flex min-h-11 items-center gap-2 border-b px-4 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={selected === true} onChange={event => onSelect?.(event.target.checked)} />
+          Sélectionner {name}
+        </label>
+      )}
       <div className="kitchen-stock-main">
         <div className="kitchen-stock-identity">
           <StockAvatar key={photoUrl ?? 'none'} name={name} photoUrl={photoUrl} onOpen={onSheet} />
@@ -68,7 +78,7 @@ export default function StockRow({ item, now, heading: Heading = 'h2', highlight
         {steps.length > 0 && (
           <div role="group" aria-label={`Ajuster la quantité de ${name}`} className="flex flex-wrap gap-1 py-1">
             {steps.map(step => (
-              <Button key={step} type="button" variant="outline" className="min-h-11 min-w-11" disabled={disabled || (step !== 'plus' && quantity === 0)}
+              <Button key={step} type="button" variant="outline" className="min-h-11 min-w-11" disabled={disabled || selecting || (step !== 'plus' && quantity === 0)}
                 aria-label={stepLabel(step, name, unit ?? '')} onClick={() => onStep(step)}>{STEP_TEXT[step]}</Button>
             ))}
           </div>

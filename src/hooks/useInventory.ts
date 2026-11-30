@@ -360,6 +360,48 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     } finally { writing.current = false; setIsSyncing(false); }
   };
 
+  /**
+   * V11-05 E5 — several lots moved or marked empty in one adjust_inventory: all or nothing, undone
+   * in one undo_stock. Each lot keeps its quantity and unit unless given; it is written on the
+   * version read. A response lost on the way is replayed as is; another edit waiting is settled
+   * first and the user checks again, never run in place of the new one.
+   */
+  const adjustLots = async (changes: Array<{ id: string; quantity?: number; location?: string | null }>) => {
+    if (!changes.length) throw new Error('Sélectionne au moins un lot.');
+    if (changes.length > 100) throw new Error('Réduis la sélection à 100 lots au plus.');
+    const items = changes.map(change => {
+      const item = inventory.find(row => row.id === change.id);
+      if (!item) throw new Error('Un des lots n’est plus dans ton stock. Actualise et vérifie la sélection.');
+      return {
+        id: item.id, quantity: change.quantity ?? item.quantity, unit: item.unit ?? item.product?.unit_type ?? '',
+        expected_version: item.stock_version ?? 0, ...(change.location !== undefined ? { location: change.location } : {}),
+      };
+    });
+    const intent = 'inventory-bulk';
+    beginWrite();
+    if (enableOptimisticUpdates) {
+      takeSnapshot();
+      setInventory(prev => prev.map(row => {
+        const change = changes.find(entry => entry.id === row.id);
+        return change ? { ...row, ...change } : row;
+      }));
+    }
+    try {
+      await requireOwner();
+      const pending = await pendingIntent(intent);
+      const sameRequest = pending?.command_type === 'adjust_inventory' && JSON.stringify(pending.payload.items) === JSON.stringify(items);
+      const command = pending ?? await commandForIntent('adjust_inventory', intent, { items });
+      const result = await executeStockCommand(command);
+      await finishIntent(intent);
+      await fetchInventory();
+      if (pending && !sameRequest) throw new Error('Ta modification groupée précédente vient d’être confirmée. Vérifie la sélection et confirme de nouveau.');
+      return result;
+    } catch (err) {
+      if (enableOptimisticUpdates) rollback();
+      throw err;
+    } finally { writing.current = false; setIsSyncing(false); }
+  };
+
   const deleteInventoryItem = async (id: string) => {
     beginWrite();
     try {
@@ -535,6 +577,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     addProduct,
     addToInventory,
     updateInventoryItem,
+    adjustLots,
     deleteInventoryItem,
 
     // Enhanced operations

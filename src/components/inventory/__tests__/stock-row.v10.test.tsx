@@ -54,3 +54,11 @@ test('grouped, the lot name is a level-3 heading', () => {
   renderRow({ heading: 'h3' });
   expect(screen.getByRole('heading', { level: 3, name: /Riz/ })).toBeTruthy();
 });
+
+test('in selection mode, a box names the lot and the quick steps wait', () => {
+  const onSelect = jest.fn();
+  renderRow({ selecting: true, selected: false, onSelect });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Riz' }));
+  expect(onSelect).toHaveBeenCalledWith(true);
+  expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeDisabled();
+});
