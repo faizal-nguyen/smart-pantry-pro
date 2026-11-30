@@ -9,10 +9,13 @@ export interface ZoneOption {
   label: string;
 }
 
-/** One option per location the lots name: the base locations first, in their order, then the others by name. */
-export function zoneOptions(locations: ReadonlyArray<string | null | undefined>): ZoneOption[] {
+/**
+ * One option per location the lots name: the base locations first, in their order, then the others
+ * by name. The zone the filter kept is offered even when no lot is left in it, so an active filter shows.
+ */
+export function zoneOptions(locations: ReadonlyArray<string | null | undefined>, kept = 'all'): ZoneOption[] {
   const found = new Map<string, string>();
-  for (const location of locations) {
+  for (const location of kept === 'all' ? locations : [...locations, kept]) {
     const key = storageLocationKey(location);
     if (key && !found.has(key)) found.set(key, baseStorageLocation(location)?.name ?? location!.trim());
   }
