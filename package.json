@@ -90,6 +90,7 @@
     "test:ingredient:links:db": "python3 scripts/test-ingredient-links-db.py",
     "test:update:menu:db": "python3 scripts/test-update-menu-db.py",
     "test:receipt:scans:db": "python3 scripts/test-receipt-scans-db.py",
+    "test:shopping:direct-writes:db": "python3 scripts/test-shopping-direct-writes-db.py",
     "test:assistant:memory:db": "python3 scripts/test-assistant-memory-thread-db.py",
     "test:assistant:actions:db": "python3 scripts/test-assistant-action-log-db.py",
     "audit:v10:memory": "node --import tsx scripts/audit-v10-memory.ts",
