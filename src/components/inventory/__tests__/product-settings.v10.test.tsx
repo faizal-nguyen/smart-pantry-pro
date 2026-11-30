@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import ProductSettingsSection from '../ProductSettingsSection';
+
+const mockSave = jest.fn();
+let mockHook: Record<string, unknown>;
+jest.mock('@/hooks/useProductSetting', () => ({ useProductSetting: () => mockHook }));
+const SAVED = { is_staple: true, min_quantity: 2, min_unit: 'paquet', settings_version: 3 };
+beforeEach(() => {
+  mockSave.mockReset();
+  mockHook = { isLoading: false, isError: false, available: true, setting: SAVED, save: mockSave, refetch: jest.fn() };
+});
+const renderSection = () => render(<ProductSettingsSection productId="p-1" defaultUnit="kg" />);
+const staple = () => screen.getByRole('checkbox', { name: 'Produit de base : toujours en avoir' }) as HTMLInputElement;
+const minimum = () => screen.getByRole('textbox', { name: 'Garder au moins (facultatif)' }) as HTMLInputElement;
+const unit = () => screen.getByRole('combobox', { name: 'Unité du seuil' }) as HTMLSelectElement;
+
+test('shows the saved setting and says the restock suggestions come later', () => {
+  renderSection();
+  expect(staple().checked).toBe(true);
+  expect(minimum().value).toBe('2');
+  expect(unit().value).toBe('paquet');
+  expect(screen.getByText('Les suggestions de réassort arriveront plus tard.')).toBeTruthy();
+});
+
+test('a product without setting starts empty, in the lot’s unit', () => {
+  mockHook = { ...mockHook, setting: null };
+  renderSection();
+  expect(staple().checked).toBe(false);
+  expect(minimum().value).toBe('');
+  expect(unit().value).toBe('kg');
+});
+
+test('a staple with a minimum is saved with its unit; a decimal comma is read', async () => {
+  mockHook = { ...mockHook, setting: null };
+  mockSave.mockResolvedValue({ ...SAVED, min_quantity: 1.5, min_unit: 'kg', settings_version: 0 });
+  renderSection();
+  fireEvent.click(staple());
+  fireEvent.change(minimum(), { target: { value: '1,5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: true, minimum: { quantity: 1.5, unit: 'kg' } }));
+  expect((await screen.findByRole('status')).textContent).toBe('Réglage enregistré.');
+});
+
+test('emptying the case and the minimum removes the setting', async () => {
+  mockSave.mockResolvedValue(null);
+  renderSection();
+  fireEvent.click(staple());
+  fireEvent.change(minimum(), { target: { value: '  ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: false, minimum: null }));
+  expect((await screen.findByRole('status')).textContent).toBe('Réglage retiré.');
+});
+
+test('a refused setting says why and keeps what was typed', async () => {
+  mockSave.mockRejectedValue(new Error('Indique une quantité supérieure à 0, jusqu’à 100 000.'));
+  renderSection();
+  fireEvent.change(minimum(), { target: { value: '0' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Indique une quantité supérieure à 0, jusqu’à 100 000.');
+  expect(minimum().value).toBe('0');
+});
+
+test('a setting changed elsewhere shows its new version instead of what was typed', async () => {
+  const { rerender } = renderSection();
+  mockSave.mockImplementation(async () => {
+    mockHook = { ...mockHook, setting: { ...SAVED, min_quantity: 5, settings_version: 4 } };
+    throw Object.assign(new Error('Ce réglage a changé ailleurs : voici sa dernière version, vérifie-la avant d’enregistrer.'), { name: 'SettingConflictError' });
+  });
+  fireEvent.change(minimum(), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/a changé ailleurs/);
+  rerender(<ProductSettingsSection productId="p-1" defaultUnit="kg" />);
+  await waitFor(() => expect(minimum().value).toBe('5'));
+});
+
+test('before the database has the settings, the section says so and offers nothing to save', () => {
+  mockHook = { ...mockHook, available: false, setting: null };
+  renderSection();
+  expect(screen.getByText(/pas encore disponibles/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Enregistrer le réglage' })).toBeNull();
+});

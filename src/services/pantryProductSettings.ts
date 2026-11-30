@@ -1,0 +1,97 @@
+/**
+ * V11-05 E3 (D4, D17) — the account's setting for one product (public.pantry_product_settings,
+ * 20261130150100): a staple, a minimum with its unit, or both. Written by the account directly
+ * under RLS, on the version it read: a change made elsewhere is never overwritten. An emptied
+ * setting is deleted. The comparison with the stock and the restock suggestions come with E7.
+ */
+import { supabase } from '@/integrations/supabase/client';
+
+export interface ProductSetting {
+  is_staple: boolean;
+  min_quantity: number | null;
+  min_unit: string | null;
+  settings_version: number;
+}
+export interface SettingDraft {
+  isStaple: boolean;
+  minimum: { quantity: number; unit: string } | null;
+}
+
+/** The setting was changed or created elsewhere since it was read: read it again before saving. */
+export class SettingConflictError extends Error {
+  constructor() {
+    super('Ce réglage a changé ailleurs : voici sa dernière version, vérifie-la avant d’enregistrer.');
+    this.name = 'SettingConflictError';
+  }
+}
+
+const COLUMNS = 'is_staple,min_quantity,min_unit,settings_version';
+const MAX_QUANTITY = 100000, MAX_UNIT = 40;
+const MISSING_TABLE = new Set(['PGRST205', '42P01']);
+const REFUSALS: Record<string, string> = {
+  '23503': 'Ce produit n’existe plus.',
+  '23514': 'Ce réglage ne peut pas être enregistré : vérifie la quantité et l’unité.',
+};
+
+async function requireOwner(owner: string): Promise<void> {
+  if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnecte-toi au compte de ce stock.');
+}
+
+/** The database refusal as the user reads it, never the raw message. */
+function refusal(error: { code?: string }): Error {
+  const code = error.code ?? '';
+  if (MISSING_TABLE.has(code)) return new Error('Les réglages par produit ne sont pas encore disponibles. Réessaie un peu plus tard.');
+  return new Error(REFUSALS[code] ?? 'Le réglage n’a pas pu être enregistré. Réessaie.');
+}
+
+/** As the table's checks: a quantity above 0 up to 100 000, a unit of 1 to 40 characters. */
+function checkedMinimum(minimum: SettingDraft['minimum']): SettingDraft['minimum'] {
+  if (!minimum) return null;
+  if (!Number.isFinite(minimum.quantity) || minimum.quantity <= 0 || minimum.quantity > MAX_QUANTITY) {
+    throw new Error('Indique une quantité supérieure à 0, jusqu’à 100 000.');
+  }
+  const unit = minimum.unit.trim();
+  if (!unit || unit.length > MAX_UNIT) throw new Error('Indique l’unité du seuil, en 40 caractères au plus.');
+  return { quantity: minimum.quantity, unit };
+}
+
+/** The account's setting for the product (null without one); not available while the database lacks the table. */
+export async function readProductSetting(owner: string, productId: string): Promise<{ available: boolean; setting: ProductSetting | null }> {
+  const { data, error } = await supabase.from('pantry_product_settings').select(COLUMNS)
+    .eq('user_id', owner).eq('product_id', productId).maybeSingle();
+  if (error) {
+    if (MISSING_TABLE.has(error.code ?? '')) return { available: false, setting: null };
+    throw new Error('Le réglage de ce produit ne peut pas être lu. Réessaie.');
+  }
+  return { available: true, setting: (data as ProductSetting | null) ?? null };
+}
+
+/**
+ * Saves the draft over the setting it was read from (`current`), and returns what is now saved:
+ * null when the draft is empty. Throws SettingConflictError if the setting changed meanwhile.
+ */
+export async function saveProductSetting(owner: string, productId: string, draft: SettingDraft, current: ProductSetting | null): Promise<ProductSetting | null> {
+  const minimum = checkedMinimum(draft.minimum);
+  if (!draft.isStaple && !minimum && !current) return null;
+  await requireOwner(owner);
+  const table = () => supabase.from('pantry_product_settings');
+  if (!draft.isStaple && !minimum) {
+    const { data, error } = await table().delete().eq('user_id', owner).eq('product_id', productId)
+      .eq('settings_version', current!.settings_version).select('product_id');
+    if (error) throw refusal(error);
+    if (!data?.length) throw new SettingConflictError();
+    return null;
+  }
+  const values = { is_staple: draft.isStaple, min_quantity: minimum?.quantity ?? null, min_unit: minimum?.unit ?? null };
+  if (!current) {
+    const { data, error } = await table().insert({ user_id: owner, product_id: productId, ...values }).select(COLUMNS).single();
+    if (error?.code === '23505') throw new SettingConflictError();
+    if (error || !data) throw refusal(error ?? {});
+    return data as ProductSetting;
+  }
+  const { data, error } = await table().update(values).eq('user_id', owner).eq('product_id', productId)
+    .eq('settings_version', current.settings_version).select(COLUMNS);
+  if (error) throw refusal(error);
+  if (!data?.length) throw new SettingConflictError();
+  return data[0] as ProductSetting;
+}

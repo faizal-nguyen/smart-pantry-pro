@@ -7,6 +7,7 @@ import { pantryDateLabel } from '@smart/shared';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { InventoryItem } from '@/hooks/useInventory';
 import NutriScoreBadge from './NutriScoreBadge';
+import ProductSettingsSection from './ProductSettingsSection';
 
 const NOVA_GROUPS: Record<number, string> = {
   1: 'aliment pas ou peu transformé',
@@ -53,6 +54,7 @@ export default function ProductSheet({ item, photoUrl, now, onClose }: ProductSh
           <h3 className="font-semibold">À propos de ce lot</h3>
           <p className="whitespace-pre-wrap break-words">{item.notes}</p>
         </section>}
+        <ProductSettingsSection productId={item.product_id} defaultUnit={item.unit ?? product?.unit_type ?? ''} />
         {offCode ? (
           <section aria-labelledby="product-sheet-off" className="space-y-2 border-t pt-3 text-sm">
             <h3 id="product-sheet-off" className="font-semibold">Infos Open Food Facts</h3>

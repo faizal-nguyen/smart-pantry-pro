@@ -454,13 +454,6 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
   }, [inventory]);
 
   /**
-   * Get low stock items
-   */
-  const getLowStockItems = useCallback((threshold: number = 2): InventoryItem[] => {
-    return inventory.filter(item => item.quantity <= threshold);
-  }, [inventory]);
-
-  /**
    * Search inventory
    */
   const searchInventory = useCallback((query: string): InventoryItem[] => {
@@ -471,30 +464,6 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       item.location?.toLowerCase().includes(lowerQuery)
     );
   }, [inventory]);
-
-  /**
-   * Get inventory stats
-   */
-  const getStats = useCallback(() => {
-    const expiringCount = getExpiringItems(7).length;
-    const lowStockCount = getLowStockItems(2).length;
-    const totalItems = inventory.length;
-    const totalQuantity = inventory.reduce((sum, item) => sum + item.quantity, 0);
-
-    const byCategory: Record<string, number> = {};
-    inventory.forEach(item => {
-      const category = item.product?.category || 'Autres';
-      byCategory[category] = (byCategory[category] || 0) + 1;
-    });
-
-    return {
-      totalItems,
-      totalQuantity,
-      expiringCount,
-      lowStockCount,
-      byCategory
-    };
-  }, [inventory, getExpiringItems, getLowStockItems]);
 
   /**
    * Handle real-time update from other devices/users
@@ -574,9 +543,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
 
     // Queries
     getExpiringItems,
-    getLowStockItems,
     searchInventory,
-    getStats,
 
     // Lazy catalog loader — consumers that need `products` (autocomplete,
     // bulk-add dialogs) must call this in a mount effect.

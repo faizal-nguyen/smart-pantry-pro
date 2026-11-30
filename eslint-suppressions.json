@@ -92,11 +92,6 @@
       "count": 1
     }
   },
-  "apps/api/src/repositories/InventoryRepository.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "apps/api/src/routes/__tests__/recommendations.routes.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
