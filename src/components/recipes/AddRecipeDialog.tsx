@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { saveRecipeWithIngredients } from "@/services/recipePersistence";
 import { pendingIntent } from "@/services/stockCommands";
 import { useAuthSessionOptional } from "@/hooks/useAuthenticatedUser";
-import type { ImportedRecipeDraft } from "@smart/shared";
+import type { ImportedRecipeDraft, RecipeScanResult } from "@smart/shared";
 import { useRecipeParser } from "@/hooks/useRecipeParser";
 import { LinkImport } from "@/components/recipes/LinkImport";
 import RecipeVoiceInput, { ValidatedRecipe } from "./RecipeVoiceInput";
+import RecipePageCapture from "./RecipePageCapture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -399,6 +400,17 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
     }
   };
 
+  // V11-06 S3: a recipe page read from a photo fills the form, to check before saving; the ingredients
+  // the food policy adapted are named.
+  const handleScan = ({ draft, adaptations }: RecipeScanResult) => {
+    applyDraft(draft);
+    setCurrentTab("manual");
+    const adapted = adaptations.map((change) => `${change.from} → ${change.to}`).join(", ");
+    toast("Recette lue", {
+      description: `Vérifie les quantités et les étapes avant d’enregistrer.${adapted ? ` Ingrédients adaptés : ${adapted}.` : ""}`,
+    });
+  };
+
   const handleSubmit = async () => {
     if (!recipeName.trim()) {
       toast.error("Nom manquant", {
@@ -485,7 +497,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
         <fieldset disabled={loading || pendingSave} className="min-w-0">
         {/* Tabs pour différents modes d'ajout (pattern Cipher) */}
         <Tabs value={currentTab} onValueChange={setCurrentTab} className="w-full">
-          <TabsList className={`grid w-full ${allowLinkImport ? 'grid-cols-4' : 'grid-cols-2'} mb-4`}>
+          <TabsList className={`grid w-full ${allowLinkImport ? 'grid-cols-5' : 'grid-cols-3'} mb-4`}>
             <TabsTrigger value="manual" className="text-xs">
               Manuel
             </TabsTrigger>
@@ -494,6 +506,9 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
             </TabsTrigger>}
             <TabsTrigger value="voice" className="text-xs">
               Vocal
+            </TabsTrigger>
+            <TabsTrigger value="photo" className="text-xs">
+              Photo
             </TabsTrigger>
             {allowLinkImport && <TabsTrigger value="social" className="text-xs">
               Social
@@ -778,6 +793,13 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
             )}
           </TabsContent>
           
+          {/* V11-06 S3: a recipe page read from a photo */}
+          <TabsContent value="photo" className="space-y-4">
+            {user?.id
+              ? <RecipePageCapture owner={user.id} onScanned={handleScan} />
+              : <p className="text-sm text-muted-foreground">Connecte-toi pour lire une recette en photo.</p>}
+          </TabsContent>
+
           {/* Mode Social Media */}
           <TabsContent value="social" className="space-y-4">
             <LinkImport
