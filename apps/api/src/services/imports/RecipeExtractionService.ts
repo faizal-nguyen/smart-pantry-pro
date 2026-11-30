@@ -15,11 +15,11 @@
  */
 import {
   ImportedRecipeDraftSchema,
-  type ImportedRecipeDraft,
   type SocialPlatform,
 } from '@smart/shared';
 
 import { measureCost } from '../ai/ModelPricing.js';
+import { shapeDraft, withConfidence } from './draftShaping.js';
 import type { SocialImportRow } from './SocialImportRepository.js';
 import type {
   ExtractionRequest,
@@ -168,70 +168,6 @@ REGLES :
 - Unites en abregees standard (g, kg, ml, l, c.s., c.c., tasse) : tbsp -> c.s., tsp -> c.c., cup -> tasse.
 - "step" est 1-indexed et incrementiel.`;
 
-// ---- Confidence (mirror of client/helpers/confidence.ts) ------------
-
-interface ConfidenceInput {
-  hasTitle: boolean;
-  ingredientCount: number;
-  ingredientWithQuantityCount: number;
-  instructionCount: number;
-  hasImage: boolean;
-  hasTimes: boolean;
-  hasServings: boolean;
-  hasOversizedIngredient: boolean;
-  extractionMethod: PlatformContext['extractionMethod'];
-}
-
-function computeConfidence(input: ConfidenceInput): { confidence: number; warnings: string[] } {
-  const warnings: string[] = [];
-  let score = 0;
-
-  if (input.hasTitle) score += 0.15;
-  else warnings.push('Titre manquant');
-
-  if (input.ingredientCount >= 3) score += 0.25;
-  else if (input.ingredientCount > 0) {
-    score += 0.1;
-    warnings.push("Peu d'ingredients detectes (< 3)");
-  } else {
-    warnings.push('Aucun ingredient detecte');
-  }
-
-  if (input.ingredientCount > 0) {
-    const ratio = input.ingredientWithQuantityCount / input.ingredientCount;
-    if (ratio >= 0.5) score += 0.15;
-    else warnings.push('Quantites souvent absentes');
-  }
-
-  if (input.instructionCount >= 2) score += 0.2;
-  else if (input.instructionCount > 0) {
-    score += 0.05;
-    warnings.push('Peu d\'etapes detectees (< 2)');
-  } else {
-    warnings.push('Aucune etape detectee');
-  }
-
-  if (input.hasImage) score += 0.05;
-  if (input.hasTimes) score += 0.1;
-  if (input.hasServings) score += 0.05;
-
-  if (input.hasOversizedIngredient) {
-    score -= 0.1;
-    warnings.push('Un ingredient semble suspicieusement long');
-  }
-
-  // Method ceiling: pure metadata cannot reach high confidence.
-  const ceiling =
-    input.extractionMethod === 'oembed' || input.extractionMethod === 'metadata' ? 0.6 : 1;
-  if (score > ceiling) {
-    score = ceiling;
-    warnings.push('Extraction basee sur metadonnees seulement');
-  }
-
-  const confidence = Math.max(0, Math.min(1, Number(score.toFixed(3))));
-  return { confidence, warnings };
-}
-
 // ---- Service --------------------------------------------------------
 
 export interface OpenAIRecipeExtractionServiceOptions {
@@ -302,9 +238,9 @@ export class OpenAIRecipeExtractionService implements RecipeExtractionService {
       );
     }
 
-    const draft = this.shapeIntoDraft(parsed, context);
+    const draft = shapeDraft(parsed, context);
     const validated = ImportedRecipeDraftSchema.parse(draft);
-    const enriched = this.enrichWithConfidence(validated, context);
+    const enriched = withConfidence(validated, context.extractionMethod);
 
     return {
       draft: enriched,
@@ -344,123 +280,12 @@ export class OpenAIRecipeExtractionService implements RecipeExtractionService {
     return parts.join('\n');
   }
 
-  /** Defensive normalisation of the AI JSON before Zod validation. */
-  private shapeIntoDraft(input: unknown, ctx: PlatformContext): unknown {
-    const obj = (input ?? {}) as Record<string, any>;
-
-    const ingredients = Array.isArray(obj.ingredients)
-      ? obj.ingredients
-          .map((raw: any) => {
-            if (!raw || typeof raw !== 'object') return null;
-            const name = typeof raw.name === 'string' ? raw.name.trim() : '';
-            if (!name) return null;
-            const out: any = { name: name.slice(0, 200) };
-            if (typeof raw.quantity === 'number' && Number.isFinite(raw.quantity)) {
-              out.quantity = Math.max(0, raw.quantity);
-            }
-            if (typeof raw.unit === 'string' && raw.unit.trim()) out.unit = raw.unit.trim().slice(0, 50);
-            if (typeof raw.notes === 'string' && raw.notes.trim()) out.notes = raw.notes.trim().slice(0, 500);
-            return out;
-          })
-          .filter(Boolean)
-      : [];
-
-    const instructions = Array.isArray(obj.instructions)
-      ? obj.instructions
-          .map((raw: any, idx: number) => {
-            const description =
-              typeof raw?.description === 'string' && raw.description.trim()
-                ? raw.description.trim()
-                : typeof raw === 'string'
-                  ? raw.trim()
-                  : '';
-            if (!description) return null;
-            const step = typeof raw?.step === 'number' && raw.step >= 1 ? raw.step : idx + 1;
-            const out: any = { step, description: description.slice(0, 2000) };
-            if (typeof raw?.durationSeconds === 'number' && raw.durationSeconds >= 0) {
-              out.durationSeconds = Math.round(raw.durationSeconds);
-            }
-            return out;
-          })
-          .filter(Boolean)
-      : [];
-
-    const tags = Array.isArray(obj.tags)
-      ? obj.tags
-          .filter((t: any) => typeof t === 'string')
-          .map((t: string) => t.trim())
-          .filter(Boolean)
-          .slice(0, 20)
-      : [];
-
-    return {
-      title: (typeof obj.title === 'string' ? obj.title.trim() : '').slice(0, 300) ||
-        (ctx.metadata.title?.slice(0, 300) ?? 'Recette importee'),
-      description: typeof obj.description === 'string' ? obj.description.slice(0, 3000) : undefined,
-      ingredients,
-      instructions,
-      prepTimeMinutes: positiveInt(obj.prepTimeMinutes, 1440),
-      cookTimeMinutes: positiveInt(obj.cookTimeMinutes, 1440),
-      restTimeMinutes: positiveInt(obj.restTimeMinutes, 1440),
-      servings: positiveInt(obj.servings, 50),
-      cuisineCategory:
-        typeof obj.cuisineCategory === 'string' ? obj.cuisineCategory.slice(0, 100) : undefined,
-      mealType: typeof obj.mealType === 'string' ? obj.mealType.slice(0, 100) : undefined,
-      tags,
-      imageUrl: ctx.metadata.thumbnailUrl,
-      // Confidence is overwritten by enrichWithConfidence below, but
-      // the schema requires the field to be present pre-parse.
-      confidence: 0,
-      extractionWarnings: [],
-      source: {
-        platform: ctx.platform,
-        sourceUrl: ctx.sourceUrl,
-        canonicalUrl: ctx.canonicalUrl,
-        authorName: ctx.metadata.authorName,
-        authorHandle: ctx.metadata.authorHandle,
-        authorUrl: ctx.metadata.authorUrl,
-        thumbnailUrl: ctx.metadata.thumbnailUrl,
-        originalTitle: ctx.metadata.title,
-        originalDescription: ctx.metadata.description,
-        importedAt: new Date().toISOString(),
-        extractionMethod: ctx.extractionMethod,
-      },
-    };
-  }
-
-  private enrichWithConfidence(
-    draft: ImportedRecipeDraft,
-    ctx: PlatformContext
-  ): ImportedRecipeDraft {
-    const ingredientWithQuantityCount = draft.ingredients.filter((i) => i.quantity !== undefined).length;
-    const hasOversizedIngredient = draft.ingredients.some((i) => i.name.length > 150);
-    const { confidence, warnings } = computeConfidence({
-      hasTitle: draft.title.trim().length > 0,
-      ingredientCount: draft.ingredients.length,
-      ingredientWithQuantityCount,
-      instructionCount: draft.instructions.length,
-      hasImage: !!draft.imageUrl,
-      hasTimes: draft.prepTimeMinutes !== undefined || draft.cookTimeMinutes !== undefined,
-      hasServings: draft.servings !== undefined,
-      hasOversizedIngredient,
-      extractionMethod: ctx.extractionMethod,
-    });
-    return { ...draft, confidence, extractionWarnings: warnings };
-  }
-
   private computeCost(result: AICompletionResponse) {
     const measured = measureCost(result);
     return { inputTokens:result.usage.prompt_tokens,outputTokens:result.usage.completion_tokens,
       usd:measured.usd,quality:measured.quality };
   }
 
-}
-
-function positiveInt(value: unknown, max: number): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-  const n = Math.round(value);
-  if (n < 0) return undefined;
-  return n > max ? max : n;
 }
 
 // ---- Default OpenAI-backed AICompletionClient -----------------------
