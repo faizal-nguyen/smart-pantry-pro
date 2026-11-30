@@ -836,6 +836,10 @@
   .kitchen-stock-refine:not([open]) { padding-bottom:0; }
   .kitchen-stock-list,.kitchen-stock-grid { display:grid; gap:12px; }
   .kitchen-stock-row { @apply bg-card/70; border:1px solid oklch(var(--border)); border-radius:12px; min-width:0; overflow:hidden; }
+  .kitchen-stock-row { position:relative; }
+  .kitchen-stock-swipe { position:relative; z-index:1; @apply bg-card; transition:transform 200ms cubic-bezier(.16,1,.3,1); }
+  .kitchen-stock-swipe-actions { position:absolute; inset-block:0; right:0; display:flex; }
+  @media (prefers-reduced-motion: reduce) { .kitchen-stock-swipe { transition:none; } }
   .kitchen-stock-main { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px; }
   .kitchen-stock-identity { display:flex; min-width:0; align-items:flex-start; gap:12px; }
   .kitchen-stock-avatar { @apply bg-secondary text-primary; display:flex; align-items:center; justify-content:center; flex:0 0 44px; height:44px; border-radius:10px; }
