@@ -141,6 +141,8 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
   
   // Voice input state (pattern Cipher)
   const [showVoiceInput, setShowVoiceInput] = useState(false);
+  // V11-06 S3: a page read while the form holds a recipe, waiting for the user's choice.
+  const [pendingScan, setPendingScan] = useState<RecipeScanResult | null>(null);
 
   // PRP-220.08: pre-fill the form from a canonical ImportedRecipeDraft,
   // handed in or read from a link in the Social tab.
@@ -401,14 +403,23 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
   };
 
   // V11-06 S3: a recipe page read from a photo fills the form, to check before saving; the ingredients
-  // the food policy adapted are named.
-  const handleScan = ({ draft, adaptations }: RecipeScanResult) => {
+  // the food policy adapted are named, and so are the form defaults standing for what the page omits.
+  // It never silently replaces a recipe being typed: the user chooses first.
+  const applyScan = ({ draft, adaptations }: RecipeScanResult) => {
+    setPendingScan(null);
     applyDraft(draft);
     setCurrentTab("manual");
     const adapted = adaptations.map((change) => `${change.from} → ${change.to}`).join(", ");
+    const defaults = draft.prepTimeMinutes === undefined || draft.cookTimeMinutes === undefined || draft.servings === undefined;
     toast("Recette lue", {
-      description: `Vérifie les quantités et les étapes avant d’enregistrer.${adapted ? ` Ingrédients adaptés : ${adapted}.` : ""}`,
+      description: `Vérifie les quantités et les étapes avant d’enregistrer.${adapted ? ` Ingrédients adaptés : ${adapted}.` : ""}${defaults ? " Temps ou portions absents de la page : valeurs par défaut à vérifier." : ""}`,
     });
+  };
+  const formHasContent = () => [recipeName, description, instructions, ...ingredients.map((ingredient) => ingredient.name)]
+    .some((value) => value.trim() !== "");
+  const handleScan = (result: RecipeScanResult) => {
+    if (formHasContent()) setPendingScan(result);
+    else applyScan(result);
   };
 
   const handleSubmit = async () => {
@@ -795,9 +806,17 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
           
           {/* V11-06 S3: a recipe page read from a photo */}
           <TabsContent value="photo" className="space-y-4">
-            {user?.id
-              ? <RecipePageCapture owner={user.id} onScanned={handleScan} />
-              : <p className="text-sm text-muted-foreground">Connecte-toi pour lire une recette en photo.</p>}
+            {!user?.id
+              ? <p className="text-sm text-muted-foreground">Connecte-toi pour lire une recette en photo.</p>
+              : pendingScan
+                ? <div role="alert" className="space-y-3 rounded-md border p-3">
+                  <p className="text-sm">La recette lue, « {pendingScan.draft.title} », remplacera ta saisie en cours.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" className="min-h-11" onClick={() => applyScan(pendingScan)}>Remplacer par la recette lue</Button>
+                    <Button type="button" variant="outline" className="min-h-11" onClick={() => setPendingScan(null)}>Garder ma saisie</Button>
+                  </div>
+                </div>
+                : <RecipePageCapture owner={user.id} onScanned={handleScan} />}
           </TabsContent>
 
           {/* Mode Social Media */}
