@@ -55,6 +55,8 @@ const V1_ROUTES: Probe[] = [
   // V11-01 E5a: one receipt photo read, and the scans of the account.
   { method: 'post', path: '/api/v1/receipts/scan' },
   { method: 'get',  path: '/api/v1/receipts/history' },
+  // V11-06 S3: the photo of a recipe page read into a draft.
+  { method: 'post', path: '/api/v1/recipes/scan' },
 ];
 
 // Public routes removed in the 2026-11 security pass (no live caller):

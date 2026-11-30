@@ -16,6 +16,7 @@ import { createAuthMiddleware } from '../middleware/auth.middleware.js';
 import { createStockRouter } from './stock.routes.js';
 import { createMenusRouter } from './menus.routes.js';
 import { createNutritionProfileRouter } from './settings.nutrition.routes.js';
+import { createRecipeScanRouter } from './recipes.scan.js';
 import {
   createRecipesRouter,
   createUsersRouter,
@@ -36,6 +37,8 @@ const authMiddleware = createAuthMiddleware(supabaseAdmin);
 v1Router.use('/stock', authMiddleware, createStockRouter());
 // V11-01 E1: the review of a week's shopping.
 v1Router.use('/menus', authMiddleware, createMenusRouter(supabaseAdmin));
+// V11-06 S3: the photo of a recipe page read into a draft for the form (mounted before /recipes).
+v1Router.use('/recipes/scan', authMiddleware, createRecipeScanRouter());
 v1Router.use('/recipes', authMiddleware, createRecipesRouter(supabaseAdmin));
 v1Router.use('/users', authMiddleware, createUsersRouter(supabaseAdmin));
 v1Router.use('/receipts', authMiddleware, createReceiptsRouter(supabaseAdmin));
