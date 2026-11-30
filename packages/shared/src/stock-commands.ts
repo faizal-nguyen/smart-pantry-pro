@@ -36,6 +36,10 @@ export const MENU_COMMANDS_CAPABILITY = 5;
 export const MENU_EDIT_CAPABILITY = 6;
 /** V11-01 E5a: reconcile_receipt, receipt scans and purchase prices. */
 export const RECEIPT_COMMANDS_CAPABILITY = 7;
+/** V11-05 E6 (D9): the line price of shopping_update; an older database would ignore the key. */
+export const LINE_PRICE_CAPABILITY = 8;
+/** The bound of a price on the list, as the database's check. */
+export const SHOPPING_PRICE_MAX = 100000;
 
 const shoppingRow = { id: z.string().uuid(), expected_version: version };
 /** V11-01 E3: an operation of update_menu, against the version of the meals it touches (null: an empty slot). */
@@ -57,7 +61,8 @@ const shoppingName = z.string().trim().min(1).max(SHOPPING_NAME_MAX_LENGTH);
 const shoppingCategory = z.string().trim().min(1).max(60);
 const shoppingUnit = z.string().trim().min(1).max(SHOPPING_UNIT_MAX_LENGTH);
 const shoppingSection = z.string().trim().max(60).nullable();
-const UPDATABLE = ['name', 'quantity', 'unit', 'estimated_price', 'store_section'] as const;
+const UPDATABLE = ['name', 'quantity', 'unit', 'estimated_price', 'estimated_line_price', 'store_section'] as const;
+const shoppingPrice = z.number().finite().nonnegative().max(SHOPPING_PRICE_MAX).nullable();
 /**
  * V11-01 E5a: a reviewed receipt line, by its place in the scan. Its target is a row of the list at its
  * version (checked at this quantity; less leaves the remainder to buy, D14), or null for a purchase the
@@ -79,7 +84,10 @@ const shoppingAddItem = z.object({
 const shoppingUpdateItem = z.object({
   ...shoppingRow, name: shoppingName.optional(), category: shoppingCategory.optional(),
   quantity: positiveQuantity.optional(), unit: shoppingUnit.optional(),
-  estimated_price: z.number().finite().nonnegative().max(100000).nullable().optional(), store_section: shoppingSection.optional(),
+  estimated_price: shoppingPrice.optional(),
+  /** V11-05 D9: the price of the whole line, unknown when null; it clears the « à revoir » mark. */
+  estimated_line_price: shoppingPrice.optional(),
+  store_section: shoppingSection.optional(),
 }).strict().refine(item => UPDATABLE.some(key => key in item), { message: 'nothing to update' });
 
 export const StockCommandSchema = z.discriminatedUnion('command_type', [

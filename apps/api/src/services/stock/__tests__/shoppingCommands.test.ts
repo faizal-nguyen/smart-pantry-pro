@@ -62,6 +62,23 @@ describe('shopping list commands', () => {
     expect(ready.rpc).toHaveBeenLastCalledWith('execute_stock_command', expect.objectContaining({ p_allocations: [] }));
   });
 
+  // V11-05 E6 (D9): the line price, sent only to a database that has it (an older one would ignore the key).
+  test('a line price is accepted, bounded, and needs capability 8; without it, capability 4 is enough', async () => {
+    expect(parses('shopping_update', [{ id: ROW, expected_version: 2, estimated_line_price: 3.4 }])).toBe(true);
+    expect(parses('shopping_update', [{ id: ROW, expected_version: 2, estimated_line_price: null }])).toBe(true);
+    expect(parses('shopping_update', [{ id: ROW, expected_version: 2, estimated_line_price: -1 }])).toBe(false);
+    expect(parses('shopping_update', [{ id: ROW, expected_version: 2, estimated_line_price: 100001 }])).toBe(false);
+    const update = (fields: Record<string, unknown>) => envelope('shopping_update', [{ id: ROW, expected_version: 1, ...fields }]);
+    const old = client(7);
+    await expect(new StockCommandService(old.supabase).execute(USER, update({ estimated_line_price: 2 })))
+      .rejects.toMatchObject({ code: 'MIGRATION_REQUIRED', status: 503 });
+    expect(old.rpc).not.toHaveBeenCalledWith('execute_stock_command', expect.anything());
+    await new StockCommandService(client(4).supabase).execute(USER, update({ quantity: 2 }));
+    const ready = client(8);
+    await new StockCommandService(ready.supabase).execute(USER, update({ estimated_line_price: null }));
+    expect(ready.rpc).toHaveBeenLastCalledWith('execute_stock_command', expect.anything());
+  });
+
   test('a duplicated row is refused as invalid input, a stale one as a conflict', async () => {
     await expect(new StockCommandService(client(4, { message: 'DUPLICATE_ITEM' }).supabase)
       .execute(USER, envelope('shopping_remove', [{ id: ROW, expected_version: 1 }])))

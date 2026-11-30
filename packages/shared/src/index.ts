@@ -8,6 +8,7 @@ export * from './storage-locations.js';
 export * from './menu-shopping.js';
 export * from './menu-week-proposal.js';
 export * from './stock-commands.js';
+export * from './shopping-aisles.js';
 export * from './receipts.js';
 export * from './client-errors.js';
 export * from './recipe-model.js';
