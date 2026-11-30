@@ -1,0 +1,85 @@
+import { SettingConflictError, readProductSetting, saveProductSetting } from '../pantryProductSettings';
+
+const OWNER = '00000000-0000-4000-8000-000000000001';
+const RICE = '10000000-0000-4000-8000-000000000001';
+const SAVED = { is_staple: true, min_quantity: 2, min_unit: 'paquet', settings_version: 3 };
+let mockSession: string | null = OWNER;
+let mockResults: Array<{ data?: unknown; error: { code?: string; message: string } | null }> = [];
+const mockCalls: Array<[string, ...unknown[]]> = [];
+jest.mock('@/integrations/supabase/client', () => ({ supabase: {
+  auth: { getSession: async () => ({ data: { session: mockSession ? { user: { id: mockSession } } : null } }) },
+  from: (table: string) => {
+    mockCalls.push(['from', table]);
+    const query: Record<string, unknown> = {};
+    for (const name of ['select', 'insert', 'update', 'delete', 'eq', 'maybeSingle', 'single']) query[name] = (...args: unknown[]) => { mockCalls.push([name, ...args]); return query; };
+    query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(mockResults.shift() ?? { data: null, error: null }).then(resolve);
+    return query;
+  },
+} }));
+beforeEach(() => { mockCalls.length = 0; mockSession = OWNER; mockResults = []; });
+
+test('the setting of one product is read for this account; a database without the table says so', async () => {
+  mockResults = [{ data: SAVED, error: null }];
+  await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: true, setting: SAVED });
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['select', 'is_staple,min_quantity,min_unit,settings_version'],
+    ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['maybeSingle']]);
+  mockResults = [{ data: null, error: null }];
+  await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: true, setting: null });
+  mockResults = [{ error: { code: 'PGRST205', message: 'table not found' } }];
+  await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: false, setting: null });
+  mockResults = [{ error: { code: '42501', message: 'raw' } }];
+  await expect(readProductSetting(OWNER, RICE)).rejects.toThrow('Le réglage de ce produit ne peut pas être lu. Réessaie.');
+});
+
+test('a first setting is inserted with the three setting columns only, its unit trimmed', async () => {
+  mockResults = [{ data: { ...SAVED, settings_version: 0 }, error: null }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 2, unit: ' paquet ' } }, null))
+    .resolves.toEqual({ ...SAVED, settings_version: 0 });
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'],
+    ['insert', { user_id: OWNER, product_id: RICE, is_staple: true, min_quantity: 2, min_unit: 'paquet' }],
+    ['select', 'is_staple,min_quantity,min_unit,settings_version'], ['single']]);
+});
+
+test('a change is written on the version read; a change made elsewhere is a conflict, never overwritten', async () => {
+  mockResults = [{ data: [{ ...SAVED, min_quantity: 3, settings_version: 4 }], error: null }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 3, unit: 'paquet' } }, SAVED))
+    .resolves.toEqual({ ...SAVED, min_quantity: 3, settings_version: 4 });
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['update', { is_staple: true, min_quantity: 3, min_unit: 'paquet' }],
+    ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['eq', 'settings_version', 3], ['select', 'is_staple,min_quantity,min_unit,settings_version']]);
+  mockResults = [{ data: [], error: null }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: { quantity: 1, unit: 'kg' } }, SAVED)).rejects.toBeInstanceOf(SettingConflictError);
+  mockResults = [{ error: { code: '23505', message: 'duplicate key' } }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, null)).rejects.toBeInstanceOf(SettingConflictError);
+});
+
+test('an emptied setting is deleted on its version; with nothing saved, nothing is written', async () => {
+  mockResults = [{ data: [{ product_id: RICE }], error: null }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null }, SAVED)).resolves.toBeNull();
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['delete'], ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE],
+    ['eq', 'settings_version', 3], ['select', 'product_id']]);
+  mockCalls.length = 0;
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null }, null)).resolves.toBeNull();
+  expect(mockCalls).toEqual([]);
+});
+
+test.each([
+  [{ quantity: 0, unit: 'kg' }, 'Indique une quantité supérieure à 0, jusqu’à 100 000.'],
+  [{ quantity: Number.NaN, unit: 'kg' }, 'Indique une quantité supérieure à 0, jusqu’à 100 000.'],
+  [{ quantity: 100001, unit: 'kg' }, 'Indique une quantité supérieure à 0, jusqu’à 100 000.'],
+  [{ quantity: 1, unit: '  ' }, 'Indique l’unité du seuil, en 40 caractères au plus.'],
+  [{ quantity: 1, unit: 'u'.repeat(41) }, 'Indique l’unité du seuil, en 40 caractères au plus.'],
+])('a minimum out of bounds (%p) is refused before any write', async (minimum, message) => {
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum }, null)).rejects.toThrow(message);
+  expect(mockCalls).toEqual([]);
+});
+
+test('a refused write says why, never with the raw database message; another account never writes', async () => {
+  mockResults = [{ error: { code: '23514', message: 'violates check constraint' } }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, null)).rejects.toThrow('Ce réglage ne peut pas être enregistré : vérifie la quantité et l’unité.');
+  mockResults = [{ error: { code: 'PGRST205', message: 'table not found' } }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, null)).rejects.toThrow('Les réglages par produit ne sont pas encore disponibles. Réessaie un peu plus tard.');
+  mockCalls.length = 0;
+  mockSession = '00000000-0000-4000-8000-000000000002';
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, null)).rejects.toThrow('Reconnecte-toi');
+  expect(mockCalls).toEqual([]);
+});

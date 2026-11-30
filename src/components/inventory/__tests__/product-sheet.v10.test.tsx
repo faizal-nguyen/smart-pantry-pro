@@ -3,6 +3,10 @@ import ProductSheet from '../ProductSheet';
 import StockAvatar from '../StockAvatar';
 import type { InventoryItem } from '@/hooks/useInventory';
 
+jest.mock('@/hooks/useProductSetting', () => ({ useProductSetting: () => ({
+  isLoading: false, isError: false, available: true, setting: null, save: jest.fn(), refetch: jest.fn(),
+}) }));
+
 const NOW = new Date('2026-11-07T12:00:00Z');
 const lot = (product: Partial<NonNullable<InventoryItem['product']>>): InventoryItem => ({
   id: 'inv-1', product_id: 'p-1', quantity: 1, unit: 'pot', expiry_date: '2026-12-01', location: 'Placard',
