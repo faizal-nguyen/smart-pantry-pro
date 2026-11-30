@@ -1,0 +1,91 @@
+import { Link } from 'react-router-dom';
+import { ChefHat, MoreHorizontal, Pencil } from 'lucide-react';
+import { calendarDaysUntil, formatNumber, pantryDateLabel } from '@smart/shared';
+import type { InventoryItem } from '@/hooks/useInventory';
+import { stepsFor, type StockStep } from '@/lib/stockSteps';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import NutriScoreBadge from './NutriScoreBadge';
+import StockAvatar from './StockAvatar';
+
+export interface StockRowProps {
+  item: InventoryItem;
+  now: Date;
+  /** h3 under a location's heading when the stock is grouped. */
+  heading?: 'h2' | 'h3';
+  highlighted?: boolean;
+  photoUrl?: string;
+  /** The quantity to show: the one stepped to while the correction waits, or the lot's. */
+  quantity: number;
+  pending: boolean;
+  disabled?: boolean;
+  onStep: (step: StockStep) => void;
+  onEdit: () => void;
+  onSheet: () => void;
+  onShopping: () => void;
+  onDiscard: () => void;
+}
+
+const STEP_TEXT: Record<StockStep, string> = { minus: '−', plus: '+', half: 'La moitié', empty: 'Il n’en reste plus' };
+function stepLabel(step: StockStep, name: string, unit: string): string {
+  switch (step) {
+    case 'minus': return `Retirer 1 ${unit} de ${name}`;
+    case 'plus': return `Ajouter 1 ${unit} à ${name}`;
+    case 'half': return `Garder la moitié de ${name}`;
+    case 'empty': return `Il n’en reste plus de ${name}`;
+  }
+}
+
+/**
+ * V11-05 E5 — one lot of « Mon stock », in the list or as a card. Its quick steps (D7) change
+ * the quantity shown at once; the page sends them together after a pause (useStockSteps).
+ */
+export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, disabled,
+  onStep, onEdit, onSheet, onShopping, onDiscard }: StockRowProps) {
+  const name = item.product?.name ?? 'ce produit';
+  const unit = item.unit ?? item.product?.unit_type ?? null;
+  const steps = stepsFor(quantity, unit);
+  return (
+    <li id={`stock-${item.id}`} className={`kitchen-stock-row ${highlighted ? 'ring-2 ring-primary' : ''}`}>
+      <div className="kitchen-stock-main">
+        <div className="kitchen-stock-identity">
+          <StockAvatar key={photoUrl ?? 'none'} name={name} photoUrl={photoUrl} onOpen={onSheet} />
+          <div className="min-w-0">
+            <Heading className="font-semibold break-words">{item.product?.name ?? 'Produit à vérifier'}<NutriScoreBadge grade={item.product?.nutrition_json?.scores?.nutriScore} /></Heading>
+            <p className="font-medium">
+              {Number.isFinite(quantity) ? `${formatNumber(quantity)} ${unit ?? 'unité à vérifier'}` : 'Quantité à vérifier'}
+              {quantity === 0 ? ' · épuisé' : ''}
+              <span className="ml-2 text-xs font-normal text-muted-foreground" aria-live="polite">{pending ? 'En attente…' : ''}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">{item.location || 'Zone non renseignée'}</p>
+            {item.notes?.trim() && <p className="whitespace-pre-wrap break-words text-sm">{item.notes}</p>}
+            <p className="kitchen-stock-date" data-soon={item.quantity > 0 && (calendarDaysUntil(item.expiry_date, now) ?? Infinity) <= 7}>{pantryDateLabel(item.expiry_date, now)}</p>
+          </div>
+        </div>
+        <Button variant="outline" className="min-h-11 shrink-0" aria-label={`Corriger ${name}`} onClick={onEdit}><Pencil className="h-4 w-4 mr-2" aria-hidden="true" />Corriger</Button>
+      </div>
+      <div className="kitchen-stock-commands">
+        {steps.length > 0 && (
+          <div role="group" aria-label={`Ajuster la quantité de ${name}`} className="flex flex-wrap gap-1 py-1">
+            {steps.map(step => (
+              <Button key={step} type="button" variant="outline" className="min-h-11 min-w-11" disabled={disabled || (step !== 'plus' && quantity === 0)}
+                aria-label={stepLabel(step, name, unit ?? '')} onClick={() => onStep(step)}>{STEP_TEXT[step]}</Button>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex items-center">
+          <Button variant="ghost" className="min-h-11" asChild><Link to={`/kitchen/recipes?ingredient=${item.product_id}&ingredient_name=${encodeURIComponent(item.product?.name ?? '')}`}><ChefHat className="h-4 w-4 mr-1" aria-hidden="true" />Cuisiner avec</Link></Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Autres actions pour ${name}`}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11" onSelect={onSheet}>Voir la fiche</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={onShopping}>Ajouter aux courses</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={onEdit}>Utiliser ou déplacer</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onDiscard}>Déclarer une perte</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </li>
+  );
+}

@@ -1,0 +1,56 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import StockRow, { type StockRowProps } from '../StockRow';
+import type { InventoryItem } from '@/hooks/useInventory';
+
+const NOW = new Date('2026-11-30T10:00:00Z');
+const lot = (extra: Partial<InventoryItem> = {}): InventoryItem => ({
+  id: 'lot-1', product_id: 'p-1', quantity: 2, unit: 'paquet', expiry_date: '2026-12-02', location: 'Placard',
+  product: { id: 'p-1', name: 'Riz', category: 'epicerie', unit_type: 'paquet' }, ...extra,
+} as InventoryItem);
+const renderRow = (props: Partial<StockRowProps> = {}) => {
+  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn() };
+  const item = props.item ?? lot();
+  render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={item.quantity} pending={false} {...handlers} {...props} /></ul></MemoryRouter>);
+  return handlers;
+};
+
+test('a lot in packets steps by one; each step names the lot for a screen reader', () => {
+  const { onStep } = renderRow();
+  const group = screen.getByRole('group', { name: 'Ajuster la quantité de Riz' });
+  expect(within(group).getAllByRole('button').map(button => button.textContent)).toEqual(['−', '+']);
+  fireEvent.click(screen.getByRole('button', { name: 'Retirer 1 paquet de Riz' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' }));
+  expect(onStep.mock.calls).toEqual([['minus'], ['plus']]);
+});
+
+test('a lot in grams keeps half or none, shown with a decimal comma', () => {
+  const { onStep } = renderRow({ item: lot({ quantity: 0.5, unit: 'kg' }), quantity: 0.5 });
+  expect(screen.getByText(/0,5 kg/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Garder la moitié de Riz' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Il n’en reste plus de Riz' }));
+  expect(onStep.mock.calls).toEqual([['half'], ['empty']]);
+});
+
+test('a stepped quantity shows as waiting; at nothing only « + » stays', () => {
+  renderRow({ quantity: 0, pending: true });
+  expect(screen.getByText(/0 paquet · épuisé/)).toBeTruthy();
+  expect(screen.getByText('En attente…')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Retirer 1 paquet de Riz' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeEnabled();
+});
+
+test('no step without a known quantity; the row keeps its correction, recipes and menu', () => {
+  const { onEdit } = renderRow({ quantity: Number.NaN });
+  expect(screen.queryByRole('group', { name: /Ajuster/ })).toBeNull();
+  expect(screen.getByText('Quantité à vérifier')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Corriger Riz' }));
+  expect(onEdit).toHaveBeenCalled();
+  expect(screen.getByRole('link', { name: /Cuisiner avec/ })).toHaveAttribute('href', '/kitchen/recipes?ingredient=p-1&ingredient_name=Riz');
+  expect(screen.getByRole('button', { name: 'Autres actions pour Riz' })).toBeTruthy();
+});
+
+test('grouped, the lot name is a level-3 heading', () => {
+  renderRow({ heading: 'h3' });
+  expect(screen.getByRole('heading', { level: 3, name: /Riz/ })).toBeTruthy();
+});
