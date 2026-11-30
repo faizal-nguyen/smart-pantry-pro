@@ -28,6 +28,8 @@ run, literal, check, equal = stock.run, stock.literal, stock.check, stock.assert
 A, ROOT = stock.A, stock.ROOT
 C = "00000000-0000-4000-8000-0000000000c3"
 D = "00000000-0000-4000-8000-0000000000d4"
+# A lot whose account is gone from auth.users: inventory.user_id has no foreign key, so production may hold some.
+ORPHAN = "00000000-0000-4000-8000-0000000000e5"
 MIGRATION = "20261130150000_v11_05_e3_storage_locations.sql"
 MIGRATIONS = d15.MIGRATIONS + [MIGRATION]
 LONG = "x" * 100
@@ -72,14 +74,27 @@ def production_lots() -> dict:
               "cave": "Cave", "cave2": "cave", "blank": "", "spaces": "   ", "none": None, "pantry": "Placard ", "long": LONG}
     lots = {name: lot(C, peas, place, version=index + 3) for index, (name, place) in enumerate(places.items())}
     lots["d_cave"] = lot(D, peas, "Cave", version=1)
-    # A disabled trigger stays disabled after the backfill, which suspends and restores the others.
+    lots["orphan"] = lot(ORPHAN, peas, "Cave", version=2)
+    # The backfill suspends the triggers in force and gives each its mode back: off, always or replica.
     run("CREATE FUNCTION e3_noop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;"
         " CREATE TRIGGER e3_disabled BEFORE UPDATE ON inventory FOR EACH ROW EXECUTE FUNCTION e3_noop();"
-        " ALTER TABLE inventory DISABLE TRIGGER e3_disabled;")
+        " ALTER TABLE inventory DISABLE TRIGGER e3_disabled;"
+        " CREATE TRIGGER e3_always BEFORE UPDATE ON inventory FOR EACH ROW EXECUTE FUNCTION e3_noop();"
+        " ALTER TABLE inventory ENABLE ALWAYS TRIGGER e3_always;"
+        " CREATE TRIGGER e3_replica BEFORE UPDATE ON inventory FOR EACH ROW EXECUTE FUNCTION e3_noop();"
+        " ALTER TABLE inventory ENABLE REPLICA TRIGGER e3_replica;")
     return {"product": peas, **lots}
 
 
 def backfill(lots: dict) -> None:
+    def too_long_refused():
+        # The lot text was never bounded: a longer one stops the migration with its count, changing nothing.
+        long_lot = lot(C, lots["product"], "y" * 101)
+        output = run(file=ROOT / "supabase/migrations" / MIGRATION, error="E3: 1 lot(s) have a location over 100 characters")
+        assert "shorten them" in output, output
+        equal(run("SELECT to_regclass('public.storage_locations') IS NULL;"), "t")
+        run("DELETE FROM inventory WHERE id=" + literal(long_lot) + ";")
+    check("a lot text over 100 characters stops the migration with its count, and nothing changes", too_long_refused)
     before, revisions = lots_fingerprint(), (revision(C), revision(D))
     apply()
 
@@ -93,22 +108,24 @@ def backfill(lots: dict) -> None:
             equal(located(lots[name]), "none")
         equal(located(lots["d_cave"]), location(D, "Cave"))
         assert location(D, "Cave") != location(C, "Cave")
-    check("the backfill locates every lot, synonyms and spellings on one location per account", every_lot_located)
+        equal(located(lots["orphan"]), location(ORPHAN, "Cave"))
+    check("the backfill locates every lot, an account's gone from auth.users included, one location per account and name", every_lot_located)
 
     def nothing_else_moves():
         equal(lots_fingerprint(), before)
         equal((revision(C), revision(D)), revisions)
         equal(run("SELECT string_agg(tgname||':'||tgenabled::text,',' ORDER BY tgname) FROM pg_trigger"
                   " WHERE tgrelid='public.inventory'::regclass AND NOT tgisinternal;"),
-              "e3_disabled:D,update_inventory_updated_at:O,v10_inventory_cache:O,v10_inventory_unit:O,v10_inventory_version:O,"
+              "e3_always:A,e3_disabled:D,e3_replica:R,update_inventory_updated_at:O,v10_inventory_cache:O,v10_inventory_unit:O,v10_inventory_version:O,"
               "v11_inventory_location:O")
         apply()
         equal(lots_fingerprint(), before)
-        equal(run("SELECT count(*) FROM storage_locations;"), "6")
-    check("the backfill changes no version, date or revision, keeps a disabled trigger off, and runs twice", nothing_else_moves)
-    run("DROP TRIGGER e3_disabled ON inventory; DROP FUNCTION e3_noop();")
-    run("DELETE FROM inventory WHERE user_id IN (" + literal(C) + "," + literal(D) + ");"
-        " DELETE FROM storage_locations WHERE user_id IN (" + literal(C) + "," + literal(D) + ");"
+        equal(run("SELECT count(*) FROM storage_locations;"), "7")
+    check("the backfill changes no version, date or revision, gives each trigger its mode back, and runs twice", nothing_else_moves)
+    run("DROP TRIGGER e3_disabled ON inventory; DROP TRIGGER e3_always ON inventory; DROP TRIGGER e3_replica ON inventory; DROP FUNCTION e3_noop();")
+    accounts = ",".join(literal(account) for account in (C, D, ORPHAN))
+    run("DELETE FROM inventory WHERE user_id IN (" + accounts + ");"
+        " DELETE FROM storage_locations WHERE user_id IN (" + accounts + ");"
         " DELETE FROM products WHERE id=" + literal(lots["product"]) + ";")
 
 
@@ -173,6 +190,12 @@ def privacy_and_rules() -> None:
         equal(run("WITH u AS (UPDATE storage_locations SET kind='pantry' WHERE id=" + literal(cave) + " RETURNING 1) SELECT count(*) FROM u;", owner=D), "0")
         equal(run("WITH d AS (DELETE FROM storage_locations WHERE id=" + literal(cave) + " RETURNING 1) SELECT count(*) FROM d;", owner=D), "0")
         run("SELECT count(*) FROM storage_locations;", role="anon", error="permission denied")
+        # A lot written in another account's name is refused, and the location it named goes with it.
+        run("INSERT INTO inventory(user_id,product_id,quantity,unit,location) VALUES(" + literal(D) + "," + literal(shop.product("Riz E3", "kg"))
+            + ",1,'kg','Grenier de C');", owner=C, error="row-level security")
+        equal(run("SELECT count(*) FROM storage_locations WHERE name='Grenier de C';"), "0")
+        run("SELECT private.storage_location_for(" + literal(C) + ",'Cave');", owner=C, error="permission denied for function")
+        run("SELECT * FROM private.storage_base_locations();", owner=C, error="permission denied for function")
         theirs = lot(D, shop.product("Riz E3", "kg"), "Grenier", as_owner=True)
         run("UPDATE inventory SET location_id=" + literal(cave) + " WHERE id=" + literal(theirs) + ";", owner=D)
         equal(located(theirs), location(D, "Grenier"))
@@ -181,7 +204,7 @@ def privacy_and_rules() -> None:
             run("UPDATE inventory SET location_id=" + literal(cave) + " WHERE id=" + literal(theirs) + ";", error="inventory_location_fk")
         finally:
             run("ALTER TABLE inventory ENABLE TRIGGER v11_inventory_location;")
-    check("a location is private to its account; a lot never points to another account's location", private)
+    check("a location is private to its account, its functions out of reach; a lot never points to another account's location", private)
 
     def rules():
         run("UPDATE storage_locations SET name='Cave' WHERE id=" + literal(cave) + ";", owner=C, error="permission denied")

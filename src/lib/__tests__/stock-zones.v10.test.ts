@@ -26,3 +26,11 @@ test('the select shows the key of what the filter kept', () => {
   expect(zoneFilterValue('Congélateur')).toBe('congelateur');
   expect(zoneFilterValue('   ')).toBe('all');
 });
+
+// Review 2026-11-30: a zone kept by the filter whose lots are all gone stayed active but showed « Toutes les zones ».
+test('a zone kept by the filter stays offered, and so visible, even with no lot left in it', () => {
+  expect(zoneOptions(['Placard'], 'Cave')).toEqual([{ key: 'placard', label: 'Placard' }, { key: 'cave', label: 'Cave' }]);
+  expect(zoneOptions(['Placard'], 'congelateur')).toEqual([{ key: 'congelateur', label: 'Congélateur' }, { key: 'placard', label: 'Placard' }]);
+  expect(zoneOptions(['Placard'], 'placard')).toEqual([{ key: 'placard', label: 'Placard' }]);
+  expect(zoneOptions(['Placard'], 'all')).toEqual([{ key: 'placard', label: 'Placard' }]);
+});
