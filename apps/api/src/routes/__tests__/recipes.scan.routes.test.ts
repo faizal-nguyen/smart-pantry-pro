@@ -5,7 +5,10 @@ import { createRecipeScanRouter } from '../recipes.scan.js';
 import { logger } from '../../config/logger.js';
 import { benchmarkConfig } from '../../services/ai/ModelConfig.js';
 import type { AICompletionRequest } from '../../services/imports/RecipeExtractionService.js';
-jest.mock('../../middleware/userRateLimit.js', () => ({ userRateLimit: jest.fn(() => ((_req: express.Request, _res: express.Response, next: express.NextFunction) => next())) }));
+// The limiter double refuses while `limited.now` is set, the way the real one answers once the quota is spent.
+const limited = { now: false };
+jest.mock('../../middleware/userRateLimit.js', () => ({ userRateLimit: jest.fn(() => ((_req: express.Request, res: express.Response, next: express.NextFunction) =>
+  limited.now ? res.status(429).json({ success: false, error: 'Trop de demandes.', code: 'RATE_LIMITED' }) : next())) }));
 import { userRateLimit } from '../../middleware/userRateLimit.js';
 
 // V11-06 S3: one photo of a recipe page read into a draft for the form; the photo is never kept.
@@ -57,6 +60,16 @@ test('a scan is bounded at 20 per hour, 200 premium', () => {
   setup();
   expect(jest.mocked(userRateLimit).mock.calls.map(([options]) => options)).toContainEqual(
     expect.objectContaining({ key: 'recipes.scan', freeMax: 20, premiumMax: 200, windowMs: 3_600_000 }));
+});
+
+test('a spent quota refuses before the upload is even read', async () => {
+  const { app, ai } = setup();
+  limited.now = true;
+  try {
+    // Two photos: read first, the upload would be refused as 400 RECIPE_PHOTO_INVALID.
+    expect((await scan(app, [[PHOTO, 'image/jpeg'], [PHOTO, 'image/jpeg']]).expect(429)).body.code).toBe('RATE_LIMITED');
+  } finally { limited.now = false; }
+  expect(ai.complete).not.toHaveBeenCalled();
 });
 
 test('a photo declared as octet-stream is judged by its bytes', async () => {

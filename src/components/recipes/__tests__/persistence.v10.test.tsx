@@ -101,7 +101,38 @@ describe('Photo tab', () => {
     expect(screen.getAllByPlaceholderText('Nom ingrédient').map(input => (input as HTMLInputElement).value)).toEqual(['beef bacon en des', 'Poireaux']);
     expect(screen.getByLabelText(/Instructions/)).toHaveValue('1. Émincer les poireaux.\n2. Cuire 30 minutes.');
     expect(toast).toHaveBeenCalledWith('Recette lue', { description: expect.stringContaining('lardons → beef bacon en des') });
+    expect(jest.mocked(toast).mock.calls[0][1]?.description).not.toMatch(/par défaut/);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  // Review of S3: a page read never silently replaces a recipe being typed.
+  test('a page read over a form being filled asks before replacing it', async () => {
+    jest.mocked(scanRecipePage).mockResolvedValue({ draft, adaptations: [] } as never);
+    render(<AddRecipeDialog open onOpenChange={jest.fn()} allowLinkImport={false} />);
+    fill();
+    const read = async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Photo' }), { button: 0 });
+      fireEvent.change(await screen.findByLabelText('Image de la page'), { target: { files: [new File(['jpeg'], 'page.jpg', { type: 'image/jpeg' })] } });
+      return screen.findByText(/remplacera ta saisie en cours/);
+    };
+    await read();
+    fireEvent.click(screen.getByRole('button', { name: 'Garder ma saisie' }));
+    expect(screen.queryByText(/remplacera ta saisie en cours/)).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Manuel' }), { button: 0 });
+    expect(screen.getByLabelText(/Nom de la recette/)).toHaveValue('Mon pain');
+    await read();
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer par la recette lue' }));
+    await waitFor(() => expect(screen.getByLabelText(/Nom de la recette/)).toHaveValue('Tarte aux poireaux'));
+    expect(screen.getByRole('tab', { name: 'Manuel' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('times or servings the page does not print are said to be the form defaults, to check', async () => {
+    const { prepTimeMinutes: _prep, cookTimeMinutes: _cook, servings: _servings, ...untimed } = draft;
+    jest.mocked(scanRecipePage).mockResolvedValueOnce({ draft: untimed, adaptations: [] } as never);
+    render(<AddRecipeDialog open onOpenChange={jest.fn()} allowLinkImport={false} />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Photo' }), { button: 0 });
+    fireEvent.change(await screen.findByLabelText('Image de la page'), { target: { files: [new File(['jpeg'], 'page.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Recette lue', { description: expect.stringMatching(/Temps ou portions absents de la page : valeurs par défaut à vérifier/) }));
   });
 });
 

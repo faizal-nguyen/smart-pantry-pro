@@ -25,6 +25,7 @@ export const RECIPE_PAGE_MIN_SIDE = 200;
 export const RECIPE_PAGE_MAX_SIDE = 4096;
 /** The schema's bounds: beyond them the page holds more than one recipe can. */
 const MAX_ITEMS = 100;
+const TAG_MAX = 60;
 const PROVIDER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const SCAN_CONTEXT: DraftContext = { platform: 'manual', extractionMethod: 'screenshot_ocr', metadata: {} };
 const SCAN_TITLE = 'Recette lue sur une photo';
@@ -82,6 +83,30 @@ function pagePhoto(buffer: Buffer): { buffer: Buffer; mime: string } {
 
 const listed = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
 
+/**
+ * What the schema refuses in a page that was read, repaired rather than failed (the reading is paid):
+ * a long tag cut, a step that is not a whole number renumbered, an endless duration or no serving left
+ * out. `shapeDraft` stays as the link import uses it.
+ */
+function repaired(answer: Record<string, unknown>): Record<string, unknown> {
+  const { tags, instructions, servings } = answer;
+  const step = (raw: unknown): unknown => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const { step: number, durationSeconds, ...rest } = raw as Record<string, unknown>;
+    return {
+      ...rest,
+      ...(Number.isInteger(number) ? { step: number } : {}),
+      ...(typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) ? { durationSeconds } : {}),
+    };
+  };
+  return {
+    ...answer,
+    tags: Array.isArray(tags) ? tags.map(tag => (typeof tag === 'string' ? tag.trim().slice(0, TAG_MAX) : tag)) : tags,
+    instructions: Array.isArray(instructions) ? instructions.map(step) : instructions,
+    servings: typeof servings === 'number' && servings >= 1 ? servings : undefined,
+  };
+}
+
 export class RecipePhotoReader {
   private readonly config: AssistantModelConfig;
 
@@ -125,8 +150,12 @@ export class RecipePhotoReader {
     const { ingredients, instructions } = answer as Record<string, unknown>;
     if (listed(ingredients) > MAX_ITEMS || listed(instructions) > MAX_ITEMS) throw failed('RECIPE_SCAN_TOO_LONG');
 
-    const parsed = ImportedRecipeDraftSchema.safeParse(shapeDraft(answer, SCAN_CONTEXT, SCAN_TITLE));
-    if (!parsed.success) throw failed('RECIPE_SCAN_FAILED');
+    const parsed = ImportedRecipeDraftSchema.safeParse(shapeDraft(repaired(answer as Record<string, unknown>), SCAN_CONTEXT, SCAN_TITLE));
+    if (!parsed.success) {
+      // The paths at fault only: never a value read on the page.
+      console.warn('[recipes.scan] draft refused at:', [...new Set(parsed.error.issues.map(issue => issue.path.join('.')))].join(', '));
+      throw failed('RECIPE_SCAN_FAILED');
+    }
     if (!parsed.data.ingredients.length && !parsed.data.instructions.length) throw failed('RECIPE_SCAN_UNREADABLE');
 
     const draft = withConfidence(parsed.data, SCAN_CONTEXT.extractionMethod);
