@@ -1,6 +1,6 @@
 # PRP V11-05 — Stock facile à tenir et courses efficaces en magasin
 
-> Statut : Brouillon — décisions proposées, non validées par l'utilisateur.
+> Statut : en réalisation. E0, E1, E2, D15 et E3 sont faites ([E3](../../docs/implementations/V11-05-E3.md), 30 novembre 2026). D4, D6 et D12 à D17 sont validées ; les autres décisions restent proposées.
 > Date : 2026-11-22.
 > Relecture : Codex, 22 novembre 2026 ; constats vérifiés dans le code et intégrés.
 > Priorité : P0 pour E0 (nettoyage nocturne) ; P1 pour le contrat des écritures de la liste, les dates, les seuils et l'ergonomie du stock ; P1 pour le regroupement par rayon et l'agrégation ; P2 pour les équivalences d'unités, précédées d'une instruction.
@@ -97,9 +97,9 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D1 | Nature du repère | Valeur calculée à la lecture, affichée comme estimation avec sa source et son point de départ ; n'écrit jamais `expiry_date` ni `date_kind` | Préremplir la date du lot, ou stocker un type de date « estimée » | E4 |
 | D2 | Effet du repère | Alimente « À utiliser bientôt » et le tri, mention « estimation » ; n'exclut aucun lot des idées de repas | Traiter un repère dépassé comme une DLC dépassée | E4 |
 | D3 | Provenance des durées | Référentiel éditorial versionné et sourcé ; durée déclarée par l'utilisateur prioritaire et affichée comme telle | Durées d'un modèle ou de l'estimateur du ticket | E4 |
-| D4 | Produits de base | Réglage par compte et par produit, seuil avec son unité | Seuil global sans unité (actuel) | E3 |
+| D4 | Produits de base | **Validée le 30 novembre 2026.** Réglage par compte et par produit : case « Produit de base » et seuil facultatif, toujours avec son unité ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) | Seuil global sans unité (actuel) | E3 |
 | D5 | Réassort | Suggestion du déficit jusqu'au seuil, acceptée, modifiée ou écartée ; aucune écriture sans geste | Ajout automatique sous le seuil | E7 |
-| D6 | Emplacements | Trois de base plus des personnalisés par compte ; pendant la transition, le texte `location` fait foi et la base en dérive l'identifiant ; pas de renommage | Liste fermée ; ou bascule immédiate sur l'identifiant | E3 |
+| D6 | Emplacements | **Validée le 30 novembre 2026.** Trois de base, Frigo, Congélateur et Placard (synonymes rattachés : réfrigérateur, frigidaire ; congélo, freezer), plus des personnalisés par compte ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) ; pendant la transition, le texte `location` fait foi et la base en dérive l'identifiant ; pas de renommage | Liste fermée ; ou bascule immédiate sur l'identifiant | E3 |
 | D7 | Pas rapides | « − » et « + » sur la ligne pour les unités de comptage ; pour masse et volume, « la moitié » et « il n'en reste plus » | Pas fixe de 1 quelle que soit l'unité | E5 |
 | D8 | Ordre des rayons | Un ordre par compte ; rayon déduit de la catégorie à défaut | Plans par magasin (`store_layouts`) | E6 |
 | D9 | Prix | Nouvelle colonne nullable `estimated_line_price` (prix de la ligne entière, vide = inconnu) ; `estimated_price` historique conservé, non réinterprété ; prix de ligne effacé et marqué « à revoir » si une fusion change la quantité | Réinterpréter `estimated_price`, documenté comme prix unitaire | E6 |
@@ -110,7 +110,7 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D14 | Purge des conversations | **Validée le 22 novembre 2026.** Non remplacée | La réécrire ailleurs | E0 |
 | D15 | Écritures directes sur `shopping_list` | **Validée le 22 novembre 2026.** Droits `INSERT`, `UPDATE`, `DELETE` de `authenticated` révoqués après migration de tous les écrivains et un cycle de publication. Migration appliquée en production le 30 novembre 2026 ([compte rendu](../../docs/implementations/V11-05-D15.md)) | Les laisser ouvertes durablement | Fin E2 |
 | D16 | Cible d'une fusion | **Validée le 23 novembre 2026.** Cible explicite à sa version, sinon ligne non cochée convertible la plus ancienne (`created_at`, puis `id`, les identifiants étant des UUID aléatoires) ; jamais une ligne cochée | Ligne la plus récente ; fusion avec un achat à ranger | E2 |
-| D17 | Réglages et emplacements | Écriture directe sous RLS, tous les invariants en base | Routes API dédiées | E3 |
+| D17 | Réglages et emplacements | **Validée le 30 novembre 2026.** Écriture directe sous RLS, tous les invariants en base ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) | Routes API dédiées | E3 |
 
 ## 6. Contrats de données
 
