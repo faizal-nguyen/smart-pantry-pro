@@ -17,8 +17,8 @@ Le responsable du traitement de vos données est Kitchen OS, 2 rue Berthollet, 9
 
 ### 2.2 Ce que vous enregistrez dans l'application
 
-- Votre stock : produits, quantités, dates, emplacements (ceux proposés et ceux que vous créez), photos de produits.
-- Vos réglages par produit : produit de base, quantité à garder au moins.
+- Votre stock : produits, quantités, dates (dont le jour d'ouverture d'un lot que vous indiquez, et le jour où il a été rangé dans son type d'emplacement), emplacements (ceux proposés et ceux que vous créez), photos de produits.
+- Vos réglages par produit : produit de base, quantité à garder au moins, durée de conservation après ouverture que vous indiquez, repère de conservation masqué.
 - Vos recettes, vos favoris, vos menus de la semaine et vos listes de courses, avec le rayon et le prix estimé que vous donnez à une ligne, et l'ordre des rayons de votre magasin.
 - Les actions sur le stock et les courses (ajouts, consommations, rangements, annulations), conservées dans un historique pour pouvoir les vérifier et les annuler.
 - Les déclarations de pertes.
