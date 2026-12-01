@@ -31,12 +31,12 @@ test('the setting of one product is read for this account; a database without th
   await expect(readProductSetting(OWNER, RICE)).rejects.toThrow('Le réglage de ce produit ne peut pas être lu. Réessaie.');
 });
 
-test('a first setting is inserted with the three setting columns only, its unit trimmed', async () => {
+test('a first setting is inserted with its setting columns only, its unit trimmed', async () => {
   mockResults = [{ data: { ...SAVED, settings_version: 0 }, error: null }];
   await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 2, unit: ' paquet ' } }, null))
     .resolves.toEqual({ ...SAVED, settings_version: 0 });
   expect(mockCalls).toEqual([['from', 'pantry_product_settings'],
-    ['insert', { user_id: OWNER, product_id: RICE, is_staple: true, min_quantity: 2, min_unit: 'paquet' }],
+    ['insert', { user_id: OWNER, product_id: RICE, is_staple: true, min_quantity: 2, min_unit: 'paquet', opened_shelf_life_days: null, conservation_hidden: false }],
     ['select', 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden'], ['single']]);
 });
 
@@ -44,7 +44,7 @@ test('a change is written on the version read; a change made elsewhere is a conf
   mockResults = [{ data: [{ ...SAVED, min_quantity: 3, settings_version: 4 }], error: null }];
   await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 3, unit: 'paquet' } }, SAVED))
     .resolves.toEqual({ ...SAVED, min_quantity: 3, settings_version: 4 });
-  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['update', { is_staple: true, min_quantity: 3, min_unit: 'paquet' }],
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['update', { is_staple: true, min_quantity: 3, min_unit: 'paquet', opened_shelf_life_days: null, conservation_hidden: false }],
     ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['eq', 'settings_version', 3], ['select', 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden']]);
   mockResults = [{ data: [], error: null }];
   await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: { quantity: 1, unit: 'kg' } }, SAVED)).rejects.toBeInstanceOf(SettingConflictError);
@@ -98,4 +98,26 @@ test('the settings that change a marker, by product: an own duration after openi
   await expect(listConservationSettings(OWNER)).resolves.toEqual(new Map());
   mockResults = [{ error: { code: '42501', message: 'raw' } }];
   await expect(listConservationSettings(OWNER)).rejects.toThrow('Les réglages des produits ne peuvent pas être lus. Réessaie.');
+});
+
+// V11-05 E4: the account's own duration after opening and the marker hidden, saved with the setting.
+test('a duration after opening or a hidden marker keeps a setting; a draft without them keeps the saved ones', async () => {
+  const kept = { ...SAVED, is_staple: false, min_quantity: null, min_unit: null, opened_shelf_life_days: 4, conservation_hidden: true };
+  mockResults = [{ data: [{ ...kept, settings_version: 4 }], error: null }];
+  await saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, kept);
+  expect(mockCalls[1]).toEqual(['update', { is_staple: true, min_quantity: null, min_unit: null, opened_shelf_life_days: 4, conservation_hidden: true }]);
+  mockCalls.length = 0;
+  // Neither staple nor minimum, but its own duration: kept, not deleted.
+  mockResults = [{ data: [{ ...kept, settings_version: 5 }], error: null }];
+  await saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null, openedDays: 5, hidden: false }, kept);
+  expect(mockCalls[1]).toEqual(['update', { is_staple: false, min_quantity: null, min_unit: null, opened_shelf_life_days: 5, conservation_hidden: false }]);
+  mockCalls.length = 0;
+  // Everything cleared: deleted.
+  mockResults = [{ data: [{ product_id: RICE }], error: null }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null, openedDays: null, hidden: false }, kept)).resolves.toBeNull();
+  expect(mockCalls[1]).toEqual(['delete']);
+  for (const days of [0, 366, 1.5]) {
+    await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null, openedDays: days, hidden: false }, null))
+      .rejects.toThrow('Indique une durée après ouverture de 1 à 365 jours, en jours entiers.');
+  }
 });

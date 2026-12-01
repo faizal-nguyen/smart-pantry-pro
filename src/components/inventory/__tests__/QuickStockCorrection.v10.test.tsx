@@ -2,6 +2,7 @@ import { fireEvent,render,screen,waitFor } from '@testing-library/react';
 import QuickStockCorrection from '../QuickStockCorrection';
 import { removeOwnedValue } from '@/lib/ownedStorage';
 import { pendingIntent } from '@/services/stockCommands';
+import { calendarDate } from '@smart/shared';
 const OWNER='00000000-0000-4000-8000-000000000001',ID='20000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:OWNER }) }));
 jest.mock('@/services/stockCommands',()=>({ pendingIntent:jest.fn() }));
@@ -53,4 +54,28 @@ test('the zone is picked among the base and own locations; none is sent as null'
   fireEvent.change(screen.getByRole('combobox',{ name:'Zone' }),{ target:{ value:'' } });
   fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
   await waitFor(()=>expect(save).toHaveBeenLastCalledWith(ID,expect.objectContaining({ location:null })));
+});
+
+// V11-05 E4: the day a lot was opened, sent only when it changes; never in the future; empty for « pas encore ouvert ».
+test('the day of opening is sent only when it changes, never in the future, and cleared to « pas encore ouvert »',async()=>{
+  const later=calendarDate(new Date(Date.now()+3*86_400_000))!;
+  const save=jest.fn().mockResolvedValue(undefined);
+  const first=render(<QuickStockCorrection item={{ ...item,opened_at:'2026-11-28' }} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  expect(screen.getByLabelText('Ouvert le (facultatif)')).toHaveValue('2026-11-28');
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][1]).not.toHaveProperty('opened_at');
+  first.unmount();localStorage.clear();
+  render(<QuickStockCorrection item={{ ...item,opened_at:'2026-11-28' }} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Ouvert le (facultatif)'),{ target:{ value:later } });
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  // The field refuses a day after today: the browser does not send the form.
+  expect((screen.getByLabelText('Ouvert le (facultatif)') as HTMLInputElement).validity.rangeOverflow).toBe(true);
+  expect(save).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByLabelText('Ouvert le (facultatif)'),{ target:{ value:'' } });
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1][1]).toMatchObject({ opened_at:null });
 });

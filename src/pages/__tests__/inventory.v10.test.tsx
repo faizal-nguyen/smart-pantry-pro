@@ -197,3 +197,17 @@ describe('a lot without a date shows its conservation marker', () => {
     expect(screen.queryByText(/Repère/)).toBeNull();
   }));
 });
+
+// V11-05 E4: a lot marked opened from its menu, in one command, said with its undo.
+test('« Marquer ouvert… » from a lot: today by default, one command, said with its undo', async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Marquer ouvert…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Marquer ouvert' });
+  expect((within(dialog).getByLabelText('Ouvert le') as HTMLInputElement).value).toBe('2026-11-30');
+  await user.click(within(dialog).getByRole('button', { name: 'Marquer ouvert' }));
+  await waitFor(() => expect(stock.adjustLots).toHaveBeenCalledWith([{ id: 'riz', expected_version: 1, opened_at: '2026-11-30' }]));
+  expect(await screen.findByText('1 lot marqué ouvert le 30/11.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Annuler la date d’ouverture' })).toBeTruthy();
+});

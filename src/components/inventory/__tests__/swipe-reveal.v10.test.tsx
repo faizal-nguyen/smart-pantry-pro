@@ -25,7 +25,7 @@ const NOW = new Date('2026-11-30T10:00:00Z');
 const item = { id: 'lot-1', product_id: 'p-1', quantity: 2, unit: 'paquet', location: 'Placard',
   product: { id: 'p-1', name: 'Riz', category: '', unit_type: 'paquet' } } as InventoryItem;
 const renderRow = (props: Partial<StockRowProps> = {}) => {
-  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn() };
+  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn(), onOpen: jest.fn() };
   render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={2} pending={false} {...handlers} {...props} /></ul></MemoryRouter>);
   return handlers;
 };
@@ -80,7 +80,7 @@ test('with reduced motion, in selection mode or while writing, no swipe: the men
 test('the swipe stays off while selecting, while a step waits, or when its outcome is unknown', () => {
   for (const props of [{ selecting: true }, { pending: true }, { failed: true }, { disabled: true }]) {
     const { unmount } = render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={2} pending={false} onStep={jest.fn()} onEdit={jest.fn()} onSheet={jest.fn()}
-      onShopping={jest.fn()} onDiscard={jest.fn()} onMove={jest.fn()} onEmpty={jest.fn()} {...props} /></ul></MemoryRouter>);
+      onShopping={jest.fn()} onDiscard={jest.fn()} onMove={jest.fn()} onEmpty={jest.fn()} onOpen={jest.fn()} {...props} /></ul></MemoryRouter>);
     swipe([300, 100], [150, 100]);
     expect(screen.queryByRole('button', { name: 'Déplacer Riz' })).toBeNull();
     unmount();

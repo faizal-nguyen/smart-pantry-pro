@@ -2,7 +2,7 @@ import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Package, Plus, LayoutGrid, List, Camera, ClipboardCheck } from 'lucide-react';
-import { APP_LOCALE, conservationHint, type ConservationHint } from '@smart/shared';
+import { APP_LOCALE, calendarDate, conservationHint, type ConservationHint } from '@smart/shared';
 import { useInventory, type InventoryItem } from '@/hooks/useInventory';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
@@ -22,7 +22,8 @@ import ProductSheet from '@/components/inventory/ProductSheet';
 import AddToShoppingDialog from '@/components/inventory/AddToShoppingDialog';
 import StockRow from '@/components/inventory/StockRow';
 import StockSelectionBar from '@/components/inventory/StockSelectionBar';
-import BulkStockDialog from '@/components/inventory/BulkStockDialog';
+import BulkStockDialog, { type BulkAction, type BulkChange } from '@/components/inventory/BulkStockDialog';
+import { shortDay } from '@/lib/conservationText';
 import { useStockSteps } from '@/hooks/useStockSteps';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { DiscardDraftSchema,prepareDiscard,type DiscardDraft } from '@/services/stockDiscard';
@@ -247,13 +248,15 @@ function categorizeProduct(rawCategory?: string | null, productName?: string | n
 }
 
 /** Kept per account; `sort` and `grouped` (V11-05 E5) may be missing from a filter an older version kept. */
-type UndoKind = 'stock'|'shopping'|'bulk'|'waste';
+type UndoKind = 'stock'|'shopping'|'bulk'|'waste'|'open';
 const UNDO_TEXT: Record<UndoKind,{ action:string; done:string }> = {
   stock:{ action:'Annuler cette correction',done:'Correction annulée.' },
   shopping:{ action:'Annuler l’ajout aux courses',done:'Ajout aux courses annulé.' },
   bulk:{ action:'Annuler ces modifications',done:'Modifications annulées.' },
   // V11-05 E8: a loss is undone with its stock.
   waste:{ action:'Annuler cette perte',done:'Perte annulée : le stock est rétabli.' },
+  // V11-05 E4: a day of opening, set or cleared, is undone with its command.
+  open:{ action:'Annuler la date d’ouverture',done:'Date d’ouverture rétablie.' },
 };
 interface Filters { search:string; category:string; zone:string; status:string; sort?:StockSort; grouped?:boolean }
 export default function Inventory() {
@@ -273,7 +276,7 @@ export default function Inventory() {
   /** The last confirmed command the status line can undo: a correction, a bulk edit or an add to the list. */
   const remember = (id:string,kind:UndoKind='stock') => { setLastCommand(id); setLastKind(kind); };
   // V11-05 E5: the selection mode and its bulk edit, on the lots shown.
-  const [selecting,setSelecting] = useState(false), [selected,setSelected] = useState<ReadonlySet<string>>(new Set()), [bulk,setBulk] = useState<{ action:'move'|'empty'; ids:string[] }|null>(null);
+  const [selecting,setSelecting] = useState(false), [selected,setSelected] = useState<ReadonlySet<string>>(new Set()), [bulk,setBulk] = useState<{ action:BulkAction; ids:string[] }|null>(null);
   const [discardOpen,setDiscardOpen] = useState(false);
   const [sheet,setSheet] = useState<InventoryItem|null>(null);
   const photos = useProductPhotos(stock.inventory.map(item => item.product_id));
@@ -338,6 +341,7 @@ export default function Inventory() {
     failed={steps.isFailed(item.id)} onRetry={() => steps.retry(item.id)}
     disabled={undoing} selecting={selecting} selected={selected.has(item.id)} onSelect={value => setSelected(current => { const next = new Set(current); if (value) next.add(item.id); else next.delete(item.id); return next; })}
     onMove={() => afterSteps(() => setBulk({ action:'move',ids:[item.id] }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:[item.id] }))}
+    onOpen={() => afterSteps(() => setBulk({ action:'open',ids:[item.id] }))}
     onStep={step => steps.step(item,step)} onEdit={() => afterSteps(() => setEditing(fresh(item)))} onSheet={() => setSheet(item)}
     onShopping={() => setShoppingFor(item)} onDiscard={() => afterSteps(() => { try { prepareDiscard(user.id,fresh(item));setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } })} />;
   const chosen = rows.filter(item => selected.has(item.id));
@@ -346,15 +350,17 @@ export default function Inventory() {
   const endSelection = () => { setSelecting(false); setSelected(new Set()); setBulk(null); };
   const lotsText = (count:number) => `${count} ${count>1 ? 'lots' : 'lot'}`;
   /** One adjust_inventory for the chosen lots; a lot changed meanwhile refuses it all, then the stock is read again. */
-  const confirmBulk = async (lots:InventoryItem[],location?:string|null) => {
+  const confirmBulk = async (lots:InventoryItem[],change:BulkChange) => {
     if (!bulk) return;
     const count = lots.length;
     try {
       // On the versions read when the confirmation opened: a lot changed since refuses the whole command.
       const result = await stock.adjustLots(lots.map(item => ({ id:item.id,expected_version:item.stock_version ?? 0,
-        ...(bulk.action==='move' ? { location:location ?? null } : { quantity:0 }) })));
-      setMessage(bulk.action==='move' ? `${lotsText(count)} ${count>1 ? 'déplacés' : 'déplacé'} ${location ? `vers ${location}` : 'hors de tout emplacement'}.` : `${lotsText(count)} ${count>1 ? 'marqués épuisés' : 'marqué épuisé'}.`);
-      setActionError(null); remember(result.command_id,'bulk'); endSelection();
+        ...(bulk.action==='move' ? { location:change.location ?? null } : bulk.action==='open' ? { opened_at:change.opened_at ?? null } : { quantity:0 }) })));
+      setMessage(bulk.action==='move' ? `${lotsText(count)} ${count>1 ? 'déplacés' : 'déplacé'} ${change.location ? `vers ${change.location}` : 'hors de tout emplacement'}.`
+        : bulk.action==='open' ? (change.opened_at ? `${lotsText(count)} ${count>1 ? 'marqués ouverts' : 'marqué ouvert'} le ${shortDay(change.opened_at,now)}.` : 'Lot noté pas encore ouvert.')
+        : `${lotsText(count)} ${count>1 ? 'marqués épuisés' : 'marqué épuisé'}.`);
+      setActionError(null); remember(result.command_id,bulk.action==='open' ? 'open' : 'bulk'); endSelection();
       // The bar and the dialog are gone: the focus goes to the outcome and its undo.
       setTimeout(() => statusRef.current?.focus(), 0);
     } catch (failure) {
@@ -384,12 +390,12 @@ export default function Inventory() {
       onKeep={async item=>{await steps.flush();const result=await stock.updateInventoryItem(item.id,{});remember(result.command_id);setActionError(null);setMessage('Présence confirmée. Quantité et date de péremption inchangées.');}}
       onConsumed={async item=>{await steps.flush();const lot=fresh(item);const result=await stock.consumeItem(lot.id,lot.quantity);remember(result.command_id);setActionError(null);setMessage('Lot déclaré entièrement consommé.');}}
       onCorrect={setEditing} onDiscard={item=>{try{prepareDiscard(user.id,item,'other');setDiscardOpen(true);setActionError(null);}catch(failure){fail(failure);}}}/>}
-    {selecting && <StockSelectionBar count={chosen.length} visible={rows.length} onSelectAll={() => setSelected(new Set(rows.map(item => item.id)))} onClear={() => setSelected(new Set())} onMove={() => afterSteps(() => setBulk({ action:'move',ids:chosen.map(item => item.id) }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:chosen.map(item => item.id) }))} onDone={endSelection} />}
+    {selecting && <StockSelectionBar count={chosen.length} visible={rows.length} onSelectAll={() => setSelected(new Set(rows.map(item => item.id)))} onClear={() => setSelected(new Set())} onMove={() => afterSteps(() => setBulk({ action:'move',ids:chosen.map(item => item.id) }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:chosen.map(item => item.id) }))} onOpen={() => afterSteps(() => setBulk({ action:'open',ids:chosen.map(item => item.id) }))} onDone={endSelection} />}
     {stock.loading ? <p role="status">Chargement du stock…</p> : stock.error && !rows.length ? null : !rows.length ? <Card><CardContent className="p-5 space-y-3"><Package aria-hidden="true" /><h2 className="font-semibold">{stock.inventory.length ? 'Aucun produit pour ces filtres' : 'Ton premier stock'}</h2><p>Ajoute tes ingrédients avec leur quantité. Les autres informations peuvent attendre.</p><Button className="min-h-11" onClick={() => stock.inventory.length ? updateFilters({ search:'',category:'all',zone:'all',status:'all' }) : setQuickOpen(true)}>{stock.inventory.length ? 'Voir tout le stock' : 'Ajouter quelques ingrédients'}</Button></CardContent></Card> : grouped ? <div className="space-y-5">{groupByLocation(rows).map((group,index) => <section key={group.key ?? 'none'} aria-labelledby={`stock-group-${index}`} className="space-y-2"><h2 id={`stock-group-${index}`} className="font-semibold">{group.label} · {group.lots.length} {group.lots.length>1 ? 'lots' : 'lot'}</h2><ul className={listClass} aria-label={`Ingrédients : ${group.label}`}>{group.lots.map(item => renderRow(item,'h3'))}</ul></section>)}</div> : <ul className={listClass} aria-label="Ingrédients en stock">
       {rows.map(item => renderRow(item))}
     </ul>}
     <QuickStockDialog open={quickOpen} onOpenChange={setQuickOpen} onSaved={() => { setMessage('Les ajouts confirmés sont dans le stock.'); void stock.refetch(); }} />
-    {bulk && <BulkStockDialog key={bulk.action} action={bulk.action} lots={bulkLots} onConfirm={confirmBulk} onOpenChange={value => { if (!value) setBulk(null); }} />}
+    {bulk && <BulkStockDialog key={bulk.action} action={bulk.action} lots={bulkLots} today={calendarDate(now) ?? ''} onConfirm={confirmBulk} onOpenChange={value => { if (!value) setBulk(null); }} />}
     {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList}
       listState={shoppingLoading ? 'loading' : shoppingError && !shoppingList.length ? 'error' : 'ready'} open
       onOpenChange={value => { if (!value) setShoppingFor(null); }} onAdd={values => shopping(shoppingFor,values)} />}
