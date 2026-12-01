@@ -95,6 +95,7 @@
     "test:pantry:settings:db": "python3 scripts/test-pantry-settings-db.py",
     "test:stock:bulk:db": "python3 scripts/test-stock-bulk-db.py",
     "test:shopping:line-prices:db": "python3 scripts/test-shopping-line-prices-db.py",
+    "test:stock:review:db": "python3 scripts/test-stock-review-db.py",
     "test:assistant:memory:db": "python3 scripts/test-assistant-memory-thread-db.py",
     "test:assistant:actions:db": "python3 scripts/test-assistant-action-log-db.py",
     "audit:v10:memory": "node --import tsx scripts/audit-v10-memory.ts",
