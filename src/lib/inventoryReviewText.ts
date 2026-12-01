@@ -101,6 +101,8 @@ export function parseAmount(text: string): number | null {
 export interface DraftCheck { choice: ReviewChoice | null; error: string | null }
 
 /** The choice of the fields, with the error to show beside them (none while a field is still empty). */
+const NO_UNIT = 'Ce lot n’a pas d’unité : choisis une autre action, ou corrige-le dans « Mon stock ».';
+
 export function checkDraft(draft: LotDraft, unit: string, left: number, canPlace: boolean): DraftCheck {
   const location = canPlace && draft.location ? { location: draft.location } : {};
   switch (draft.mode) {
@@ -109,15 +111,17 @@ export function checkDraft(draft: LotDraft, unit: string, left: number, canPlace
     case 'consumed': return { choice: { action: 'consumed' }, error: null };
     case 'set_quantity': {
       if (!draft.quantity.trim()) return { choice: null, error: null };
+      if (!unit) return { choice: null, error: NO_UNIT };
       const quantity = parseAmount(draft.quantity);
-      if (quantity === null || !unit) return { choice: null, error: 'Indique une quantité de 0 ou plus.' };
+      if (quantity === null) return { choice: null, error: 'Indique une quantité de 0 ou plus.' };
       return { choice: { action: 'set_quantity', quantity, unit, ...location }, error: null };
     }
     case 'waste': {
       if (draft.wholeLot) return { choice: { action: 'waste', reason: draft.reason, whole_lot: true }, error: null };
       if (!draft.wasted.trim()) return { choice: null, error: null };
+      if (!unit) return { choice: null, error: NO_UNIT };
       const quantity = parseAmount(draft.wasted);
-      if (quantity === null || quantity <= 0 || !unit) return { choice: null, error: 'Indique la quantité jetée, plus de 0.' };
+      if (quantity === null || quantity <= 0) return { choice: null, error: 'Indique la quantité jetée, plus de 0.' };
       if (quantity > left) return { choice: null, error: `Il n’en reste que ${formatNumber(left)} ${unit} : choisis « Tout le lot » ou une quantité plus petite.` };
       return { choice: { action: 'waste', reason: draft.reason, quantity, unit }, error: null };
     }

@@ -117,7 +117,8 @@ def tests() -> None:
 
     def all_or_nothing():
         first, second = lot("Yaourt E8", 4, "pièce", product_unit="pièce"), lot("Crème E8", 1, "l", product_unit="l")
-        stale = {**at(second, "keep"), "expected_version": stock.version(second) - 1}
+        # Another version than the lot's (a negative one is malformed: INVALID_COMMAND).
+        stale = {**at(second, "keep"), "expected_version": stock.version(second) + 1}
         review([at(first, "waste", quantity=2, unit="pièce", reason="expired"), stale], error="CONFLICT")
         equal(state(first), "4 pièce @-")
         equal(run("SELECT count(*) FROM food_waste_events WHERE product_name='Yaourt E8';"), "0")
@@ -141,12 +142,27 @@ def tests() -> None:
             ([at(item, "keep", location="x" * 101)], "INVALID_COMMAND"),
             ([at(item, "jeter")], "INVALID_COMMAND"),
             ([{"id": item, "action": "keep"}], "CONFLICT"),
+            # Review 2026-12-01: malformed values are known refusals, never a server error.
+            ([{**at(item, "keep"), "expected_version": 1.5}], "INVALID_COMMAND"),
+            ([{**at(item, "keep"), "expected_version": 1e30}], "INVALID_COMMAND"),
+            ([{**at(item, "keep"), "expected_version": "5"}], "INVALID_COMMAND"),
+            ([{**at(item, "keep"), "id": "abc"}], "INVALID_COMMAND"),
+            ([{"action": "keep", "expected_version": 1}], "INVALID_COMMAND"),
+            (["x"], "INVALID_COMMAND"),
+            ([at(item, "set_quantity", quantity=1e30, unit="l")], "INVALID_QUANTITY"),
+            ([at(item, "set_quantity", quantity=1000000001, unit="l")], "INVALID_QUANTITY"),
+            ([at(item, "waste", quantity=1e30, unit="l", reason="other")], "INVALID_QUANTITY"),
             ([at(item, "keep"), at(item, "consumed")], "DUPLICATE_ITEM"),
+            ([at(item, "keep"), {**at(item, "consumed"), "id": item.upper()}], "DUPLICATE_ITEM"),
             ([at(item, "keep")] * 0, "INVALID_COMMAND"),
             ([at(item, "keep")] + [at(lot("Lot E8 " + str(index), 1, "kg"), "keep") for index in range(100)], "INVALID_COMMAND"),
         ]
         for items, code in cases:
             review(items, error=code)
+        # Within the bound as typed, beyond it once converted into the lot's unit.
+        heavy = lot("Farine E8", 1, "g", product_unit="g")
+        review([at(heavy, "set_quantity", quantity=1000000000, unit="kg")], error="INVALID_QUANTITY")
+        equal(state(heavy), "1 g @-")
         equal(state(item), "1 l @-")
         equal(run("SELECT count(*) FROM food_waste_events WHERE product_name='Huile E8';"), "0")
     check("unknown reasons, non-finite or too large values, empty locations and oversized segments are refused before any write", values_refused_before_writing)

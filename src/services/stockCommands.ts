@@ -74,11 +74,11 @@ function removeCommandIdentity(userId: string, commandId: string): void {
 export async function getStockCommandResult(commandId: string, expectedOwner?: string): Promise<StockCommandResult> {
   const session = await supabase.auth.getSession();
   const owner = expectedOwner ?? session.data.session?.user.id;
-  if (!owner || session.data.session?.user.id !== owner) throw new Error('Reconnecte-toi au compte qui a commencé ce repas.');
+  if (!owner || session.data.session?.user.id !== owner) throw new Error('Reconnecte-toi au compte qui a commencé cette action.');
   const result = await apiGet<StockCommandResult>(`/v1/stock/commands/${commandId}`,undefined,{ expectedUserId: owner });
   const current = await supabase.auth.getSession();
-  if (current.data.session?.user.id !== owner) throw new ApiError('Le compte a changé. Reprends ce repas avec son propriétaire.',{ status:401,code:'AUTH_CHANGED' });
-  if (result.status !== 'confirmed' || result.command_id !== commandId) throw new Error('Le résultat de ce repas reste à vérifier.');
+  if (current.data.session?.user.id !== owner) throw new ApiError('Le compte a changé. Reprends cette action avec son propriétaire.',{ status:401,code:'AUTH_CHANGED' });
+  if (result.status !== 'confirmed' || result.command_id !== commandId) throw new Error('Le résultat de cette action reste à vérifier.');
   dispatchAgentDbChanged(changedTables(result));
   return result;
 }

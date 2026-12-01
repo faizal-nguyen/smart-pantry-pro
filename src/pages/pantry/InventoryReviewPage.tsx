@@ -44,7 +44,7 @@ export default function InventoryReviewPage() {
   const [revision, setRevision] = useState(0), [round, setRound] = useState(0);
   const progressRef = useRef(progress);
   progressRef.current = progress;
-  const headingRef = useRef<HTMLHeadingElement>(null), statusRef = useRef<HTMLDivElement>(null), leftRef = useRef<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null), statusRef = useRef<HTMLDivElement>(null), alertRef = useRef<HTMLDivElement>(null), leftRef = useRef<string | null>(null);
   const segment = progress?.plan.segments.find(item => item.key === params.get('segment')) ?? null;
   const segmentKey = segment?.key ?? null;
   const stepKey = finished ? 'finished' : !progress ? 'start' : segmentKey ?? 'overview';
@@ -56,7 +56,16 @@ export default function InventoryReviewPage() {
   useEffect(() => {
     const kept = progressRef.current;
     if (!kept?.pending) return;
-    resumeReview(user.id, kept).then(setProgress).catch(failure => setError(message(failure, 'La confirmation du dernier segment reste à vérifier.'))).finally(() => setBusy(null));
+    const key = kept.pending.segment;
+    resumeReview(user.id, kept)
+      .then(next => { setProgress(next); if (!next.confirmed[key]) setNotice('Le dernier segment envoyé a été annulé depuis : ses lots sont à revoir.'); })
+      .catch(failure => {
+        // Refused now, the command waits no more: the progress as kept says what is left to do.
+        const stored = load(user.id).progress;
+        if (stored) setProgress(stored);
+        setError(message(failure, 'La confirmation du dernier segment reste à vérifier.'));
+      })
+      .finally(() => setBusy(null));
   }, [user.id]);
   // The lots added since the start, from the stock as it is now.
   useEffect(() => {
@@ -72,7 +81,11 @@ export default function InventoryReviewPage() {
     if (!kept || !segmentKey || resuming) return;
     let live = true;
     refreshSegment(user.id, kept, segmentKey)
-      .then(fresh => { if (!live) return; progressRef.current = fresh.progress; setProgress(fresh.progress); setRead({ key: segmentKey, round, lots: fresh.lots }); })
+      .then(fresh => {
+        if (!live) return;
+        progressRef.current = fresh.progress; setProgress(fresh.progress); setRead({ key: segmentKey, round, lots: fresh.lots });
+        if (fresh.reopened) { setRevision(value => value + 1); setNotice('Ce segment a été annulé depuis : ses lots sont à revoir.'); }
+      })
       .catch(failure => {
         if (!live) return;
         setError(message(failure, 'Ces lots ne peuvent pas être relus. Réessaie.'));
@@ -93,7 +106,11 @@ export default function InventoryReviewPage() {
     if (busy) return;
     setBusy(kind); setError(null); setNotice(null);
     try { await action(); }
-    catch (failure) { setError(message(failure, fallback)); }
+    catch (failure) {
+      setError(message(failure, fallback));
+      // The refusal takes the focus: the button pressed may sit far below it, and is disabled meanwhile.
+      setTimeout(() => alertRef.current?.focus(), 0);
+    }
     finally { setBusy(null); }
   };
   const tell = (text: string) => { setNotice(text); setTimeout(() => statusRef.current?.focus(), 0); };
@@ -128,7 +145,12 @@ export default function InventoryReviewPage() {
     }
   }, 'Le segment n’a pas été confirmé. Réessaie.');
   const undo = () => segment && progress && run('undo', async () => {
-    setProgress(await undoSegment(user.id, progress, segment.key));
+    try { setProgress(await undoSegment(user.id, progress, segment.key)); }
+    catch (failure) {
+      // Undone but not read again: the segment as kept is back to review, its lots read when shown.
+      if (reread()?.confirmed[segment.key] === undefined) { setRevision(value => value + 1); setRound(value => value + 1); }
+      throw failure;
+    }
     setRound(value => value + 1);
     tell('Segment annulé : le stock est rétabli. Ses lots sont à revoir.');
   }, 'Le segment n’a pas pu être annulé. Réessaie.');
@@ -161,7 +183,7 @@ export default function InventoryReviewPage() {
     {segment && <div><Button className="min-h-11" variant="ghost" onClick={() => open(null)}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Retour aux emplacements</Button></div>}
     {busy === 'resume' && !segment && <p role="status">Vérification du dernier segment envoyé…</p>}
     {notice && <div ref={statusRef} tabIndex={-1} role="status" className="rounded-lg border p-3"><p>{notice}</p></div>}
-    {error && <div role="alert" className="rounded-lg border border-destructive p-3 space-y-2"><p>{error}</p>
+    {error && <div ref={alertRef} tabIndex={-1} role="alert" className="rounded-lg border border-destructive p-3 space-y-2"><p>{error}</p>
       {segment && lots === null && !reading && <Button className="min-h-11" variant="outline" onClick={() => { setError(null); setRound(value => value + 1); }}>Relire ces lots</Button>}</div>}
     {unreadable ? <div role="alert" className="rounded-lg border border-destructive p-3 space-y-2"><p>{unreadable}</p>
       <Button className="min-h-11" variant="outline" onClick={discard}>Effacer cet inventaire</Button></div>

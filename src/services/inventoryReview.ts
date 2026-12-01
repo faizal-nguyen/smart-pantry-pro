@@ -68,15 +68,20 @@ type LotRow = ReviewLot & { product: ReviewLot['product'] | ReviewLot['product']
 const asLot = (row: LotRow): ReviewLot => ({ ...row, quantity: Number(row.quantity), stock_version: Number(row.stock_version),
   product: Array.isArray(row.product) ? row.product[0] ?? null : row.product });
 
-/** Every lot of the account, page after page until an empty one: a stock beyond one page is read whole. */
+/**
+ * Every lot of the account, page after page until an empty one: a stock beyond one page is read whole.
+ * A lot added during the read can shift the pages: a lot read twice is kept once.
+ */
 export async function readReviewLots(owner: string): Promise<ReviewLot[]> {
-  const rows: ReviewLot[] = [];
-  for (;;) {
-    const { data, error } = await supabase.from('inventory').select(LOT_COLUMNS).eq('user_id', owner).order('id').range(rows.length, rows.length + PAGE - 1);
+  const rows = new Map<string, ReviewLot>();
+  // Each page starts after the rows received, never after a full page: a server that caps a page skips nothing.
+  for (let offset = 0; ;) {
+    const { data, error } = await supabase.from('inventory').select(LOT_COLUMNS).eq('user_id', owner).order('id').range(offset, offset + PAGE - 1);
     if (error) throw new Error('Le stock ne peut pas être lu pour l’inventaire. Réessaie.');
     const page = ((data ?? []) as unknown as LotRow[]).map(asLot);
-    if (!page.length) return rows;
-    rows.push(...page);
+    if (!page.length) return [...rows.values()];
+    for (const lot of page) rows.set(lot.id, lot);
+    offset += page.length;
   }
 }
 
@@ -137,18 +142,48 @@ function withDrifts(progress: ReviewProgress, segment: ReviewSegment, current: R
   return { next, count: drifts.length };
 }
 
+/** The progress as kept now: an action that waited on the network starts again from it, not from its snapshot. */
+const latestOf = (owner: string, fallback: ReviewProgress) => readReviewProgress(owner) ?? fallback;
+
+export interface OpenedSegment { progress: ReviewProgress; lots: Map<string, ReviewLot>; reopened: boolean }
+
 /**
- * The lots of a segment as they are now, to show it. A segment not yet sent is checked against them:
- * a lot changed since the plan (or its choice) is told before anything is sent.
+ * The lots of a segment as they are now, to show it. A segment not yet sent is checked against them: a lot
+ * changed since the plan (or its choice) is told before anything is sent. A confirmed segment is checked
+ * against its receipt: undone since (on another device), it comes back to review (`reopened`).
  */
-export async function refreshSegment(owner: string, progress: ReviewProgress, key: string): Promise<{ progress: ReviewProgress; lots: Map<string, ReviewLot> }> {
-  const segment = segmentOf(progress, key);
-  const lots = await readLotsById(owner, segment.lots.map(lot => lot.id));
-  if (progress.confirmed[key] || progress.pending?.segment === key) return { progress, lots };
-  const { next, count } = withDrifts(progress, segment, lots);
-  if (!count) return { progress, lots };
+export async function refreshSegment(owner: string, progress: ReviewProgress, key: string): Promise<OpenedSegment> {
+  const segment = segmentOf(progress, key), done = progress.confirmed[key];
+  const [lots, receipt] = await Promise.all([readLotsById(owner, segment.lots.map(lot => lot.id)),
+    done ? getStockCommandResult(done.command_id, owner) : Promise.resolve(null)]);
+  const latest = latestOf(owner, progress);
+  if (latest.pending?.segment === key) return { progress: latest, lots, reopened: false };
+  if (latest.confirmed[key]) {
+    if (!receipt?.reversed_by_command_id || latest.confirmed[key].command_id !== done?.command_id) return { progress: latest, lots, reopened: false };
+    const next = backToReview(latest, key, lots);
+    writeReviewProgress(owner, next);
+    return { progress: next, lots, reopened: true };
+  }
+  const { next, count } = withDrifts(latest, segmentOf(latest, key), lots);
+  if (!count) return { progress: latest, lots, reopened: false };
   writeReviewProgress(owner, next);
-  return { progress: next, lots };
+  return { progress: next, lots, reopened: false };
+}
+
+/**
+ * A command refused with its rollback: nothing waits any more, written first. On a conflict, the lots of
+ * the segment are read again: only those changed since lose their choice, and are told.
+ */
+async function settleRefusal(owner: string, progress: ReviewProgress, segment: ReviewSegment, failure: unknown): Promise<never> {
+  const cleared: ReviewProgress = { ...progress, pending: null };
+  writeReviewProgress(owner, cleared);
+  if (!(failure instanceof ApiError && failure.code === 'CONFLICT')) throw failure;
+  const lots = await readLotsById(owner, segment.lots.map(lot => lot.id));
+  const { next, count } = withDrifts(latestOf(owner, cleared), segment, lots);
+  writeReviewProgress(owner, next);
+  if (!count) throw new Error('Le stock a changé pendant l’envoi : vérifie ce segment, puis confirme de nouveau.');
+  throw new Error(count === 1 ? 'Un lot a changé depuis : vérifie-le, puis confirme de nouveau.'
+    : `${count} lots ont changé depuis : vérifie-les, puis confirme de nouveau.`);
 }
 
 const confirm = (progress: ReviewProgress, key: string, commandId: string): ReviewProgress =>
@@ -175,16 +210,9 @@ export async function sendSegment(owner: string, progress: ReviewProgress, key: 
   let result: StockCommandResult;
   try { result = await executeStockCommand(command, owner); }
   catch (failure) {
+    // Without a rollback the outcome is unknown: the command stays kept, to be settled by its receipt.
     if (!isRolledBackRefusal(failure)) throw failure;
-    if (failure instanceof ApiError && failure.code === 'CONFLICT') {
-      // Only the lots changed since their choice lose it, and are told; the others keep theirs.
-      const { next, count } = withDrifts(progress, segment, await readLotsById(owner, segment.lots.map(lot => lot.id)));
-      writeReviewProgress(owner, { ...next, pending: null });
-      throw new Error(count === 1 ? 'Un lot a changé depuis : vérifie-le, puis confirme de nouveau.'
-        : `${count} lots ont changé depuis : vérifie-les, puis confirme de nouveau.`);
-    }
-    writeReviewProgress(owner, { ...progress, pending: null });
-    throw failure;
+    return settleRefusal(owner, progress, segment, failure);
   }
   const next = confirm(sending, key, result.command_id);
   writeReviewProgress(owner, next);
@@ -203,7 +231,12 @@ export async function resumeReview(owner: string, progress: ReviewProgress): Pro
     // Confirmed, then undone elsewhere: its lots are reviewed again, on the stock as it is now.
     next = backToReview(progress, key, await readLotsById(owner, segmentOf(progress, key).lots.map(lot => lot.id)));
   } else {
-    const result = receipt ?? await executeStockCommand(command as StockCommand, owner);
+    let result = receipt;
+    if (!result) {
+      // The server never had it: sent again, the same. Refused now (a lot changed since), it waits no more.
+      try { result = await executeStockCommand(command as StockCommand, owner); }
+      catch (failure) { if (isRolledBackRefusal(failure)) await settleRefusal(owner, progress, segmentOf(progress, key), failure); throw failure; }
+    }
     next = confirm(progress, key, result.command_id);
   }
   writeReviewProgress(owner, next);
@@ -219,7 +252,13 @@ export async function undoSegment(owner: string, progress: ReviewProgress, key: 
   const done = progress.confirmed[key];
   if (!done) throw new Error('Ce segment n’est pas confirmé.');
   await undoStockCommand(done.command_id);
-  const next = backToReview(progress, key, await readLotsById(owner, segmentOf(progress, key).lots.map(lot => lot.id)));
+  // Undone: back to review first, whatever the read that follows.
+  const undone = backToReview(progress, key, new Map());
+  writeReviewProgress(owner, undone);
+  let lots: Map<string, ReviewLot>;
+  try { lots = await readLotsById(owner, segmentOf(progress, key).lots.map(lot => lot.id)); }
+  catch { throw new Error('Segment annulé, mais ses lots n’ont pas pu être relus : ouvre-le de nouveau.'); }
+  const next = backToReview(latestOf(owner, undone), key, lots);
   writeReviewProgress(owner, next);
   return next;
 }

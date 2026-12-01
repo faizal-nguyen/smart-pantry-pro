@@ -11,6 +11,7 @@ const row = (n: number, extra: Record<string, unknown> = {}) => ({ id: lotId(n),
   location: 'Placard', expiry_date: null, stock_version: 2, product: { name: `Lot ${String(n).padStart(4, '0')}`, unit_type: 'kg' }, ...extra });
 let mockPages: unknown[][] = [];
 let mockCurrent: unknown[] = [];
+let mockReadFails = false;
 const mockRanges: Array<[number, number]> = [];
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => {
   const query: Record<string, unknown> = {};
@@ -18,7 +19,8 @@ jest.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => {
   for (const name of ['select', 'eq', 'order']) query[name] = () => query;
   query.in = () => { byId = true; return query; };
   query.range = (from: number, to: number) => { mockRanges.push([from, to]); return query; };
-  query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(byId ? { data: mockCurrent, error: null } : { data: mockPages.shift() ?? [], error: null }).then(resolve);
+  query.then = (resolve: (value: unknown) => unknown) => Promise.resolve(byId ? (mockReadFails ? { data: null, error: { message: 'offline' } } : { data: mockCurrent, error: null })
+    : { data: mockPages.shift() ?? [], error: null }).then(resolve);
   return query;
 } } }));
 jest.mock('../stockCommands', () => ({ executeStockCommand: jest.fn(), getStockCommandResult: jest.fn(), undoStockCommand: jest.fn() }));
@@ -33,7 +35,7 @@ async function started(count = 3): Promise<ReviewProgress> {
 }
 let commandCount = 0;
 beforeEach(() => {
-  localStorage.clear(); jest.clearAllMocks(); mockPages = []; mockCurrent = []; mockRanges.length = 0;
+  localStorage.clear(); jest.clearAllMocks(); mockPages = []; mockCurrent = []; mockRanges.length = 0; mockReadFails = false;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => `40000000-0000-4000-8000-${String(++commandCount).padStart(12, '0')}` });
 });
 
@@ -143,10 +145,97 @@ test('opening a segment not yet sent tells the lots changed since the plan; a ch
   expect(progress.chosen[lotId(1)]).toEqual({ version: 3, choice: { action: 'keep' } });
   expect(Object.keys(progress.drifts)).toEqual([lotId(3)]);
   // Opened again on the same stock: nothing new to tell, nothing written.
-  expect((await refreshSegment(A, progress, key)).progress).toBe(progress);
+  const before = localStorage.getItem(`v10-draft:${A}:inventory-review`);
+  expect((await refreshSegment(A, progress, key)).progress).toEqual(progress);
+  expect(localStorage.getItem(`v10-draft:${A}:inventory-review`)).toBe(before);
 });
 
 test('a progress kept for another account, or in another shape, is not taken', () => {
   localStorage.setItem(KEY, JSON.stringify({ owner: '00000000-0000-4000-8000-000000000002' }));
   expect(() => readReviewProgress(A)).toThrow('L’inventaire en cours ne peut pas être relu.');
+});
+
+// Review 2026-12-01.
+test('a lot read twice while the stock grows during the read is planned once', async () => {
+  mockPages = [[row(1), row(2)], [row(2), row(3)], []];
+  const progress = await startReview(A);
+  expect(progress.plan.segments[0].lots.map(lot => lot.id)).toEqual([lotId(1), lotId(2), lotId(3)]);
+});
+
+test('a waiting command refused when sent again on resuming waits no more: its lots changed since are told', async () => {
+  let progress = chooseLots(A, await started(), 'placard:0', 'keep-rest');
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new Error('Réseau coupé'));
+  await expect(sendSegment(A, progress, 'placard:0')).rejects.toThrow('Réseau coupé');
+  progress = readReviewProgress(A)!;
+  jest.mocked(getStockCommandResult).mockRejectedValueOnce(new ApiError('Pas de reçu', { status: 404, code: 'COMMAND_NOT_FOUND' }));
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Conflit', { status: 409, code: 'CONFLICT' }));
+  mockCurrent = [row(1), row(2), row(3, { stock_version: 3 })];
+  await expect(resumeReview(A, progress)).rejects.toThrow('Un lot a changé depuis : vérifie-le, puis confirme de nouveau.');
+  const stored = readReviewProgress(A)!;
+  expect(stored.pending).toBeNull();
+  expect(Object.keys(stored.drifts)).toEqual([lotId(3)]);
+  await expect(abandonReview(A, stored)).resolves.toBeUndefined();
+});
+
+test('a conflict whose lots cannot be read again still clears the waiting command', async () => {
+  const progress = chooseLots(A, await started(), 'placard:0', 'keep-rest');
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Conflit', { status: 409, code: 'CONFLICT' }));
+  mockReadFails = true;
+  await expect(sendSegment(A, progress, 'placard:0')).rejects.toThrow('Ces lots ne peuvent pas être relus. Réessaie.');
+  expect(readReviewProgress(A)!.pending).toBeNull();
+});
+
+test('a conflict without any lot changed says so, without counting « 0 lots »', async () => {
+  const progress = chooseLots(A, await started(), 'placard:0', 'keep-rest');
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Conflit', { status: 409, code: 'CONFLICT' }));
+  mockCurrent = [row(1), row(2), row(3)];
+  await expect(sendSegment(A, progress, 'placard:0')).rejects.toThrow('Le stock a changé pendant l’envoi : vérifie ce segment, puis confirme de nouveau.');
+});
+
+test('a confirmed segment undone since on another device comes back to review when it opens', async () => {
+  let progress = chooseLots(A, await started(), 'placard:0', 'keep-rest');
+  jest.mocked(executeStockCommand).mockImplementationOnce(async command => confirmed(command));
+  progress = (await sendSegment(A, progress, 'placard:0')).progress;
+  jest.mocked(getStockCommandResult).mockImplementationOnce(async id => ({ command_id: id, command_type: 'review_inventory', status: 'confirmed',
+    affected_tables: ['inventory'], reversed_by_command_id: '40000000-0000-4000-8000-000000000099' }));
+  mockCurrent = [row(1, { stock_version: 4 }), row(2, { stock_version: 4 }), row(3, { stock_version: 4 })];
+  const opened = await refreshSegment(A, progress, 'placard:0');
+  expect(opened.reopened).toBe(true);
+  expect(opened.progress.confirmed['placard:0']).toBeUndefined();
+  expect(opened.progress.plan.segments[0].lots.map(lot => lot.version)).toEqual([4, 4, 4]);
+  expect(readReviewProgress(A)).toEqual(opened.progress);
+  // Still confirmed: kept as it is.
+  jest.mocked(executeStockCommand).mockImplementationOnce(async command => confirmed(command));
+  const again = (await sendSegment(A, chooseLots(A, opened.progress, 'placard:0', 'keep-rest'), 'placard:0')).progress;
+  jest.mocked(getStockCommandResult).mockImplementationOnce(async id => ({ command_id: id, command_type: 'review_inventory', status: 'confirmed', affected_tables: ['inventory'] }));
+  expect((await refreshSegment(A, again, 'placard:0')).reopened).toBe(false);
+});
+
+test('an undo done whose lots cannot be read again still takes the segment back to review', async () => {
+  let progress = chooseLots(A, await started(), 'placard:0', 'keep-rest');
+  jest.mocked(executeStockCommand).mockImplementationOnce(async command => confirmed(command));
+  progress = (await sendSegment(A, progress, 'placard:0')).progress;
+  jest.mocked(undoStockCommand).mockResolvedValueOnce({ command_id: 'u', command_type: 'undo_stock', status: 'confirmed', affected_tables: ['inventory'] });
+  mockReadFails = true;
+  await expect(undoSegment(A, progress, 'placard:0')).rejects.toThrow('Segment annulé, mais ses lots n’ont pas pu être relus : ouvre-le de nouveau.');
+  expect(readReviewProgress(A)!.confirmed['placard:0']).toBeUndefined();
+});
+
+test('a slow read of a segment does not write over what was kept meanwhile', async () => {
+  const progress = await started(25);
+  let release: () => void = () => undefined;
+  mockCurrent = Array.from({ length: 20 }, (_, index) => row(index + 1, { stock_version: 3 }));
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const { supabase } = jest.requireMock('@/integrations/supabase/client') as { supabase: { from: () => Record<string, unknown> } };
+  const from = supabase.from;
+  supabase.from = () => { const query = from(); const then = query.then as (resolve: (value: unknown) => unknown) => Promise<unknown>;
+    query.then = (resolve: (value: unknown) => unknown) => gate.then(() => then(resolve)); return query; };
+  const slow = refreshSegment(A, progress, 'placard:0');
+  supabase.from = from;
+  // Meanwhile, the other segment is chosen and kept.
+  const other = chooseLots(A, progress, 'placard:1', 'keep-rest');
+  release();
+  const opened = await slow;
+  expect(Object.keys(opened.progress.chosen)).toEqual(Object.keys(other.chosen));
+  expect(readReviewProgress(A)!.chosen).toEqual(other.chosen);
 });

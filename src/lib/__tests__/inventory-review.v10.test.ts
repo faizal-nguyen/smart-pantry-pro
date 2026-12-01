@@ -31,6 +31,8 @@ test('each location is done when all its segments are confirmed; a segment with 
   ]);
   expect(reviewLocations(plan, new Set([first.key, second.key]), new Set()).find(location => location.label === 'Placard')?.done).toBe(true);
   expect(reviewLocations(plan, new Set(), new Set(['f000', 'f001']))[0]).toMatchObject({ label: 'Frigo', done: true });
+  // A lot gone from the stock is not counted: « 1 lot revu sur 1 », never « sur 2 ».
+  expect(reviewLocations(plan, new Set([frigo.key]), new Set(['f000']))[0]).toMatchObject({ lots: 1, reviewed: 1, done: true });
 });
 
 test('a segment is sent once every lot has a choice, each on the version it was made on; a location only for keep or a quantity', () => {
