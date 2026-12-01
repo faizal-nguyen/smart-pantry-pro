@@ -72,3 +72,15 @@ test('with a fine pointer, an aisle is dragged onto another; on touch, nothing i
   render(<AisleOrderDialog open onOpenChange={jest.fn()} order={null} onSave={jest.fn()} />);
   expect(item('boissons')).not.toHaveAttribute('draggable');
 });
+
+test('while the order is being saved, nothing moves: buttons disabled, rows no longer draggable', async () => {
+  finePointer(true);
+  let settle: () => void = () => undefined;
+  const onSave = jest.fn(() => new Promise<void>(resolve => { settle = resolve; }));
+  render(<AisleOrderDialog open onOpenChange={jest.fn()} order={null} onSave={onSave} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’ordre' }));
+  expect(screen.getByRole('button', { name: 'Descendre Boulangerie' })).toBeDisabled();
+  expect(screen.getAllByRole('listitem').find(row => row.getAttribute('data-aisle') === 'boissons')).not.toHaveAttribute('draggable');
+  settle();
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+});

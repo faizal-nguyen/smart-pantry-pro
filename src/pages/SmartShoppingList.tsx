@@ -28,7 +28,7 @@ function listedUnit(items:ShoppingItem[],name:string) {
 function totalText({ total, missing }: ShoppingLineTotal): string | null {
   const without = missing ? ` · ${missing} ${missing === 1 ? 'article sans prix' : 'articles sans prix'}` : '';
   if (total === null) return missing ? `Aucun prix renseigné${without}` : null;
-  return `Total estimé : ${formatMoney(total)}${without}`;
+  return `${missing ? 'Total partiel' : 'Total estimé'} : ${formatMoney(total)}${without}`;
 }
 /** The system's share sheet when there is one; closing it is not a failure. Otherwise, or if it fails, a copy. */
 async function shareOrCopy(text: string): Promise<'shared' | 'copied' | 'dismissed'> {
@@ -41,6 +41,8 @@ async function shareOrCopy(text: string): Promise<'shared' | 'copied' | 'dismiss
 }
 export default function SmartShoppingList() {
   const user = useAuthenticatedUser(), shopping = useShoppingList({ notify:false }), preferences = useRoutinePreferences();
+  /** After a check confirmed, the row leaves its list: the focus goes to its neighbour, or to the list's heading. */
+  const focusAfter = useRef<{ row?: string; heading?: string }|null>(null);
   const [form,setForm,storageError] = useOwnedValue(user.id,'shopping-add',defaults);
   const [search,setSearch] = useState(''), [review,setReview] = useState(false), [editing,setEditing] = useState<ShoppingItem|null>(null);
   const [busy,setBusy] = useState<string|null>(null), [error,setError] = useState<string|null>(null);
@@ -61,6 +63,15 @@ export default function SmartShoppingList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   },[]);
   useEffect(() => { if (focusUndo.current && shopping.lastShoppingChange) { focusUndo.current = false; undoButton.current?.focus(); } },[shopping.lastShoppingChange]);
+  // Once nothing runs (the rows are enabled again), on the list as read after the check.
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (busy || !target) return;
+    focusAfter.current = null;
+    const node = target.row ? document.querySelector<HTMLElement>(`[data-shopping-row="${target.row}"] input[type="checkbox"]`) : null;
+    // Without scrolling: on a phone, the page does not jump while the purchases are checked one by one.
+    (node ?? (target.heading ? document.getElementById(target.heading) : null))?.focus({ preventScroll:true });
+  },[busy,shopping.shoppingList]);
   const patch = (values:Partial<typeof defaults>) => { try { setForm({ ...form,...values }); } catch (failure) { setError((failure as Error).message); } };
   const run = async (id:string,operation:()=>Promise<unknown>) => {
     if (busy) return; setBusy(id); setError(null);
@@ -87,7 +98,7 @@ export default function SmartShoppingList() {
   const left = shopping.shoppingList.filter(item => !item.is_purchased);
   const toBuy = left.filter(matches), purchased = shopping.shoppingList.filter(item => item.is_purchased && matches(item));
   const aisles = groupByAisle(toBuy,order);
-  const total = totalText(lineTotal(shopping.shoppingList));
+  const total = totalText(lineTotal(toBuy));
   const purchasesForced = !!search.trim() || !left.length, purchasesShown = purchasesForced || purchasedOpen;
   const bought = shopping.getPurchasedCount();
   const share = async () => {
@@ -95,9 +106,15 @@ export default function SmartShoppingList() {
     try { if (await shareOrCopy(shoppingShareText(shopping.shoppingList,order))==='copied') setMessage({ text:'Liste copiée.' }); }
     catch { setError('Copie impossible. Tes achats restent consultables.'); }
   };
+  const toBuyOrder = aisles.flatMap(group => group.rows.map(item => item.id)), purchasedOrder = purchased.map(item => item.id);
+  const neighbour = (id:string,order:string[],heading:string) => { const index = order.indexOf(id); return { row:order[index+1] ?? order[index-1],heading }; };
+  const toggle = (item:ShoppingItem,checked:boolean) => {
+    const next = checked ? neighbour(item.id,toBuyOrder,'shopping-to-buy-title') : neighbour(item.id,purchasedOrder,'shopping-bought-title');
+    void run(item.id,async () => { await shopping.togglePurchased(item.id,checked); focusAfter.current = next; });
+  };
   const row = (item:ShoppingItem) => <ShoppingListRow key={item.id} item={item} disabled={!!busy || shopping.pendingTransfer}
     checkDisabled={!!busy || shopping.isTransferring || shopping.pendingTransfer} transferring={shopping.isTransferring}
-    onToggle={checked => void run(item.id,() => shopping.togglePurchased(item.id,checked))} onEdit={() => setEditing(item)}
+    onToggle={checked => toggle(item,checked)} onEdit={() => setEditing(item)}
     onRemove={() => void run(item.id,() => shopping.removeFromShoppingList(item.id))} />;
   return <div className={`culinary-page kitchen-page kitchen-shopping-page ${bought>0 || shopping.pendingTransfer ? 'has-purchases':''}`}>
     <KitchenPageHeader title="Mes courses" description="Ta liste, du premier achat jusqu’au rangement." actions={<><Button asChild variant="outline" className="min-h-11 shrink-0"><Link to="/shopping/week"><CalendarDays aria-hidden="true" className="h-4 w-4 mr-1" />Courses du menu</Link></Button><Button asChild variant="outline" className="min-h-11 shrink-0"><Link to="/shopping/ticket"><Receipt aria-hidden="true" className="h-4 w-4 mr-1" />Scanner le ticket</Link></Button><Dialog open={adding} onOpenChange={value=>{ if (!busy) setAdding(value); }}><DialogTrigger asChild><Button className="min-h-11 shrink-0"><Plus aria-hidden="true" className="h-4 w-4 mr-1" />Ajouter</Button></DialogTrigger><DialogContent className="routine-dialog"><DialogHeader><DialogTitle>Ajouter aux courses</DialogTitle><DialogDescription>Commence par le nom. La quantité et l’unité seront confirmées avant l’ajout.</DialogDescription></DialogHeader>
@@ -117,8 +134,8 @@ export default function SmartShoppingList() {
     {shopping.loading ? <p role="status">Chargement des courses…</p> : shopping.error && !shopping.shoppingList.length ? null : <>
       <section className="kitchen-shopping-group" aria-labelledby="shopping-to-buy-title">
         <div className="kitchen-shopping-group-head">
-          <h2 id="shopping-to-buy-title" className="text-lg font-semibold">À acheter ({toBuy.length})</h2>
-          <Button variant="outline" className="min-h-11" onClick={() => setOrdering(true)}><ArrowUpDown aria-hidden="true" className="h-4 w-4 mr-1" />Ordre des rayons</Button>
+          <h2 id="shopping-to-buy-title" tabIndex={-1} className="text-lg font-semibold">À acheter ({toBuy.length})</h2>
+          <Button variant="outline" className="min-h-11" disabled={preferences.isLoading} onClick={() => setOrdering(true)}><ArrowUpDown aria-hidden="true" className="h-4 w-4 mr-1" />Ordre des rayons</Button>
         </div>
         {total && <p className="kitchen-shopping-total">{total}</p>}
         {!toBuy.length ? <p className="text-sm text-muted-foreground">{left.length ? 'Aucun achat restant ne correspond à ta recherche.' : 'Aucun achat restant. Utilise Ajouter pour préparer tes courses.'}</p>
@@ -128,7 +145,7 @@ export default function SmartShoppingList() {
           </section>)}
       </section>
       <section className="kitchen-shopping-group" data-purchased="true" aria-labelledby="shopping-bought-title">
-        <h2 id="shopping-bought-title" className="text-lg font-semibold">Achetés, à ranger ({purchased.length})</h2>
+        <h2 id="shopping-bought-title" tabIndex={-1} className="text-lg font-semibold">Achetés, à ranger ({purchased.length})</h2>
         {!purchased.length ? <p className="text-sm text-muted-foreground">Tes achats cochés apparaîtront ici.</p> : <>
           {!purchasesForced && <Button variant="ghost" className="min-h-11" aria-expanded={purchasedOpen} aria-controls="shopping-bought-list" onClick={() => setPurchasedOpen(value => !value)}>
             {purchasedOpen ? 'Masquer' : 'Afficher'} les achats cochés ({purchased.length})
@@ -137,7 +154,7 @@ export default function SmartShoppingList() {
         </>}
       </section>
     </>}
-    <Button className="min-h-11 justify-self-start" variant="ghost" onClick={() => void share()}><Share2 aria-hidden="true" className="h-4 w-4 mr-1" />Partager la liste</Button>
+    <Button className="min-h-11 justify-self-start" variant="ghost" disabled={shopping.loading || (!!shopping.error && !shopping.shoppingList.length)} onClick={() => void share()}><Share2 aria-hidden="true" className="h-4 w-4 mr-1" />Partager la liste</Button>
     </div><aside className="kitchen-shopping-summary" data-ready={bought>0 || shopping.pendingTransfer} aria-labelledby="shopping-summary-title">
       <h2 id="shopping-summary-title" className="kitchen-section-title">{bought>0 ? `${bought} ${bought===1 ? 'achat à ranger':'achats à ranger'}` : 'Ton panier'}</h2>
       <div className="kitchen-shopping-note">{shopping.loading ? <p>Chargement des achats…</p> : shopping.error && !shopping.shoppingList.length ? <p>Les achats ne peuvent pas être relus pour le moment.</p> : <><p>{bought} sur {shopping.shoppingList.length} achats cochés</p><progress aria-label="Achats cochés" value={bought} max={Math.max(1,shopping.shoppingList.length)} /><p>Vérifie les quantités et les dates avant de ranger tes achats dans le stock.</p></>}</div>

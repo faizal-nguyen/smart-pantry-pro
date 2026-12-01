@@ -84,14 +84,19 @@ const EditShoppingItemDialog = ({
   const user=useAuthenticatedUser();
   // V11-05 E6: a draft of its own, the line price typed as text (empty = unknown); drafts saved before it are left aside.
   const draftName = `shopping-edit-e6:${item?.id}`;
-  const [formData,saveFormData,storageError] = useOwnedValue(user.id,draftName,{
+  const fresh = {
+    version:item?.stock_version ?? 0,
     productName:item?.product?.name ?? '',
     quantity:String(item?.quantity ?? 1),
     unit:item?.unit ?? item?.product?.unit_type ?? 'pièce',
     category:item?.product?.category ?? 'Autres',
     linePrice:item?.estimated_line_price === null || item?.estimated_line_price === undefined ? '' : formatNumber(Number(item.estimated_line_price),{ useGrouping:false }),
     storeSection:item?.store_section ?? '',
-  });
+  };
+  const [stored,saveFormData,storageError] = useOwnedValue(user.id,draftName,fresh);
+  // A draft saved for an older version of the row (merged, checked, edited elsewhere since) is set aside:
+  // it would bring back a price the base cleared for the new quantity.
+  const formData = stored.version === fresh.version ? stored : fresh;
   const legacySection = formData.storeSection.trim() && !AISLE_NAMES.has(formData.storeSection.trim()) ? formData.storeSection.trim() : null;
   const sectionHint = aisleHint(formData.storeSection, item?.product?.category);
   const setFormData=(value:typeof formData)=>{ try { saveFormData(value); } catch (failure) { setSaveError((failure as Error).message); } };
@@ -108,10 +113,13 @@ const EditShoppingItemDialog = ({
     try {
       const quantity=Number(formData.quantity.replace(',','.'));
       if (!formData.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9) throw new Error('Indiquez une quantité positive.');
-      const linePrice = parseLinePrice(formData.linePrice);
+      // The line price is sent only when it was changed: left as it is, a row to review stays so, and the
+      // base clears a price that a new quantity or unit no longer matches.
+      const priceChanged = formData.linePrice.trim() !== fresh.linePrice;
+      const linePrice = priceChanged ? parseLinePrice(formData.linePrice) : null;
       if (linePrice === undefined) throw new Error(PRICE_REFUSED);
       const { productName,unit,category,storeSection } = formData;
-      await onSave(item.id,{ productName,unit,category,storeSection,quantity,linePrice });
+      await onSave(item.id,{ productName,unit,category,storeSection,quantity,...(priceChanged ? { linePrice } : {}) });
       removeOwnedValue(user.id,draftName);removeOwnedValue(user.id,`shopping-edit:${item.id}`);onOpenChange(false);
     }
     catch (failure) { setSaveError(failure instanceof Error ? failure.message : 'Modification non confirmée.'); }

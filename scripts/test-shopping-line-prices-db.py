@@ -115,8 +115,38 @@ def tests() -> None:
         removed = shop.execute("shopping_remove", [shop.at(oats)])
         run("UPDATE shopping_movements SET before=before-'estimated_line_price'-'line_price_review' WHERE command_id=" + literal(removed["command_id"]) + ";")
         shop.undo(removed)
-        equal(run("SELECT coalesce(line_price_review::text,'null')||'|'||coalesce(estimated_line_price::text,'-') FROM shopping_list WHERE id=" + literal(oats) + ";"), "null|-")
-    check("undo puts back a row journaled before the migration, its mark left unknown (read as false)", old_snapshot_restored)
+        equal(run("SELECT coalesce(line_price_review::text,'null')||'|'||coalesce(estimated_line_price::text,'-') FROM shopping_list WHERE id=" + literal(oats) + ";"), "false|-")
+    check("undo puts back a row journaled before the migration, its mark false rather than unknown", old_snapshot_restored)
+
+    def update_without_price_clears_a_stale_one():
+        # Review of E6: a price does not survive a change of quantity or unit it was not given with.
+        pasta = priced("Pâtes E6", 500, "g", 2)
+        shop.execute("shopping_update", [shop.at(pasta, quantity=500, store_section="Épicerie salée")])
+        equal(prices(pasta), "2|false|1.2|500")
+        grown = shop.execute("shopping_update", [shop.at(pasta, quantity=1000)])
+        equal(prices(pasta), "-|true|1.2|1000")
+        shop.undo(grown)
+        equal(prices(pasta), "2|false|1.2|500")
+        shop.execute("shopping_update", [shop.at(pasta, quantity=750, estimated_line_price=2.345)])
+        equal(prices(pasta), "2.35|false|1.2|750")
+        shop.execute("shopping_update", [shop.at(pasta, unit="kg", quantity=0.75)])
+        equal(prices(pasta), "-|true|1.2|0.75")
+        for bound in (0, 100000):
+            shop.execute("shopping_update", [shop.at(pasta, estimated_line_price=bound)])
+            equal(prices(pasta), str(bound) + "|false|1.2|0.75")
+    check("an update that changes the quantity or the unit without a price clears a line price and marks it; a price is kept to the cent", update_without_price_clears_a_stale_one)
+
+    def receipt_clears_a_stale_price():
+        # Review of E6: a receipt that changes the quantity of a priced line clears its price and marks it.
+        flour = priced("Farine E6 ticket", 1, "kg", 3.5)
+        salt = priced("Sel E6 ticket", 1, "kg", 0.9)
+        receipt = receipts.scan(2)
+        applied = receipts.reconcile(receipt, receipts.line(0, "Farine", 400, "g", flour), receipts.line(1, "Sel", 1, "kg", salt))
+        equal(prices(flour), "-|true|1.2|0.4")
+        equal(prices(salt), "0.9|false|1.2|1")
+        shop.undo(applied)
+        equal(prices(flour), "3.5|false|1.2|1")
+    check("a receipt that changes the quantity of a priced line clears its price and marks it; undo restores both", receipt_clears_a_stale_price)
 
     def aisle_order_bounded_and_private():
         order = "ARRAY['fruits-et-legumes','cremerie','autres']"
@@ -124,9 +154,14 @@ def tests() -> None:
             " ON CONFLICT (user_id) DO UPDATE SET aisle_order=EXCLUDED.aisle_order;", owner=A)
         equal(run("SELECT array_to_string(aisle_order,',') FROM mobile_routine_preferences WHERE user_id=" + literal(A) + ";"), "fruits-et-legumes,cremerie,autres")
         equal(run("SELECT count(*) FROM mobile_routine_preferences WHERE aisle_order IS NOT NULL;", owner=B), "0")
-        for bad in ("ARRAY[''::text]", "ARRAY[repeat('x',61)]", "(SELECT array_agg(i::text) FROM generate_series(1,31) i)", "ARRAY[NULL::text]"):
+        for bad in ("ARRAY[''::text]", "ARRAY[' '::text]", "ARRAY['cremerie','cremerie']", "ARRAY[repeat('x',61)]",
+                    "(SELECT array_agg(i::text) FROM generate_series(1,31) i)", "ARRAY[NULL::text]", "'{}'::text[]"):
             run("UPDATE mobile_routine_preferences SET aisle_order=" + bad + " WHERE user_id=" + literal(A) + ";", owner=A,
                 error="mobile_routine_preferences_aisle_order")
+        # Another account neither changes nor creates this account's order.
+        run("UPDATE mobile_routine_preferences SET aisle_order=ARRAY['autres'] WHERE user_id=" + literal(A) + ";", owner=B)
+        equal(run("SELECT array_to_string(aisle_order,',') FROM mobile_routine_preferences WHERE user_id=" + literal(A) + ";"), "fruits-et-legumes,cremerie,autres")
+        run("INSERT INTO mobile_routine_preferences(user_id,aisle_order) VALUES(" + literal(A) + ",ARRAY['autres']);", owner=B, error="row-level security")
         run("UPDATE mobile_routine_preferences SET aisle_order=NULL WHERE user_id=" + literal(A) + ";", owner=A)
     check("the aisle order is bounded and private to its account; none means the default order", aisle_order_bounded_and_private)
 

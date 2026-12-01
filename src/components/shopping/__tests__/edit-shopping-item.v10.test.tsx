@@ -56,11 +56,14 @@ describe('editing a shopping row', () => {
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ storeSection: '' })));
   });
 
-  test('the line price: empty is unknown and sent as null, never 0; a comma is read; out of bounds is refused', async () => {
+  test('the line price: emptied, it is sent as null, never 0; a comma is read; out of bounds is refused', async () => {
     const onSave = jest.fn().mockResolvedValue(undefined);
-    render(<EditShoppingItemDialog item={dairy()} open onOpenChange={jest.fn()} onSave={onSave} />);
+    const { unmount } = render(<EditShoppingItemDialog item={dairy()} open onOpenChange={jest.fn()} onSave={onSave} />);
     // The historical unit price is not the line's: it is not shown.
     expect(price()).toHaveValue('');
+    unmount();
+    render(<EditShoppingItemDialog item={dairy({ estimated_line_price: 3.5 })} open onOpenChange={jest.fn()} onSave={onSave} />);
+    fireEvent.change(price(), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ linePrice: null })));
     for (const value of ['-1', '100001', 'deux']) {
@@ -72,6 +75,23 @@ describe('editing a shopping row', () => {
     fireEvent.change(price(), { target: { value: '2,40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ linePrice: 2.4 })));
+  });
+
+  test('the line price is sent only when it was changed: a row to review stays so, and the base judges a new quantity', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    render(<EditShoppingItemDialog item={dairy({ estimated_line_price: 3.5 })} open onOpenChange={jest.fn()} onSave={onSave} />);
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantité' }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('row', expect.objectContaining({ quantity: 2 })));
+    expect(onSave.mock.calls[0][1]).not.toHaveProperty('linePrice');
+  });
+
+  test('a draft saved for an older version of the row is set aside: a price a merge cleared does not come back', () => {
+    const { unmount } = render(<EditShoppingItemDialog item={dairy({ estimated_line_price: 2.4, stock_version: 1 })} open onOpenChange={jest.fn()} onSave={jest.fn()} />);
+    fireEvent.change(price(), { target: { value: '2,60' } });
+    unmount();
+    render(<EditShoppingItemDialog item={dairy({ estimated_line_price: null, line_price_review: true, stock_version: 2 })} open onOpenChange={jest.fn()} onSave={jest.fn()} />);
+    expect(price()).toHaveValue('');
   });
 
   test('a known line price is shown the French way; one a merge cleared is flagged for review', () => {

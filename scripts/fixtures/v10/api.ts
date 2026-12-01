@@ -233,7 +233,9 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
           if (edit.name) { const product=data.products.find(line=>String(line.name).toLowerCase()===edit.name!.toLowerCase());if (product) row.product_id=product.id; }
           Object.assign(row,{ ...(edit.quantity!==undefined ? { quantity:edit.quantity } : {}),...(edit.unit ? { unit:edit.unit } : {}),
             ...(edit.estimated_price!==undefined ? { estimated_price:edit.estimated_price } : {}),...(edit.store_section!==undefined ? { store_section:edit.store_section || null } : {}),
-            ...(edit.estimated_line_price!==undefined ? { estimated_line_price:edit.estimated_line_price,line_price_review:false } : {}) });
+            ...(edit.estimated_line_price!==undefined ? { estimated_line_price:edit.estimated_line_price,line_price_review:false }
+              : row.estimated_line_price!=null && ((edit.quantity!==undefined && Number(edit.quantity)!==Number(row.quantity)) || (edit.unit && edit.unit!==row.unit))
+                ? { estimated_line_price:null,line_price_review:true } : {}) });
         }
         Object.assign(row,{ stock_version:Number(row.stock_version)+1,updated_at:new Date().toISOString() });
         changes.push({ id:item.id,outcome:command.command_type==='shopping_update' ? 'updated' : row.is_purchased ? 'checked' : 'unchecked',name:name(),quantity:Number(row.quantity),unit:String(row.unit) });
