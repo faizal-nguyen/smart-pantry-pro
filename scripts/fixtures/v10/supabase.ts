@@ -6,6 +6,34 @@ export const CATALOG = '60000000-0000-4000-8000-000000000001';
 export const WRAPPER = '70000000-0000-4000-8000-000000000001';
 const uuid = (prefix: string, n: number) => `${prefix}0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 type Row = Record<string, unknown>;
+
+/**
+ * V11-05 E7: products followed by the restock, off the list (to verify: a threshold in packets and a
+ * lot in grams; a deficit counted on an unverified lot; a staple none is left of), and storings: two
+ * of « Beurre » make it a frequent purchase, the second of « Yaourts » was undone.
+ */
+function seedSuggestions() {
+  const product = (n: number, name: string, unit: string) => ({ id: uuid('1',n), name, normalized_name: name.toLowerCase(), category: 'Autres', unit_type: unit });
+  data.products.push(product(7,'Pâtes','paquet'),product(8,'Sel','kg'),product(9,'Café','paquet'),product(10,'Beurre','pièce'),product(11,'Yaourts','pièce'));
+  const setting = (n: number, extra: Row) => ({ user_id: OWNER, product_id: uuid('1',n), is_staple: true, min_quantity: null, min_unit: null, settings_version: 0, ...extra });
+  data.pantry_product_settings = [setting(7,{ min_quantity: 2, min_unit: 'paquet' }),setting(8,{ min_quantity: 1, min_unit: 'kg' }),setting(9,{})];
+  const lot = (n: number, product: number, quantity: number, unit: string, quality: string) => ({ id: uuid('2',n), user_id: OWNER, product_id: uuid('1',product),
+    quantity, unit, stock_version: 0, location: 'Placard', date_kind: 'unknown', quantity_quality: quality, expiry_date: null, created_at: '2026-11-20T10:00:00Z' });
+  data.inventory.push(lot(7,7,500,'g','measured'),lot(8,8,0.25,'kg','unknown'),lot(9,9,0,'paquet','measured'));
+  const command = (n: number, type: string, at: string, reverses: string | null = null) => ({ user_id: OWNER, command_id: uuid('8',n), command_type: type,
+    payload_version: 1, payload: {}, result: {}, reverses_command_id: reverses, created_at: at });
+  data.stock_commands = [command(1,'transfer_shopping','2026-11-01T10:00:00+00:00'),command(2,'transfer_shopping','2026-11-15T10:00:00+00:00'),
+    command(3,'transfer_shopping','2026-11-20T10:00:00+00:00'),command(4,'undo_stock','2026-11-20T10:05:00+00:00',uuid('8',3)),
+    command(5,'transfer_shopping','2026-11-08T10:00:00+00:00')];
+  // Rows as the suggestions select them (the local client ignores the columns asked for).
+  const stored = (n: number, commandId: number, product: number, at: string, quantity: number, unit: string) => {
+    const line = { id: uuid('5',20+n), user_id: OWNER, product_id: uuid('1',product), quantity, unit, is_purchased: true };
+    return { id: n, user_id: OWNER, command_id: uuid('8',commandId), inventory_id: uuid('2',30+n), created_at: at, delta: quantity, unit, source_shopping: line,
+      shopping_id: line.id, product_id: line.product_id, quantity, listed_unit: unit };
+  };
+  data.stock_movements = [stored(1,1,10,'2026-11-01T10:00:00+00:00',2,'pièce'),stored(2,2,10,'2026-11-15T10:00:00+00:00',4,'pièce'),
+    stored(3,3,11,'2026-11-20T10:00:00+00:00',8,'pièce'),stored(4,5,11,'2026-11-08T10:00:00+00:00',8,'pièce'),stored(5,1,9,'2026-11-01T10:00:00+00:00',2,'paquet')];
+}
 export const data: Record<string, Row[]> = {
   user_profiles: [{ id: OWNER, user_id: OWNER, onboarding_completed: true, display_name: 'Test local' }],
   profiles: [{ id: OWNER, user_id: OWNER, onboarding_completed: true, display_name: 'Test local' }],
@@ -26,10 +54,11 @@ export const data: Record<string, Row[]> = {
     // V11-05 E6: aisles (two older names among them, one none) and line prices: known, unknown, one to review after a merge.
     store_section: ['Épicerie salée','Frais/Produits laitiers','Fruits & Légumes',null,'Épicerie salée','Crèmerie'][index],
     estimated_line_price: [1.15,null,2.4,null,null,3.2][index], line_price_review: index === 1 })),
-  user_recipes: [], recipes_catalog: [], stock_commands: [], cooking_journal_entries: [],
+  user_recipes: [], recipes_catalog: [], cooking_journal_entries: [],
   mobile_routine_preferences: [],routine_recipe_favorites: [],user_meal_preferences: [],nutrition_profiles:[],assistant_memory_items:[],recipe_interactions:[],recommendation_events:[],
   food_waste_events: [],
 };
+seedSuggestions();
 if (carnetScene) seedCarnetScene(data,OWNER,RECIPE);
 seedRecipeLifeScene(data,OWNER);
 try { Object.assign(data,JSON.parse(localStorage.getItem(fixtureStorageKey) ?? '{}')); } catch { /* New fixture. */ }

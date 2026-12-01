@@ -14,6 +14,8 @@ import ShoppingStorageReview from '@/components/shopping/ShoppingStorageReview';
 import EditShoppingItemDialog from '@/components/shopping/EditShoppingItemDialog';
 import AisleOrderDialog from '@/components/shopping/AisleOrderDialog';
 import ShoppingListRow from '@/components/shopping/ShoppingListRow';
+import ShoppingSuggestions, { type SuggestionAdd } from '@/components/shopping/ShoppingSuggestions';
+import { useShoppingSuggestions } from '@/hooks/useShoppingSuggestions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 const defaults = { name:'',quantity:'',unit:'pièce',unitChosen:false };
 /** The unit of the oldest unchecked row of this product: an add in it tops that row up (V11-05 D16). */
@@ -43,6 +45,11 @@ export default function SmartShoppingList() {
   const user = useAuthenticatedUser(), shopping = useShoppingList({ notify:false }), preferences = useRoutinePreferences();
   /** After a check confirmed, the row leaves its list: the focus goes to its neighbour, or to the list's heading. */
   const focusAfter = useRef<{ row?: string; heading?: string }|null>(null);
+  // V11-05 E7: the suggestions read the list as it is; a list that cannot be read makes them wait.
+  const suggestions = useShoppingSuggestions({ shoppingList:shopping.shoppingList,loading:shopping.loading,
+    error:shopping.error && !shopping.shoppingList.length ? shopping.error : null,pendingTransfer:shopping.pendingTransfer,isTransferring:shopping.isTransferring });
+  /** A ref, not the state: a second tap in the same frame does not start a second write. */
+  const running = useRef(false);
   const [form,setForm,storageError] = useOwnedValue(user.id,'shopping-add',defaults);
   const [search,setSearch] = useState(''), [review,setReview] = useState(false), [editing,setEditing] = useState<ShoppingItem|null>(null);
   const [busy,setBusy] = useState<string|null>(null), [error,setError] = useState<string|null>(null);
@@ -73,12 +80,19 @@ export default function SmartShoppingList() {
     (node ?? (target.heading ? document.getElementById(target.heading) : null))?.focus({ preventScroll:true });
   },[busy,shopping.shoppingList]);
   const patch = (values:Partial<typeof defaults>) => { try { setForm({ ...form,...values }); } catch (failure) { setError((failure as Error).message); } };
-  const run = async (id:string,operation:()=>Promise<unknown>) => {
-    if (busy) return; setBusy(id); setError(null);
-    try { await operation(); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Action non confirmée.'); }
-    finally { setBusy(null); }
+  /** One action at a time; true once it is confirmed. */
+  const run = async (id:string,operation:()=>Promise<unknown>):Promise<boolean> => {
+    if (busy || running.current) return false;
+    running.current = true; setBusy(id); setError(null);
+    try { await operation(); return true; }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Action non confirmée.'); return false; }
+    finally { running.current = false; setBusy(null); }
   };
+  // A suggestion is added on its product, with its origin; a refusal reads the suggestions again.
+  const addSuggestion = (item:SuggestionAdd) => run(`suggest:${item.productId}`,async () => {
+    try { await shopping.addToShoppingList({ productName:item.name,productId:item.productId,quantity:item.quantity,unit:item.unit,category:'' },item.origin); }
+    catch (failure) { void suggestions.refetch(); throw failure; }
+  });
   // Until the user picks a unit, the one of the row already listed is proposed.
   const proposedUnit = form.unitChosen===true ? null : listedUnit(shopping.shoppingList,form.name);
   const unit = proposedUnit ?? form.unit;
@@ -130,6 +144,9 @@ export default function SmartShoppingList() {
     {message && <p role="status">{message.text}{message.stockLink && <> <Link className="inline-flex min-h-11 items-center underline" to="/pantry/inventory">Voir le stock</Link></>}</p>}
 
     <div className="kitchen-shopping-layout"><div className="kitchen-shopping-work">
+    <ShoppingSuggestions owner={user.id} status={suggestions.status} restock={suggestions.restock} frequent={suggestions.frequent}
+      candidates={suggestions.candidates} busy={!!busy} now={suggestions.now} onAdd={addSuggestion} onRetry={() => void suggestions.refetch()}
+      fallbackFocusId="shopping-to-buy-title" />
     <label className="kitchen-search">Rechercher dans les courses<Input className="h-11" type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
     {shopping.loading ? <p role="status">Chargement des courses…</p> : shopping.error && !shopping.shoppingList.length ? null : <>
       <section className="kitchen-shopping-group" aria-labelledby="shopping-to-buy-title">

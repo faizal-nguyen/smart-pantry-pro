@@ -1,5 +1,5 @@
 import {
-  convertQuantityOrNull, frequentPurchases, isDismissed, lastStoredAtByProduct, restockNeed, restockSuggestions, DismissalsSchema,
+  convertQuantityOrNull, frequentPurchases, isDismissed, lastStoredAtByProduct, parseDismissals, restockNeed, restockSuggestions,
   type SuggestionLot, type SuggestionSetting, type SuggestionShoppingRow, type StoringMovement,
 } from '@smart/shared';
 
@@ -160,7 +160,8 @@ describe('dismissals', () => {
   });
 
   test('what the device keeps is checked: an unreadable value counts as none', () => {
-    expect(DismissalsSchema.safeParse({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: 1 } }).success).toBe(true);
-    expect(DismissalsSchema.safeParse({ milk: { storedAt: 3 } }).success).toBe(false);
+    expect(parseDismissals({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: 1 } })).toEqual({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: 1 } });
+    expect(parseDismissals({ milk: { storedAt: 3 } })).toBeNull();
+    expect(parseDismissals('illisible')).toBeNull();
   });
 });

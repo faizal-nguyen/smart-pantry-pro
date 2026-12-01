@@ -11,11 +11,18 @@ let mockList:Record<string,unknown>[]=[FLOUR],mockOrder:string[]|null=null,mockL
 const mockSaveOrder=jest.fn();
 jest.mock('@/hooks/useRoutinePreferences',()=>({ useRoutinePreferences:()=>({ data:mockPreferencesLoading ? undefined : { aisle_order:mockOrder },
   isLoading:mockPreferencesLoading,isError:false,update:mockSaveOrder }) }));
-jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:mockList,loading:mockLoading,addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
+const RICE='10000000-0000-4000-8000-000000000001';
+const RICE_RESTOCK={ productId:RICE,name:'Riz',kind:'deficit',quantity:0.75,unit:'kg',counted:0.25,threshold:{ quantity:1,unit:'kg' },unverified:false,
+  reason:null,expiredUseBy:0,lastStoredAt:null };
+const mockRefetchSuggestions=jest.fn();
+let mockSuggestions:Record<string,unknown>={},mockSuggestionsInput:Record<string,unknown>={},mockShoppingError:string|null=null;
+const quietSuggestions=()=>({ status:'waiting',restock:[],frequent:[],candidates:new Set(),now:new Date('2026-12-01T10:00:00Z'),available:true,refetch:mockRefetchSuggestions });
+jest.mock('@/hooks/useShoppingSuggestions',()=>({ useShoppingSuggestions:(input:Record<string,unknown>)=>{ mockSuggestionsInput=input;return mockSuggestions; } }));
+jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:mockList,loading:mockLoading,error:mockShoppingError,addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
   lastShoppingChange:mockChange,undoLastShoppingChange:mockUndo,adoptShoppingChange:mockAdopt }) }));
 jest.mock('@/components/shopping/ShoppingStorageReview',()=>({ __esModule:true,default:()=>null }));
 jest.mock('@/components/shopping/EditShoppingItemDialog',()=>({ __esModule:true,default:()=>null }));
-beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null;mockList=[FLOUR];mockOrder=null;mockLoading=false;mockPreferencesLoading=false; });
+beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null;mockList=[FLOUR];mockOrder=null;mockLoading=false;mockPreferencesLoading=false;mockSuggestions=quietSuggestions();mockShoppingError=null; });
 test('the last confirmed list change is announced with its undo',async()=>{
   mockChange={ commandId:'c1',message:'Lait : 1 l ajouté, 2 l au total.' };
   mockUndo.mockResolvedValue(undefined);
@@ -228,4 +235,47 @@ test('the aisle order is set from the list and saved for the account alone',asyn
   await waitFor(()=>expect(mockSaveOrder).toHaveBeenCalledWith({ aisle_order:['fruits-et-legumes','boulangerie','boucherie-poissonnerie','cremerie',
     'charcuterie-traiteur','epicerie-salee','epicerie-sucree','surgeles','boissons','hygiene-beaute','maison-entretien','autres'] }));
   await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+describe('suggestions (V11-05 E7)',()=>{
+  const ready=()=>{ mockSuggestions={ ...quietSuggestions(),status:'ready',restock:[RICE_RESTOCK],candidates:new Set([RICE]) }; };
+  test('a suggestion is added through the list with its product and its origin; the hook reads the list as it is',async()=>{
+    ready();mockAdd.mockResolvedValue(undefined);
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    expect(mockSuggestionsInput).toEqual(expect.objectContaining({ shoppingList:[FLOUR],loading:false,error:null,pendingTransfer:false }));
+    fireEvent.click(screen.getByText(/^Réassort/));
+    fireEvent.click(screen.getByRole('button',{ name:'Ajouter 0,75 kg de Riz aux courses' }));
+    await waitFor(()=>expect(mockAdd).toHaveBeenCalledWith({ productName:'Riz',productId:RICE,quantity:0.75,unit:'kg',category:'' },'restock'));
+  });
+  test('a double tap sends one add, and no « already running » alert',async()=>{
+    ready();
+    let settle:()=>void=()=>undefined;
+    mockAdd.mockImplementation(()=>new Promise<void>(resolve=>{ settle=resolve; }));
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    fireEvent.click(screen.getByText(/^Réassort/));
+    const add=screen.getByRole('button',{ name:'Ajouter 0,75 kg de Riz aux courses' });
+    fireEvent.click(add);fireEvent.click(add);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    settle();
+    await waitFor(()=>expect(screen.queryByText('Riz')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  test('a refused add says why, keeps the proposal and reads the suggestions again',async()=>{
+    ready();mockAdd.mockRejectedValueOnce(new Error('Ce produit n’existe plus : la liste et les suggestions sont relues.'));
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    fireEvent.click(screen.getByText(/^Réassort/));
+    fireEvent.click(screen.getByRole('button',{ name:'Ajouter 0,75 kg de Riz aux courses' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce produit n’existe plus : la liste et les suggestions sont relues.');
+    expect(mockRefetchSuggestions).toHaveBeenCalled();
+    expect(screen.getByText('Riz')).toBeInTheDocument();
+  });
+  test('a list that cannot be read is said to the suggestions, which then wait; a refused write on a read list is not',()=>{
+    mockList=[];mockShoppingError='Impossible de charger les courses. Réessayez.';
+    const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    expect(mockSuggestionsInput).toEqual(expect.objectContaining({ error:'Impossible de charger les courses. Réessayez.' }));
+    unmount();
+    mockList=[FLOUR];mockShoppingError='Action non confirmée.';
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    expect(mockSuggestionsInput).toEqual(expect.objectContaining({ error:null }));
+  });
 });
