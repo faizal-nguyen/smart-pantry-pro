@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { qualifyLotsOn, type QualifiedLot } from './lot-qualification.js';
 import {
-  allocateRecipeStock, canAddToShoppingList, convertQuantity, describeUnit, ingredientMatchRank, ingredientResembles, needsPurchase,
+  allocateRecipeStock, canAddToShoppingList, convertQuantityOrNull, describeUnit, ingredientMatchRank, ingredientResembles, needsPurchase,
   normalizeIngredientName, type StockIngredient, type StockMissing,
 } from './quantities.js';
 import { RecipeReferenceSchema, type ResolvedStockRecipe } from './stock-commands.js';
@@ -47,9 +47,7 @@ const EPSILON = 1e-9;
 const round9 = (value: number) => Math.round(value * 1e9) / 1e9;
 const sameIngredient = (ingredient: StockIngredient, lot: { product_id: string; product_name: string }) =>
   (!!ingredient.inventory_product_id && ingredient.inventory_product_id === lot.product_id) || ingredientMatchRank(ingredient.ingredient_name, lot.product_name) > 0;
-const inUnit = (quantity: number, from: string | null, to: string | null): number | null => {
-  try { return convertQuantity(quantity, from, to); } catch { return null; }
-};
+const inUnit = (quantity: number, from: string | null, to: string | null): number | null => convertQuantityOrNull(quantity, from, to);
 const chronological = (a: MenuMealInput, b: MenuMealInput) => a.date.localeCompare(b.date)
   || (MEAL_ORDER[a.meal_type] ?? 4) - (MEAL_ORDER[b.meal_type] ?? 4) || a.id.localeCompare(b.id);
 
