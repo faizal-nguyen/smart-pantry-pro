@@ -93,9 +93,14 @@ describe('shopping list writes go through commands', () => {
   test('an edit sends the fields of the dialog at the version it opened on', async () => {
     jest.mocked(executeStockCommand).mockResolvedValueOnce(confirmed('shopping_update', [{ id: OTHER, outcome: 'updated', name: 'Lait entier' }]));
     const { result } = await loaded();
-    await act(async () => { await result.current.updateShoppingItem(OTHER, { productName: 'Lait entier', quantity: 2, unit: 'l', category: 'Frais', estimatedPrice: 1.5, storeSection: 'Crèmerie' }); });
+    await act(async () => { await result.current.updateShoppingItem(OTHER, { productName: 'Lait entier', quantity: 2, unit: 'l', category: 'Frais', linePrice: 1.5, storeSection: 'Crèmerie' }); });
+    // V11-05 E6 (D9): the line price, never the historical unit price, which stays as it was.
     expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ command_type: 'shopping_update',
-      payload: { items: [{ id: OTHER, expected_version: 5, name: 'Lait entier', category: 'Frais', quantity: 2, unit: 'l', estimated_price: 1.5, store_section: 'Crèmerie' }] } }));
+      payload: { items: [{ id: OTHER, expected_version: 5, name: 'Lait entier', category: 'Frais', quantity: 2, unit: 'l', estimated_line_price: 1.5, store_section: 'Crèmerie' }] } }));
+    jest.mocked(executeStockCommand).mockResolvedValueOnce(confirmed('shopping_update', [{ id: OTHER, outcome: 'updated', name: 'Lait entier' }]));
+    await act(async () => { await result.current.updateShoppingItem(OTHER, { productName: 'Lait entier', quantity: 2, unit: 'l', category: 'Frais', linePrice: null, storeSection: ' ' }); });
+    expect(jest.mocked(executeStockCommand).mock.calls[1][0].payload).toEqual({ items: [{ id: OTHER, expected_version: 5, name: 'Lait entier',
+      category: 'Frais', quantity: 2, unit: 'l', estimated_line_price: null, store_section: null }] });
   });
 
   test('the last change is undone by undo_stock, then forgotten', async () => {

@@ -23,8 +23,6 @@ export const SHOPPING_AISLES: readonly ShoppingAisle[] = [
   { key: 'autres', name: 'Autres' },
 ];
 
-const OTHER_AISLE = SHOPPING_AISLES[SHOPPING_AISLES.length - 1];
-const BY_KEY: ReadonlyMap<string, ShoppingAisle> = new Map(SHOPPING_AISLES.map(aisle => [aisle.key, aisle]));
 
 /** Lower case, without accents nor punctuation, « & » read as « et »: « Fruits & Légumes » → « fruits et legumes ». */
 function normalized(value: string): string {
@@ -65,30 +63,45 @@ const CATEGORY_AISLES: Readonly<Record<string, string>> = {
   'Plantes et tisanes': 'epicerie-sucree',
 };
 
-const SECTION_LOOKUP: ReadonlyMap<string, string> = new Map(
-  Object.entries(AISLE_NAMES).flatMap(([key, names]) => names.map(name => [normalized(name), key] as const)));
-const CATEGORY_LOOKUP: ReadonlyMap<string, string> = new Map(
-  Object.entries(CATEGORY_AISLES).map(([category, key]) => [normalized(category), key] as const));
+interface AisleTables {
+  byKey: ReadonlyMap<string, ShoppingAisle>;
+  sections: ReadonlyMap<string, string>;
+  categories: ReadonlyMap<string, string>;
+}
+let built: AisleTables | null = null;
 
-function lookup(table: ReadonlyMap<string, string>, value: string | null | undefined): ShoppingAisle | null {
+/**
+ * The lookup tables, built on first use: nothing runs when the module loads, so the bundler leaves it
+ * out of the chunks that never read an aisle (the shared package is imported by the main chunk).
+ */
+function tables(): AisleTables {
+  built ??= {
+    byKey: new Map(SHOPPING_AISLES.map(aisle => [aisle.key, aisle])),
+    sections: new Map(Object.entries(AISLE_NAMES).flatMap(([key, names]) => names.map(name => [normalized(name), key] as const))),
+    categories: new Map(Object.entries(CATEGORY_AISLES).map(([category, key]) => [normalized(category), key] as const)),
+  };
+  return built;
+}
+
+function lookup(table: 'sections' | 'categories', value: string | null | undefined): ShoppingAisle | null {
   if (!value) return null;
-  const key = table.get(normalized(value));
-  return key ? BY_KEY.get(key) ?? null : null;
+  const key = tables()[table].get(normalized(value));
+  return key ? tables().byKey.get(key) ?? null : null;
 }
 
 /** The aisle a chosen section names, or null when it names none (empty, « Caisses », unknown). */
 export function knownShoppingAisle(storeSection: string | null | undefined): ShoppingAisle | null {
-  return lookup(SECTION_LOOKUP, storeSection);
+  return lookup('sections', storeSection);
 }
 
 /** The aisle chosen when it is known; else the product category's; else « Autres ». */
 export function shoppingAisleOf(storeSection: string | null | undefined, category: string | null | undefined): ShoppingAisle {
-  return knownShoppingAisle(storeSection) ?? lookup(CATEGORY_LOOKUP, category) ?? lookup(SECTION_LOOKUP, category) ?? OTHER_AISLE;
+  return knownShoppingAisle(storeSection) ?? lookup('categories', category) ?? lookup('sections', category) ?? tables().byKey.get('autres')!;
 }
 
 /** The account's order first (unknown and repeated keys dropped), then the aisles it leaves out, by default order. */
 export function orderedAisles(order: readonly string[] | null | undefined): ShoppingAisle[] {
-  const first = [...new Set(order ?? [])].flatMap(key => BY_KEY.get(key) ?? []);
+  const first = [...new Set(order ?? [])].flatMap(key => tables().byKey.get(key) ?? []);
   const named = new Set(first.map(aisle => aisle.key));
   return [...first, ...SHOPPING_AISLES.filter(aisle => !named.has(aisle.key))];
 }

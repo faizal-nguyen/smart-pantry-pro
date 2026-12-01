@@ -10,14 +10,21 @@ import { resumePendingShoppingCommands, sendShoppingCommand, shoppingIntent, typ
 import { describeShoppingChanges } from '@/lib/shoppingChanges';
 
 export interface ShoppingItem {
-  id: string; product_id: string; quantity: number; unit?: string; stock_version?: number;
-  is_purchased: boolean; priority: number; estimated_price?: number; store_section?: string;
+  id: string; product_id: string; quantity: number; unit?: string | null; stock_version?: number;
+  is_purchased: boolean; priority: number | null; store_section?: string | null;
+  /** The historical unit price: kept as it was, never summed (V11-05 D9). */
+  estimated_price?: number | null;
+  /** The price of the whole line; null means unknown. */
+  estimated_line_price?: number | null;
+  /** A merge or a reduction changed the quantity of a priced line: its price was cleared, to review. */
+  line_price_review?: boolean | null;
   created_at: string; updated_at: string;
-  product?: { id: string; name: string; category: string; unit_type: string };
+  product?: { id: string; name: string; category: string | null; unit_type: string | null };
 }
 export interface NewShoppingItem {
   productName: string; quantity: number; category: string; unit: string;
-  estimatedPrice?: number; storeSection?: string;
+  /** The line price on an edit: null clears it (unknown); left out, it is not sent. */
+  linePrice?: number | null; storeSection?: string;
 }
 /** The last list command the database confirmed, which undo_stock can take back. */
 export interface ShoppingChangeNotice { commandId: string; message: string }
@@ -149,7 +156,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     const intent = shoppingIntent(`update:${id}`);
     return listCommand(async () => sendShoppingCommand(intent, await commandForIntent('shopping_update', intent, { items: [{
       ...row, name, ...(category ? { category } : {}), quantity: item.quantity, unit,
-      estimated_price: item.estimatedPrice ?? null, store_section: item.storeSection?.trim() || null,
+      ...(item.linePrice !== undefined ? { estimated_line_price: item.linePrice } : {}), store_section: item.storeSection?.trim() || null,
     }] })));
   });
 
@@ -195,9 +202,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     for (const item of items) { try { await addToShoppingList(item); added++; } catch { /* Individual refusal stays visible. */ } }
     return { success: added === items.length, added, failed: items.length - added };
   };
-  const getTotalEstimatedCost = () => shoppingList.filter(row => !row.is_purchased).reduce((sum,row) => sum + (row.estimated_price ?? 0) * row.quantity, 0);
   const getPurchasedCount = () => shoppingList.filter(row => row.is_purchased).length;
-  const generateShareableList = () => `📝 Ma liste de courses:\n\n${shoppingList.filter(row => !row.is_purchased).map(row => `${row.quantity} ${row.unit ?? row.product?.unit_type ?? ''} ${row.product?.name}`).join('\n')}`;
 
   useEffect(() => {
     setLoading(true); setShoppingList([]); setLastShoppingChange(null);
@@ -223,5 +228,5 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     removeFromShoppingList, updateShoppingItem, addAllToInventory, clearPurchased,
     removeMultipleFromShoppingList, toggleMultiplePurchased, addMultipleToShoppingList,
     lastShoppingChange, undoLastShoppingChange, adoptShoppingChange,
-    getTotalEstimatedCost, getPurchasedCount, generateShareableList, refetch: fetchShoppingList };
+    getPurchasedCount, refetch: fetchShoppingList };
 };

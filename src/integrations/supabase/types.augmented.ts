@@ -328,6 +328,15 @@ type UserLibraryRow = Omit<LibraryRecipeRow,'catalog_recipe' | 'custom_modificat
   personal_tags: string[]; collections: string[]; added_date: string; last_cooked_date: string | null;
   times_cooked: number; is_shared: boolean; shared_with: string[];
 };
+// V11-05 E6 (D9): the price of the whole line, written by shopping_update only; null means unknown.
+// The review mark is null on a row an undo put back from a snapshot older than the column (read as false).
+type ShoppingLinePrice = { estimated_line_price: number | null; line_price_review: boolean | null };
+type ShoppingListTable = {
+  Row: WithStockFields<'shopping_list'>['Row'] & ShoppingLinePrice;
+  Insert: WithStockFields<'shopping_list'>['Insert'] & Partial<ShoppingLinePrice>;
+  Update: WithStockFields<'shopping_list'>['Update'] & Partial<ShoppingLinePrice>;
+  Relationships: WithStockFields<'shopping_list'>['Relationships'];
+};
 type LooseTable<Row,RequiredKeys extends keyof Row = never> = {
   Row: Row; Insert: Partial<Row> & Pick<Row,RequiredKeys>; Update: Partial<Row>; Relationships: [];
 };
@@ -338,7 +347,7 @@ export type Database = Omit<BaseDatabase, 'public'> & {
   public: Omit<BaseDatabase['public'], 'Tables'> & {
     Tables: Omit<BaseDatabase['public']['Tables'],'inventory' | 'shopping_list'> & {
       inventory: WithLotMetadata;
-      shopping_list: WithStockFields<'shopping_list'>;
+      shopping_list: ShoppingListTable;
       recipes_catalog: LooseTable<CatalogRow,'title' | 'ingredients_json'>;
       user_recipes: Omit<LooseTable<UserLibraryRow,'user_id'>,'Relationships'> & { Relationships: [{ foreignKeyName: 'user_recipes_recipe_id_fkey'; columns: ['recipe_id']; isOneToOne: false; referencedRelation: 'recipes_catalog'; referencedColumns: ['id'] }] };
       stock_commands: LooseTable<{ user_id: string; command_id: string; command_type: string; payload_version: number; payload: Json; result: Json; reverses_command_id: string | null; created_at: string },'user_id' | 'command_id' | 'command_type' | 'payload_version' | 'payload'>;
@@ -348,7 +357,7 @@ export type Database = Omit<BaseDatabase, 'public'> & {
       recipe_collections: LooseTable<{ id: string; user_id: string; name: string; description: string | null; is_public: boolean; created_at: string; updated_at: string },'user_id' | 'name'>;
       routine_recipe_favorites: LooseTable<{ user_id:string; recipe_id:string; recipe_source:'auto'|'recipes'|'user_recipes'|'recipes_catalog'; created_at:string },'user_id'|'recipe_id'|'recipe_source'>;
       user_product_photos: LooseTable<{ user_id: string; product_id: string; photo_path: string; updated_at: string },'user_id' | 'product_id' | 'photo_path'>;
-      mobile_routine_preferences: LooseTable<{ user_id: string; introduction: 'new'|'stock'|'recipe'|'done'|'skipped'; stock_view:'list'|'grid'; updated_at:string },'user_id'>;
+      mobile_routine_preferences: LooseTable<{ user_id: string; introduction: 'new'|'stock'|'recipe'|'done'|'skipped'; stock_view:'list'|'grid'; aisle_order:string[]|null; updated_at:string },'user_id'>;
       // V11-01 (20261125090000): « Je l'ai déjà », an ingredient name linked to a product of the account's stock.
       ingredient_product_links: LooseTable<{ user_id: string; ingredient_key: string; product_id: string; created_at: string; updated_at: string },'user_id' | 'ingredient_key' | 'product_id'>;
       // V11-05 E3 (20261130150000, 20261130150100): the account's locations and product settings, written under RLS.

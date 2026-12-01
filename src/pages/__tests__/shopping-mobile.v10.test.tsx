@@ -1,15 +1,20 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { formatMoney, shoppingShareText } from '@smart/shared';
 import SmartShoppingList from '../SmartShoppingList';
 const owner='00000000-0000-4000-8000-000000000001';
 const mockAdd=jest.fn(),mockToggle=jest.fn(),mockUndo=jest.fn(),mockAdopt=jest.fn();
 let mockPending=false,mockChange:{ commandId:string;message:string }|null=null;
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:owner }) }));
-jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:[{ id:'line',product:{ name:'Farine' },quantity:1,unit:'kg',is_purchased:false }],addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
+const FLOUR={ id:'line',product:{ name:'Farine' },quantity:1,unit:'kg',is_purchased:false };
+let mockList:Record<string,unknown>[]=[FLOUR],mockOrder:string[]|null=null;
+const mockSaveOrder=jest.fn();
+jest.mock('@/hooks/useRoutinePreferences',()=>({ useRoutinePreferences:()=>({ data:{ aisle_order:mockOrder },isError:false,update:mockSaveOrder }) }));
+jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:mockList,addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
   lastShoppingChange:mockChange,undoLastShoppingChange:mockUndo,adoptShoppingChange:mockAdopt }) }));
 jest.mock('@/components/shopping/ShoppingStorageReview',()=>({ __esModule:true,default:()=>null }));
 jest.mock('@/components/shopping/EditShoppingItemDialog',()=>({ __esModule:true,default:()=>null }));
-beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null; });
+beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null;mockList=[FLOUR];mockOrder=null; });
 test('the last confirmed list change is announced with its undo',async()=>{
   mockChange={ commandId:'c1',message:'Lait : 1 l ajouté, 2 l au total.' };
   mockUndo.mockResolvedValue(undefined);
@@ -97,4 +102,89 @@ test('Courses opens the receipt page, and adopts the notice of a receipt applied
   expect(mockAdopt).toHaveBeenCalledWith(notice);
   expect(screen.getByTestId('location')).toHaveTextContent('null');
   expect(screen.getByRole('button',{ name:'Annuler : Ticket rapproché : 3 achats cochés.' })).toHaveFocus();
+});
+
+/** A sum as the page writes it, its no-break spaces read as spaces, as Testing Library reads the page. */
+const money=(value:number)=>formatMoney(value).replace(/\s/g,' ');
+const line=(id:string,name:string,extra:Record<string,unknown>={})=>({ id,product:{ name,category:null },quantity:1,unit:'pièce',is_purchased:false,
+  store_section:null,estimated_line_price:null,line_price_review:false,...extra });
+const E6_LIST=[line('milk','Lait',{ product:{ name:'Lait',category:'Produits laitiers' },estimated_line_price:1.25 }),
+  line('apples','Pommes',{ product:{ name:'Pommes',category:'Fruits et légumes' },quantity:2,unit:'kg' }),
+  line('butter','Beurre',{ store_section:'Crèmerie',line_price_review:true }),
+  line('rice','Riz',{ product:{ name:'Riz',category:'Épicerie' },is_purchased:true,estimated_line_price:9 })];
+test('what is left to buy is grouped by aisle in the account order, with the total of the known line prices',()=>{
+  mockList=E6_LIST;mockOrder=['cremerie'];
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.getAllByRole('heading',{ level:3 }).map(heading=>heading.textContent)).toEqual(['Crèmerie (2)','Fruits et légumes (1)']);
+  const dairy=screen.getByRole('region',{ name:'Crèmerie (2)' });
+  expect(within(dairy).getAllByRole('checkbox').map(box=>box.getAttribute('aria-label'))).toEqual(['Marquer acheté : Lait','Marquer acheté : Beurre']);
+  expect(within(dairy).getByText(/prix à revoir/)).toBeInTheDocument();
+  expect(within(dairy).getByText(new RegExp(money(1.25)))).toBeInTheDocument();
+  expect(screen.getByText(`Total estimé : ${money(1.25)} · 2 articles sans prix`)).toBeInTheDocument();
+});
+test('the checked purchases stay folded while something is left to buy; a search or an empty list shows them',()=>{
+  mockList=E6_LIST;
+  const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.queryByRole('checkbox',{ name:'Remettre à acheter : Riz' })).not.toBeInTheDocument();
+  const unfold=screen.getByRole('button',{ name:'Afficher les achats cochés (1)' });
+  expect(unfold).toHaveAttribute('aria-expanded','false');
+  fireEvent.click(unfold);
+  expect(screen.getByRole('checkbox',{ name:'Remettre à acheter : Riz' })).toBeVisible();
+  expect(screen.getByRole('button',{ name:'Masquer les achats cochés (1)' })).toHaveAttribute('aria-expanded','true');
+  unmount();
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  fireEvent.change(screen.getByRole('searchbox',{ name:'Rechercher dans les courses' }),{ target:{ value:'riz' } });
+  expect(screen.getByRole('checkbox',{ name:'Remettre à acheter : Riz' })).toBeVisible();
+});
+test('without a known price there is no total, only the count; with nothing left, no total line',()=>{
+  mockList=[line('eggs','Œufs'),line('salt','Sel')];
+  const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.getByText('Aucun prix renseigné · 2 articles sans prix')).toBeInTheDocument();
+  unmount();
+  mockList=[line('rice','Riz',{ is_purchased:true,estimated_line_price:9 })];
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.queryByText(/Total estimé|Aucun prix/)).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox',{ name:'Remettre à acheter : Riz' })).toBeVisible();
+});
+describe('sharing the list',()=>{
+  const share=navigator.share, clipboard=navigator.clipboard;
+  afterEach(()=>{ Object.assign(navigator,{ share,clipboard }); });
+  test('the system sheet receives the list by aisle; closing it says nothing',async()=>{
+    mockList=E6_LIST;mockOrder=['cremerie'];
+    const sheet=jest.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(Object.assign(new Error('closed'),{ name:'AbortError' }));
+    const copy=jest.fn();
+    Object.assign(navigator,{ share:sheet,clipboard:{ writeText:copy } });
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{ name:'Partager la liste' }));
+    await waitFor(()=>expect(sheet).toHaveBeenCalledWith({ title:'Ma liste de courses',text:shoppingShareText(E6_LIST,['cremerie']) }));
+    fireEvent.click(screen.getByRole('button',{ name:'Partager la liste' }));
+    await waitFor(()=>expect(sheet).toHaveBeenCalledTimes(2));
+    expect(copy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  test('without a sheet, or when it fails, the list is copied',async()=>{
+    const copy=jest.fn().mockResolvedValue(undefined);
+    Object.assign(navigator,{ share:undefined,clipboard:{ writeText:copy } });
+    const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{ name:'Partager la liste' }));
+    expect(await screen.findByText('Liste copiée.')).toBeInTheDocument();
+    expect(copy).toHaveBeenCalledWith('Ma liste de courses\n\nAutres\n- Farine : 1 kg');
+    unmount();
+    Object.assign(navigator,{ share:jest.fn().mockRejectedValue(new Error('not allowed')) });
+    render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{ name:'Partager la liste' }));
+    expect(await screen.findByText('Liste copiée.')).toBeInTheDocument();
+    expect(copy).toHaveBeenCalledTimes(2);
+  });
+});
+test('the aisle order is set from the list and saved for the account alone',async()=>{
+  mockList=E6_LIST;mockSaveOrder.mockResolvedValue(undefined);
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button',{ name:'Ordre des rayons' }));
+  const dialog=screen.getByRole('dialog',{ name:'Ordre des rayons' });
+  fireEvent.click(within(dialog).getByRole('button',{ name:'Monter Crèmerie' }));
+  fireEvent.click(within(dialog).getByRole('button',{ name:'Enregistrer l’ordre' }));
+  await waitFor(()=>expect(mockSaveOrder).toHaveBeenCalledWith({ aisle_order:['fruits-et-legumes','boulangerie','boucherie-poissonnerie','cremerie',
+    'charcuterie-traiteur','epicerie-salee','epicerie-sucree','surgeles','boissons','hygiene-beaute','maison-entretien','autres'] }));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

@@ -23,6 +23,7 @@ import { Autocomplete, AutocompleteSuggestion } from "@/components/ui/Autocomple
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue,removeOwnedValue } from '@/lib/ownedStorage';
 import UnitSelect from './UnitSelect';
+import { SHOPPING_AISLES, SHOPPING_PRICE_MAX, formatNumber, knownShoppingAisle, shoppingAisleOf } from '@smart/shared';
 
 interface EditShoppingItemDialogProps {
   item: ShoppingItem | null;
@@ -33,7 +34,7 @@ interface EditShoppingItemDialogProps {
     quantity: number;
     unit: string;
     category: string;
-    estimatedPrice?: number;
+    linePrice?: number | null;
     storeSection?: string;
   }) => Promise<unknown>;
 }
@@ -50,20 +51,27 @@ const CATEGORIES = [
 ];
 
 
-const STORE_SECTIONS = [
-  "Entrée",
-  "Fruits & Légumes",
-  "Boucherie/Poissonnerie",
-  "Charcuterie/Fromagerie",
-  "Épicerie salée",
-  "Épicerie sucrée",
-  "Surgelés",
-  "Frais/Produits laitiers",
-  "Boissons",
-  "Hygiène/Beauté",
-  "Maison/Entretien",
-  "Caisses"
-];
+const AISLE_NAMES = new Set(SHOPPING_AISLES.map(aisle => aisle.name));
+const PRICE_REFUSED = `Indique un prix entre 0 et ${formatNumber(SHOPPING_PRICE_MAX)}\u00a0€, ou laisse le champ vide.`;
+
+/** The line price typed (« 2,40 »): null when left empty (unknown), undefined when it is not a price in bounds. */
+function parseLinePrice(text: string): number | null | undefined {
+  const value = text.trim().replace(',', '.');
+  if (!value) return null;
+  if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
+  const price = Math.round(Number(value) * 100) / 100;
+  return price <= SHOPPING_PRICE_MAX ? price : undefined;
+}
+
+/** V11-05 E6 (D8): what the row's aisle field says when no aisle of the list is chosen. */
+function aisleHint(section: string, category: string | null | undefined): string | null {
+  const chosen = section.trim();
+  const deduced = shoppingAisleOf(null, category).name;
+  if (!chosen) return `Rayon déduit : ${deduced}`;
+  if (AISLE_NAMES.has(chosen)) return null;
+  const known = knownShoppingAisle(chosen);
+  return known ? `« ${chosen} » est rangé dans ${known.name}.` : `« ${chosen} » n’est plus un rayon : l’article est rangé dans ${deduced}.`;
+}
 
 const EditShoppingItemDialog = ({ 
   item, 
@@ -74,14 +82,18 @@ const EditShoppingItemDialog = ({
   const [saving,setSaving] = useState(false);
   const [saveError,setSaveError] = useState<string|null>(null);
   const user=useAuthenticatedUser();
-  const [formData,saveFormData,storageError] = useOwnedValue(user.id,`shopping-edit:${item?.id}`,{
+  // V11-05 E6: a draft of its own, the line price typed as text (empty = unknown); drafts saved before it are left aside.
+  const draftName = `shopping-edit-e6:${item?.id}`;
+  const [formData,saveFormData,storageError] = useOwnedValue(user.id,draftName,{
     productName:item?.product?.name ?? '',
     quantity:String(item?.quantity ?? 1),
     unit:item?.unit ?? item?.product?.unit_type ?? 'pièce',
     category:item?.product?.category ?? 'Autres',
-    estimatedPrice:item?.estimated_price ?? 0,
+    linePrice:item?.estimated_line_price === null || item?.estimated_line_price === undefined ? '' : formatNumber(Number(item.estimated_line_price),{ useGrouping:false }),
     storeSection:item?.store_section ?? '',
   });
+  const legacySection = formData.storeSection.trim() && !AISLE_NAMES.has(formData.storeSection.trim()) ? formData.storeSection.trim() : null;
+  const sectionHint = aisleHint(formData.storeSection, item?.product?.category);
   const setFormData=(value:typeof formData)=>{ try { saveFormData(value); } catch (failure) { setSaveError((failure as Error).message); } };
 
   const { products, loadProducts } = useInventory();
@@ -96,8 +108,11 @@ const EditShoppingItemDialog = ({
     try {
       const quantity=Number(formData.quantity.replace(',','.'));
       if (!formData.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9) throw new Error('Indiquez une quantité positive.');
-      await onSave(item.id,{ ...formData,quantity });
-      removeOwnedValue(user.id,`shopping-edit:${item.id}`);onOpenChange(false);
+      const linePrice = parseLinePrice(formData.linePrice);
+      if (linePrice === undefined) throw new Error(PRICE_REFUSED);
+      const { productName,unit,category,storeSection } = formData;
+      await onSave(item.id,{ productName,unit,category,storeSection,quantity,linePrice });
+      removeOwnedValue(user.id,draftName);removeOwnedValue(user.id,`shopping-edit:${item.id}`);onOpenChange(false);
     }
     catch (failure) { setSaveError(failure instanceof Error ? failure.message : 'Modification non confirmée.'); }
     finally { setSaving(false); }
@@ -176,36 +191,38 @@ const EditShoppingItemDialog = ({
               </Select>
             </div>
 
+            {/* V11-05 E6 (D8): the shared aisles; none chosen, the list deduces it from the category. A native
+                select opens the system picker on phones. An older name stays as it is until another is chosen. */}
             <div className="grid gap-2">
               <Label htmlFor="storeSection">Rayon du magasin</Label>
-              <Select 
-                value={formData.storeSection} 
-                onValueChange={(value) => setFormData({ ...formData, storeSection: value })}
+              <select
+                id="storeSection"
+                className="h-11 w-full rounded-md border bg-background px-2"
+                value={formData.storeSection.trim()}
+                aria-describedby={sectionHint ? 'storeSection-hint' : undefined}
+                onChange={(e) => setFormData({ ...formData, storeSection: e.target.value })}
               >
-                <SelectTrigger id="storeSection">
-                  <SelectValue placeholder="Sélectionner un rayon" />
-                </SelectTrigger>
-                <SelectContent>
-                  {STORE_SECTIONS.map((section) => (
-                    <SelectItem key={section} value={section}>
-                      {section}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">Selon la catégorie</option>
+                {SHOPPING_AISLES.map((aisle) => <option key={aisle.key} value={aisle.name}>{aisle.name}</option>)}
+                {legacySection && <optgroup label="Rayon actuel"><option value={legacySection}>{legacySection}</option></optgroup>}
+              </select>
+              {sectionHint && <p id="storeSection-hint" className="text-xs text-muted-foreground">{sectionHint}</p>}
             </div>
 
+            {/* V11-05 E6 (D9): the price of the whole line; empty means unknown, never 0. */}
             <div className="grid gap-2">
-              <Label htmlFor="estimatedPrice">Prix estimé (€)</Label>
+              <Label htmlFor="linePrice">Prix de la ligne (€)</Label>
               <Input
-                id="estimatedPrice"
-                type="number"
-                min="0"
-                step="0.01"
-                value={formData.estimatedPrice}
-                onChange={(e) => setFormData({ ...formData, estimatedPrice: parseFloat(e.target.value) || 0 })}
-                placeholder="0.00"
+                id="linePrice"
+                inputMode="decimal"
+                autoComplete="off"
+                value={formData.linePrice}
+                onChange={(e) => setFormData({ ...formData, linePrice: e.target.value })}
+                placeholder="Inconnu"
+                aria-describedby={item?.line_price_review ? 'linePrice-hint linePrice-review' : 'linePrice-hint'}
               />
+              <p id="linePrice-hint" className="text-xs text-muted-foreground">Pour toute la quantité. Laisse vide si tu ne le connais pas.</p>
+              {item?.line_price_review && <p id="linePrice-review" className="kitchen-shopping-price-review text-xs">Prix à revoir : la quantité a changé depuis qu’il a été noté.</p>}
             </div>
           </div>
 

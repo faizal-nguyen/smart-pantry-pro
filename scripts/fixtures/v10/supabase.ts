@@ -22,7 +22,10 @@ export const data: Record<string, Row[]> = {
     location: 'Placard',date_kind:'best_before',quantity_quality:'measured', expiry_date: '2026-11-08', created_at: '2026-10-08T10:00:00Z' }],
   shopping_list: Array.from({ length: 6 },(_,index) => ({ id: uuid('5',index+1), user_id: OWNER,
     product_id: uuid('1',index+1), quantity: 1, unit: index === 0 || index === 4 ? 'kg' : index === 1 ? 'l' : 'pièce',
-    stock_version: 0, is_purchased: false, priority: 1, created_at: '2026-10-08T10:00:00Z', updated_at: '2026-10-08T10:00:00Z' })),
+    stock_version: 0, is_purchased: false, priority: 1, created_at: '2026-10-08T10:00:00Z', updated_at: '2026-10-08T10:00:00Z',
+    // V11-05 E6: aisles (two older names among them, one none) and line prices: known, unknown, one to review after a merge.
+    store_section: ['Épicerie salée','Frais/Produits laitiers','Fruits & Légumes',null,'Épicerie salée','Crèmerie'][index],
+    estimated_line_price: [1.15,null,2.4,null,null,3.2][index], line_price_review: index === 1 })),
   user_recipes: [], recipes_catalog: [], stock_commands: [], cooking_journal_entries: [],
   mobile_routine_preferences: [],routine_recipe_favorites: [],user_meal_preferences: [],nutrition_profiles:[],assistant_memory_items:[],recipe_interactions:[],recommendation_events:[],
   food_waste_events: [],
