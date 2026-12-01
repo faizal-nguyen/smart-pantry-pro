@@ -241,10 +241,22 @@ export function frequentPurchases({ storings, undone, followed, shopping, now, w
 }
 
 /** What a dismissal keeps: the last storing read on the server then, and the stock counted then. */
-export const DismissalSchema = z.object({ storedAt: z.string().nullable(), counted: z.number().nullable() }).strict();
-export const DismissalsSchema = z.record(z.string().uuid(), DismissalSchema);
-export type Dismissal = z.infer<typeof DismissalSchema>;
-export type Dismissals = z.infer<typeof DismissalsSchema>;
+export interface Dismissal { storedAt: string | null; counted: number | null }
+export type Dismissals = Record<string, Dismissal>;
+
+const buildDismissalsSchema = () => z.record(z.string().uuid(), z.object({ storedAt: z.string().nullable(), counted: z.number().nullable() }).strict());
+let dismissalsSchema: ReturnType<typeof buildDismissalsSchema> | null = null;
+/**
+ * What the device keeps for dismissals, checked: anything else reads as null (none kept). The schema
+ * is built on first use: nothing runs when the shared package loads, so this module stays out of the
+ * chunks that never read it.
+ */
+export function parseDismissals(value: unknown): Dismissals | null {
+  dismissalsSchema ??= buildDismissalsSchema();
+  const result = dismissalsSchema.safeParse(value);
+  // As Dismissals: a compiler without strict null checks reads the inferred fields as optional.
+  return result.success ? result.data as Dismissals : null;
+}
 
 /**
  * A dismissed proposal stays away until a later storing of the product (both dates read on the

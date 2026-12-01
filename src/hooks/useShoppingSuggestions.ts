@@ -58,5 +58,5 @@ export function useShoppingSuggestions(input: ShoppingSuggestionsInput) {
   }, [query.data, waiting, input.shoppingList, day]);
   const status: SuggestionsStatus = waiting || (!query.data && query.isLoading) ? 'waiting'
     : query.isError && !query.data ? 'error' : query.isFetching ? 'refreshing' : 'ready';
-  return { status, ...computed, available: query.data?.available ?? true, refetch: query.refetch };
+  return { status, ...computed, now, available: query.data?.available ?? true, refetch: query.refetch };
 }
