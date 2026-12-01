@@ -25,6 +25,8 @@ export interface NewShoppingItem {
   productName: string; quantity: number; category: string; unit: string;
   /** The line price on an edit: null clears it (unknown); left out, it is not sent. */
   linePrice?: number | null; storeSection?: string;
+  /** V11-05 E7: a suggestion adds the product it was computed for, sent by id rather than resolved by name. */
+  productId?: string;
 }
 /** The last list command the database confirmed, which undo_stock can take back. */
 export interface ShoppingChangeNotice { commandId: string; message: string }
@@ -34,6 +36,8 @@ const STALE_CODES: Record<string, string> = {
   CONFLICT: 'Cet article a changé entre-temps : la liste affiche maintenant son état actuel.',
   ITEM_NOT_FOUND: 'Cet article n’est plus sur la liste : elle a été actualisée.',
 };
+/** An add by product id: the product itself is what can be gone. */
+const PRODUCT_CODES: Record<string, string> = { ...STALE_CODES, ITEM_NOT_FOUND: 'Ce produit n’existe plus : la liste et les suggestions sont relues.' };
 const sortedIds = (ids: string[]) => [...new Set(ids)].sort();
 const RESUME_DONE = 'Une action précédente sur la liste vient d’être confirmée : la liste est à jour, refais ton geste si besoin.';
 const RESUME_REFUSED = 'Une action précédente sur la liste n’a pas pu être appliquée : l’article avait changé. La liste est à jour.';
@@ -95,13 +99,13 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
    * A write a lost reply left pending is settled first: a new gesture never runs on a state
    * that an earlier, unconfirmed one may still change.
    */
-  const listCommand = async (run: () => Promise<StockCommandResult>): Promise<StockCommandResult> => {
+  const listCommand = async (run: () => Promise<StockCommandResult>, staleCodes = STALE_CODES): Promise<StockCommandResult> => {
     const notice = await applyResume(await resumePendingShoppingCommands());
     if (notice) throw new Error(notice);
     let result: StockCommandResult;
     try { result = await run(); }
     catch (failure) {
-      const stale = failure instanceof ApiError && failure.code ? STALE_CODES[failure.code] : undefined;
+      const stale = failure instanceof ApiError && failure.code ? staleCodes[failure.code] : undefined;
       if (!stale) throw failure;
       await fetchShoppingList().catch(() => undefined);
       throw new Error(stale);
@@ -120,15 +124,17 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
   };
 
   const addToShoppingList = (item: NewShoppingItem, origin: ShoppingOrigin = 'manual') => withWrite('add', async () => {
-    const name = item.productName.trim(), unit = item.unit.trim();
+    const name = item.productName.trim(), unit = item.unit.trim(), productId = item.productId?.trim();
     if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error('Indiquez une quantité positive.');
-    if (!name || !unit) throw new Error('Indiquez le produit et son unité.');
+    if (!(name || productId) || !unit) throw new Error('Indiquez le produit et son unité.');
     const category = item.category.trim();
-    const intent = shoppingIntent(`add:${name.toLocaleLowerCase(APP_LOCALE)}`);
+    // A product sent by id lands on that product: a name could resolve to another one of the same name.
+    const identity = productId ? { product_id: productId } : { name, ...(category ? { category } : {}) };
+    const intent = shoppingIntent(productId ? `add:product:${productId}` : `add:${name.toLocaleLowerCase(APP_LOCALE)}`);
     return listCommand(async () => sendShoppingCommand(intent, await commandForIntent('shopping_add', intent, { items: [{
-      name, ...(category ? { category } : {}), quantity: item.quantity, unit,
+      ...identity, quantity: item.quantity, unit,
       ...(item.storeSection?.trim() ? { store_section: item.storeSection.trim() } : {}), origin,
-    }] })));
+    }] })), productId ? PRODUCT_CODES : STALE_CODES);
   });
 
   const toggleMultiplePurchased = (ids: string[], purchased: boolean) => withWrite(`check:${sortedIds(ids).join(',')}`, async () => {

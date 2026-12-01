@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { StockCommandResult } from '@smart/shared';
 import { useShoppingList } from '../useShoppingList';
-import { executeStockCommand, finishIntent, pendingIntents, undoStockCommand } from '@/services/stockCommands';
+import { commandForIntent, executeStockCommand, finishIntent, pendingIntents, undoStockCommand } from '@/services/stockCommands';
 import { ApiError } from '@/lib/api';
 
 const ROW = '50000000-0000-4000-8000-000000000001';
@@ -33,7 +33,7 @@ jest.mock('@/lib/agentEvents', () => ({ dispatchAgentDbChanged: jest.fn(), useAg
 let mockCommandCount = 0;
 jest.mock('@/services/stockCommands', () => ({
   pendingIntent: async () => null, pendingIntents: jest.fn(async () => []), finishIntent: jest.fn(), executeStockCommand: jest.fn(), undoStockCommand: jest.fn(),
-  commandForIntent: async (kind: string, _intent: string, payload: unknown) => ({ command_id: `command-${++mockCommandCount}`, command_type: kind, payload_version: 1, payload }),
+  commandForIntent: jest.fn(async (kind: string, _intent: string, payload: unknown) => ({ command_id: `command-${++mockCommandCount}`, command_type: kind, payload_version: 1, payload })),
 }));
 const confirmed = (command_type: string, shopping_changes: unknown[] = []) =>
   ({ command_id: 'command', command_type, status: 'confirmed', affected_tables: ['shopping_list'], shopping_changes }) as StockCommandResult;
@@ -65,6 +65,25 @@ describe('shopping list writes go through commands', () => {
     await act(async () => { await result.current.addToShoppingList({ productName: 'Farine', quantity: 2, unit: 'paquet', category: 'Épicerie' }, 'stock_row'); });
     expect(jest.mocked(executeStockCommand).mock.calls[0][0].payload).toEqual({ items: [expect.objectContaining({ origin: 'stock_row' })] });
     expect(result.current.lastShoppingChange?.message).toBe('Farine : nouvelle ligne de 2 paquet, l’unité diffère de la ligne déjà prévue.');
+  });
+
+  test('a suggestion adds its own product: its id is sent rather than its name, under an intent of its own (V11-05 E7)', async () => {
+    jest.mocked(executeStockCommand).mockImplementationOnce(answer([{ id: 'n', outcome: 'created', name: 'Riz', quantity: 0.75, unit: 'kg' }]));
+    const { result } = await loaded();
+    const RICE = '10000000-0000-4000-8000-000000000001';
+    await act(async () => { await result.current.addToShoppingList({ productName: 'Riz', productId: RICE, quantity: 0.75, unit: 'kg', category: '' }, 'restock'); });
+    expect(jest.mocked(executeStockCommand).mock.calls[0][0].payload).toEqual({ items: [{ product_id: RICE, quantity: 0.75, unit: 'kg', origin: 'restock' }] });
+    expect(jest.mocked(commandForIntent).mock.calls[0][1]).toBe(`shopping-list:add:product:${RICE}`);
+  });
+
+  test('a product gone since the suggestion was read says so', async () => {
+    const { ApiError: MockApiError } = jest.requireMock('@/lib/api') as { ApiError: new (message: string, options: { status: number; code?: string }) => Error };
+    jest.mocked(executeStockCommand).mockRejectedValueOnce(new MockApiError('raw', { status: 404, code: 'ITEM_NOT_FOUND' }));
+    const { result } = await loaded();
+    await act(async () => {
+      await expect(result.current.addToShoppingList({ productName: 'Riz', productId: '10000000-0000-4000-8000-000000000001', quantity: 1, unit: 'kg', category: '' }, 'frequent'))
+        .rejects.toThrow('Ce produit n’existe plus : la liste et les suggestions sont relues.');
+    });
   });
 
   test('a check carries the displayed version; a stale one rereads the list without checking again', async () => {
