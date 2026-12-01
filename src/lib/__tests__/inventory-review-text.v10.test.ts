@@ -57,6 +57,10 @@ test('the fields of a lot read into its choice: nothing while a field is empty, 
   expect(checkDraft({ ...part, wasted: '0' }, 'kg', 2, true).error).toBe('Indique la quantité jetée, plus de 0.');
   expect(checkDraft({ ...part, wasted: '3' }, 'kg', 2, true).error).toBe('Il n’en reste que 2 kg : choisis « Tout le lot » ou une quantité plus petite.');
   expect(checkDraft({ ...part, wasted: '0,5' }, 'kg', 2, true).choice).toEqual({ action: 'waste', reason: 'spoiled', quantity: 0.5, unit: 'kg' });
+  // A lot without a unit cannot take an amount: said as such, not as a wrong amount.
+  const noUnit = 'Ce lot n’a pas d’unité : choisis une autre action, ou corrige-le dans « Mon stock ».';
+  expect(checkDraft({ ...draft, mode: 'set_quantity', quantity: '2' }, '', 2, true)).toEqual({ choice: null, error: noUnit });
+  expect(checkDraft({ ...part, wasted: '1' }, '', 2, true)).toEqual({ choice: null, error: noUnit });
 });
 
 test('a choice made before shows its fields again', () => {

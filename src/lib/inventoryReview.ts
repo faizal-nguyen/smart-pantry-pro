@@ -68,15 +68,18 @@ export function buildReviewPlan(lots: readonly ReviewLot[], size = REVIEW_SEGMEN
 
 export interface ReviewLocation { key: string | null; label: string; lots: number; reviewed: number; segments: string[]; done: boolean }
 
-/** Each location of the plan, with what is reviewed: done when every segment is confirmed or has no lot left. */
+/**
+ * Each location of the plan, with what is reviewed: done when every segment is confirmed or has no lot left.
+ * Its lots are those still in the stock: a lot gone since is not counted.
+ */
 export function reviewLocations(plan: ReviewPlan, confirmed: ReadonlySet<string>, gone: ReadonlySet<string>): ReviewLocation[] {
   const locations = new Map<string, ReviewLocation>();
   for (const segment of plan.segments) {
     const id = segment.location ?? '';
-    const location = locations.get(id) ?? { key: segment.location, label: segment.label, lots: segment.count, reviewed: 0, segments: [], done: true };
+    const location = locations.get(id) ?? { key: segment.location, label: segment.label, lots: 0, reviewed: 0, segments: [], done: true };
     const live = segment.lots.filter(lot => !gone.has(lot.id));
     const settled = confirmed.has(segment.key) || live.length === 0;
-    locations.set(id, { ...location, segments: [...location.segments, segment.key],
+    locations.set(id, { ...location, lots: location.lots + live.length, segments: [...location.segments, segment.key],
       reviewed: location.reviewed + (confirmed.has(segment.key) ? live.length : 0), done: location.done && settled });
   }
   return [...locations.values()];

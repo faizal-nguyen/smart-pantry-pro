@@ -108,3 +108,23 @@ test('another product cannot replace an unresolved declaration, and an invalid a
   abandonDiscardDraft(A);expect(readDiscardDraft(A)).toBeNull();
   expect(prepareDiscard(A,{ ...item,id:'20000000-0000-4000-8000-000000000002' }).inventory_id).not.toBe(LOT);
 });
+
+// Review 2026-12-01.
+test('a lot gone when a conflict is read again: the declaration waits no more and can be abandoned',async()=>{
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Conflit',{ status:409,code:'CONFLICT' }));
+  mockLot=null;
+  await expect(confirmDiscard(A)).rejects.toThrow('Ce lot n’est plus dans votre stock');
+  expect(readDiscardDraft(A)?.command).toBeNull();
+  expect(()=>abandonDiscardDraft(A)).not.toThrow();
+  expect(readDiscardDraft(A)).toBeNull();
+});
+
+test('a loss sent, then undone since, is not taken for done: the lot is read again, to declare again',async()=>{
+  mockLostStockReply=true;
+  await expect(confirmDiscard(A)).rejects.toThrow('Réseau');
+  receipts.set(ID,{ ...receipts.get(ID)!,reversed_by_command_id:'40000000-0000-4000-8000-000000000009' });
+  mockLot={ quantity:.3,stock_version:6,unit:'kg' };
+  await expect(confirmDiscard(A)).rejects.toThrow('Cette perte a été annulée entre-temps : le stock est rétabli. Confirme de nouveau pour la déclarer.');
+  expect(readDiscardDraft(A)).toMatchObject({ command:null,version:6 });
+  expect(debits).toBe(1);
+});

@@ -226,15 +226,21 @@ BEGIN
     -- V11-05 E8: a segment of the inventory (100 lots at most): each lot kept, set to a quantity,
     -- consumed or wasted, on the version read; its losses written in the same transaction.
     IF jsonb_typeof(v_payload->'items')<>'array' OR jsonb_array_length(v_payload->'items') NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
-    IF (SELECT count(DISTINCT value->>'id') FROM jsonb_array_elements(v_payload->'items'))<>jsonb_array_length(v_payload->'items') THEN RAISE EXCEPTION 'DUPLICATE_ITEM'; END IF;
-    -- Every value is checked before any write: a refusal is a known code, never a server error.
+    -- Every value is checked before any write: a refusal is a known code, never a server error. Each
+    -- check that casts runs only once the value is known to cast.
     FOR v_item IN SELECT value FROM jsonb_array_elements(v_payload->'items') LOOP
-      IF jsonb_typeof(v_item)<>'object' OR coalesce(v_item->>'action','') NOT IN ('keep','set_quantity','consumed','waste') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
-      IF jsonb_typeof(v_item->'expected_version') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'CONFLICT'; END IF;
+      IF jsonb_typeof(v_item)<>'object' OR jsonb_typeof(v_item->'id') IS DISTINCT FROM 'string'
+        OR (v_item->>'id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        OR coalesce(v_item->>'action','') NOT IN ('keep','set_quantity','consumed','waste') THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+      -- A lot is written only on the version it was read at.
+      IF NOT v_item ? 'expected_version' THEN RAISE EXCEPTION 'CONFLICT'; END IF;
+      IF jsonb_typeof(v_item->'expected_version')<>'number' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
+      IF (v_item->>'expected_version') !~ '^[0-9]{1,18}$' THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
       IF v_item ? 'location' AND (v_item->>'action' NOT IN ('keep','set_quantity') OR jsonb_typeof(v_item->'location') IS DISTINCT FROM 'string'
         OR btrim(v_item->>'location')='' OR length(v_item->>'location')>100) THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
       IF v_item->>'action'='set_quantity' OR (v_item->>'action'='waste' AND (v_item->>'whole_lot') IS DISTINCT FROM 'true') THEN
         IF jsonb_typeof(v_item->'quantity') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'INVALID_QUANTITY'; END IF;
+        IF (v_item->>'quantity')::numeric NOT BETWEEN 0 AND 1000000000 THEN RAISE EXCEPTION 'INVALID_QUANTITY'; END IF;
         IF jsonb_typeof(v_item->'unit') IS DISTINCT FROM 'string' OR btrim(v_item->>'unit')='' OR length(v_item->>'unit')>40 THEN RAISE EXCEPTION 'UNIT_UNKNOWN'; END IF;
       END IF;
       IF v_item->>'action'='waste' THEN
@@ -245,7 +251,9 @@ BEGIN
         IF v_item ? 'notes' AND (jsonb_typeof(v_item->'notes') NOT IN ('string','null') OR length(v_item->>'notes')>500) THEN RAISE EXCEPTION 'INVALID_COMMAND'; END IF;
       END IF;
     END LOOP;
-    FOR v_item IN SELECT value FROM jsonb_array_elements(v_payload->'items') ORDER BY value->>'id' LOOP
+    -- Each lot once, whatever the case of its id.
+    IF (SELECT count(DISTINCT lower(value->>'id')) FROM jsonb_array_elements(v_payload->'items'))<>jsonb_array_length(v_payload->'items') THEN RAISE EXCEPTION 'DUPLICATE_ITEM'; END IF;
+    FOR v_item IN SELECT value FROM jsonb_array_elements(v_payload->'items') ORDER BY lower(value->>'id') LOOP
       SELECT * INTO v_inventory FROM public.inventory WHERE id=(v_item->>'id')::uuid AND user_id=v_user FOR UPDATE;
       IF NOT FOUND THEN RAISE EXCEPTION 'ITEM_NOT_FOUND'; END IF;
       IF (v_item->>'expected_version')::bigint IS DISTINCT FROM v_inventory.stock_version THEN RAISE EXCEPTION 'CONFLICT'; END IF;
@@ -258,7 +266,10 @@ BEGIN
       -- Kept and consumed lots convert nothing; a whole lot wasted is exactly what is left.
       IF v_action='keep' THEN v_next:=v_inventory.quantity;
       ELSIF v_action='consumed' THEN v_next:=0;
-      ELSIF v_action='set_quantity' THEN v_next:=public.stock_quantity_in_unit((v_item->>'quantity')::numeric,v_item->>'unit',v_unit);
+      ELSIF v_action='set_quantity' THEN
+        v_next:=public.stock_quantity_in_unit((v_item->>'quantity')::numeric,v_item->>'unit',v_unit);
+        -- The bound holds in the lot's unit too: 1e9 kg into a lot in grams is refused.
+        IF v_next>1000000000 THEN RAISE EXCEPTION 'INVALID_QUANTITY'; END IF;
       ELSE
         v_quantity:=CASE WHEN (v_item->>'whole_lot')='true' THEN v_inventory.quantity
           ELSE public.stock_quantity_in_unit((v_item->>'quantity')::numeric,v_item->>'unit',v_unit) END;

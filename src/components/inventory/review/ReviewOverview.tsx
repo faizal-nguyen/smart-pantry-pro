@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { REVIEW_SEGMENT_SIZE, reviewLocations, type ReviewSegment } from '@/lib/inventoryReview';
 import { lotsText, reviewedText, segmentButtonId, segmentRange } from '@/lib/inventoryReviewText';
 import { goneLots, type ReviewProgress } from '@/services/inventoryReview';
@@ -27,6 +27,9 @@ const segmentState = (progress: ReviewProgress, segment: ReviewSegment): string 
  */
 export default function ReviewOverview({ progress, added, busy, headingRef, onOpen, onFinish, onAbandon }: ReviewOverviewProps) {
   const [asking, setAsking] = useState(false);
+  const abandonRef = useRef<HTMLButtonElement>(null);
+  /** Back to the review: the focus returns to the button that asked. */
+  const keepGoing = () => { setAsking(false); setTimeout(() => abandonRef.current?.focus(), 0); };
   const locations = reviewLocations(progress.plan, new Set(Object.keys(progress.confirmed)), goneLots(progress));
   const segments = new Map(progress.plan.segments.map(segment => [segment.key, segment]));
   const finished = locations.every(location => location.done);
@@ -52,11 +55,11 @@ export default function ReviewOverview({ progress, added, busy, headingRef, onOp
       <p id="review-abandon-question">Arrêter l’inventaire ? Les segments déjà confirmés restent dans le stock ; les autres lots ne sont pas modifiés.</p>
       <div className="flex flex-wrap gap-2">
         <Button className="min-h-11" variant="destructive" disabled={busy} onClick={() => { setAsking(false); onAbandon(); }}>Arrêter l’inventaire</Button>
-        <Button className="min-h-11" variant="outline" autoFocus onClick={() => setAsking(false)}>Continuer l’inventaire</Button>
+        <Button className="min-h-11" variant="outline" autoFocus onClick={keepGoing}>Continuer l’inventaire</Button>
       </div>
     </div> : <div className="flex flex-wrap gap-2">
       {finished && <Button className="min-h-11" disabled={busy} onClick={onFinish}>Terminer l’inventaire</Button>}
-      <Button className="min-h-11" variant="ghost" disabled={busy} onClick={() => setAsking(true)}>Abandonner l’inventaire</Button>
+      <Button ref={abandonRef} className="min-h-11" variant="ghost" disabled={busy} onClick={() => setAsking(true)}>Abandonner l’inventaire</Button>
     </div>}
   </section>;
 }

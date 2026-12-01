@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SHOPPING_PRICE_MAX, StockCommandSchema, WasteReasonSchema, type StockCommand } from '@smart/shared';
+import { SHOPPING_PRICE_MAX, StockCommandSchema, WasteReasonSchema, type StockCommand, type StockCommandResult } from '@smart/shared';
 import type { InventoryItem } from '@/hooks/useInventory';
 import { supabase } from '@/integrations/supabase/client';
 import { readOwnedValue, writeOwnedValue } from '@/lib/ownedStorage';
@@ -93,19 +93,29 @@ export async function confirmDiscard(owner:string): Promise<{ commandId:string|n
   let commandId:string;
   try {
     if (wasSent) {
-      try { await getStockCommandResult(draft.command!.command_id,owner); }
+      let receipt:StockCommandResult|null=null;
+      try { receipt=await getStockCommandResult(draft.command!.command_id,owner); }
       catch (failure) { if (!(failure instanceof ApiError) || failure.status!==404) throw failure; }
+      if (receipt?.reversed_by_command_id) {
+        // Written, then undone since: nothing is left of it. Declared again under a new identity, the
+        // declaration first freed of its command (a lot that cannot be read leaves it abandonable).
+        const fresh={ ...draft,command:null,event_id:crypto.randomUUID() };
+        writeOwnedValue(owner,key,fresh);
+        writeOwnedValue(owner,key,{ ...fresh,version:(await readLot(owner,draft.inventory_id)).stock_version });
+        throw new Error('Cette perte a été annulée entre-temps : le stock est rétabli. Confirme de nouveau pour la déclarer.');
+      }
     }
     commandId=(await executeStockCommand(draft.command!,owner)).command_id;
   } catch (failure) {
     if (isRolledBackRefusal(failure)) {
+      // Refused with its rollback: the declaration waits no more, written before anything is read.
+      writeOwnedValue(owner,key,{ ...draft,command:null });
       // The lot changed since the dialog opened: read again, the amount kept within what is left, to confirm again.
       if (failure instanceof ApiError && failure.code==='CONFLICT') {
         const lot=await readLot(owner,draft.inventory_id), kept=Math.min(quantity,lot.quantity);
         writeOwnedValue(owner,key,{ ...draft,command:null,version:lot.stock_version,quantity:formatShoppingQuantity(kept).replace(/[\s\u00a0\u202f]/g,'') });
         throw new Error(`Ce lot a changé entre-temps : il en reste ${formatShoppingQuantity(lot.quantity)} ${draft.unit}. Vérifie la quantité jetée, puis confirme de nouveau.`);
       }
-      writeOwnedValue(owner,key,{ ...draft,command:null });
     }
     throw failure;
   }
