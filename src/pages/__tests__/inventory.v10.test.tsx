@@ -160,3 +160,14 @@ test('a loss declared from a lot is undone in one gesture: the stock and the los
   expect(await screen.findByText('Perte annulée : le stock est rétabli.')).toBeInTheDocument();
 });
 
+test('« Faire l’inventaire » opens the review; a review kept on this device is offered to resume instead', () => {
+  const first = renderPage();
+  expect(screen.getByRole('link', { name: 'Faire l’inventaire' }).getAttribute('href')).toBe('/pantry/inventory/review');
+  expect(screen.queryByText('Un inventaire est en cours sur cet appareil.')).toBeNull();
+  first.unmount();
+  localStorage.setItem('v10-draft:00000000-0000-4000-8000-000000000001:inventory-review', '{}');
+  renderPage();
+  expect(screen.getByText('Un inventaire est en cours sur cet appareil.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Reprendre l’inventaire' }).getAttribute('href')).toBe('/pantry/inventory/review');
+  expect(screen.queryByRole('link', { name: 'Faire l’inventaire' })).toBeNull();
+});

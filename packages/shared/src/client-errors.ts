@@ -12,7 +12,7 @@ export type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
 export const CLIENT_ROUTE_PATTERNS = [
   '/auth', '/share-target', '/onboarding', '/confidentialite',
   '/',
-  '/pantry/inventory',
+  '/pantry/inventory', '/pantry/inventory/review',
   '/kitchen', '/kitchen/recipes', '/kitchen/recipes/:id', '/kitchen/recipes/:id/edit',
   '/kitchen/meal-planning', '/kitchen/meal-planning/proposition', '/kitchen/cooking/:sessionId',
   '/shopping/list', '/shopping/week', '/shopping/ticket',

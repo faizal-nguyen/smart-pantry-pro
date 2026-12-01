@@ -15,6 +15,7 @@ import SmartShoppingList from '@/pages/SmartShoppingList';
 import AddRecipeDialog from '@/components/recipes/AddRecipeDialog';
 import Settings from '@/pages/Settings';
 import Inventory from '@/pages/Inventory';
+import InventoryReviewPage from '@/pages/pantry/InventoryReviewPage';
 import KitchenDashboard from '@/pages/kitchen/KitchenDashboard';
 import MenusPage from '@/pages/kitchen/MenusPage';
 import CookingSessionPage from '@/pages/kitchen/CookingSessionPage';
@@ -24,6 +25,7 @@ import ReceiptScanPage from '@/pages/shopping/ReceiptScanPage';
 import Recipes from '@/pages/Recipes';
 import { Toaster } from '@/components/ui/sonner';
 import { RECIPE, CATALOG, WRAPPER, OWNER, data, failures, persistFixtureData } from './supabase';
+import { reviewSceneStock } from './inventoryReview';
 import '@/index.css';
 import { useTheme } from '@/hooks/useTheme';
 import { dispatchAgentDbChanged } from '@/lib/agentEvents';
@@ -67,7 +69,7 @@ function Fixture() {
   const [evaluationOffline,setEvaluationOffline]=useState(false);
   const [design,setDesign]=useState<'personal'|'notebook'>('personal');
   const originalStock=useRef({ inventory:structuredClone(data.inventory),products:structuredClone(data.products) });
-  const scenario=(mode:'normal'|'empty'|'hundred'|'urgent')=>{
+  const scenario=(mode:'normal'|'empty'|'hundred'|'urgent'|'review')=>{
     data.products=structuredClone(originalStock.current.products);data.inventory=structuredClone(originalStock.current.inventory);
     if (mode==='empty') data.inventory=[];
     if (mode==='urgent' && data.inventory[0]) data.inventory[0].expiry_date=new Date().toLocaleDateString('en-CA');
@@ -75,6 +77,7 @@ function Fixture() {
       data.products=Array.from({ length:100 },(_,index)=>({ ...originalStock.current.products[0],id:crypto.randomUUID(),name:`Ingrédient fictif ${index+1} — intitulé long pour vérifier les retours à la ligne`,normalized_name:`fictif-${index+1}` }));
       data.inventory=data.products.map(product=>({ ...originalStock.current.inventory[0],id:crypto.randomUUID(),user_id:OWNER,product_id:product.id,quantity:2,unit:'kg' }));
     }
+    if (mode==='review') ({ products:data.products,inventory:data.inventory }=reviewSceneStock(originalStock.current.products[0],originalStock.current.inventory[0]));
     persistFixtureData();dispatchAgentDbChanged(['inventory','products']);
   };
   const controls = <details className="relative z-10 bg-muted px-3 py-2 text-xs" aria-label="Contrôles du test local"><summary className="flex min-h-11 cursor-pointer items-center">Test local — données fictives · contrôles</summary><div className="flex flex-wrap gap-3 py-2">
@@ -90,7 +93,7 @@ function Fixture() {
       <Link to="/kitchen/recipes">Bibliothèque</Link><Link to={`/kitchen/recipes/${CATALOG}?source=recipes_catalog`}>Fiche catalogue</Link><Link to={`/kitchen/recipes/${WRAPPER}?source=user_recipes`}>Fiche personnelle</Link>
       <button onClick={toggleTheme}>{theme === 'dark' ? 'Thème clair' : 'Thème sombre'}</button>
       <button aria-pressed={design==='personal'} onClick={()=>setDesign('personal')}>Cuisine personnelle</button><button aria-pressed={design==='notebook'} onClick={()=>setDesign('notebook')}>Carnet de cuisine</button>
-      <button onClick={()=>scenario('normal')}>Stock de référence</button><button onClick={()=>scenario('empty')}>Stock vide</button><button onClick={()=>scenario('hundred')}>Cent ingrédients</button><button onClick={()=>scenario('urgent')}>Date proche</button>
+      <button onClick={()=>scenario('normal')}>Stock de référence</button><button onClick={()=>scenario('empty')}>Stock vide</button><button onClick={()=>scenario('hundred')}>Cent ingrédients</button><button onClick={()=>scenario('urgent')}>Date proche</button><button onClick={()=>scenario('review')}>Stock en plusieurs emplacements</button><Link to="/pantry/inventory/review">Inventaire</Link>
       <button onClick={() => { failures.nextCommand = true; setFailure(true); }}>{failure ? 'Prochain refus activé' : 'Simuler une coupure'}</button>
       <button onClick={() => { failures.nextReplyLost=true;setFailure(true); }}>Perdre la prochaine réponse après écriture</button>
       <button onClick={() => { failures.receiptUnreadable=true; }}>Refuser la prochaine lecture de ticket</button>
@@ -106,6 +109,7 @@ function Fixture() {
       <Route path="/settings" element={<Settings/>}/><Route path="/fixture/manual" element={<ManualRecipe/>}/>
       <Route path="/assistant" element={<AssistantDashboard/>}/>
       <Route path="/pantry/inventory" element={<Inventory/>}/>
+      <Route path="/pantry/inventory/review" element={<InventoryReviewPage/>}/>
       {/* V11-06 E4b (R8): the router's alias routes, from the same table as App. */}
       {legacyRedirectRoutes().map(alias => <Route key={alias.path} path={alias.path} element={alias.element}/>)}
       <Route path="*" element={<RecipeDetail/>}/>
