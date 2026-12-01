@@ -34,7 +34,8 @@ jest.mock('@/services/stockCommands', () => ({ undoStockCommand: jest.fn().mockR
 jest.mock('@/services/stockDiscard', () => ({ DiscardDraftSchema: { safeParse: () => ({ success: false }) }, prepareDiscard: jest.fn() }));
 // Dialogs not opened here; their modules pull the Supabase client.
 jest.mock('@/components/inventory/QuickStockDialog', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/inventory/RoutineDiscardDialog', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/inventory/RoutineDiscardDialog', () => ({ __esModule: true,
+  default: ({ onSaved }: { onSaved: (commandId: string | null) => void }) => <button onClick={() => onSaved('cmd-waste')}>Perte confirmée (test)</button> }));
 jest.mock('@/components/inventory/ProductSheet', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/inventory/ProduceReviewPanel', () => ({ __esModule: true, default: () => null }));
 
@@ -145,5 +146,17 @@ test('« Ajouter aux courses » asks the amount, the deficit proposed, and adds 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter aux courses' }));
   await waitFor(() => expect(mockAddShopping).toHaveBeenCalledWith({ productName: 'Riz', productId: 'p-riz', quantity: 1, unit: 'paquet', category: '' }, 'stock_row'));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('a loss declared from a lot is undone in one gesture: the stock and the loss together (V11-05 E8)', async () => {
+  const { undoStockCommand } = jest.requireMock('@/services/stockCommands') as { undoStockCommand: jest.Mock };
+  render(<MemoryRouter><Inventory /></MemoryRouter>);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Autres actions pour Riz' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Déclarer une perte' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Perte confirmée (test)' }));
+  expect(await screen.findByText('Perte enregistrée, stock mis à jour.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler cette perte' }));
+  await waitFor(() => expect(undoStockCommand).toHaveBeenCalledWith('cmd-waste'));
+  expect(await screen.findByText('Perte annulée : le stock est rétabli.')).toBeInTheDocument();
 });
 
