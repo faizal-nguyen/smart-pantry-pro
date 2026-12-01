@@ -167,6 +167,27 @@ def tests() -> None:
         equal(dates(loose), "- " + today())
     check("undo puts back the day a lot was opened and the day it entered its location", undo_puts_the_dates_back)
 
+    # Review 2026-12-01: an undo of a command written before E4, the freezer to the fridge, a past opening written directly.
+    def review_cases():
+        item = review.lot("Petits pois E4", 600, "g", "Congélateur", product_unit="g")
+        stored(item, PAST)
+        stock.execute(adjust(item, 600, "g", location="Frigo"))
+        equal(dates(item), "- " + today())
+        old = review.lot("Moutarde E4", 1, "pot", "Placard", product_unit="pot")
+        run("UPDATE inventory SET opened_at='2026-11-02' WHERE id=" + literal(old) + ";", owner=A)
+        stored(old, OLDER)
+        command = adjust(old, 0.5, "pot")
+        stock.execute(command)
+        # The movement as a command of before E4 wrote it: its snapshot without the two dates.
+        run("UPDATE stock_movements SET snapshot=snapshot-'opened_at'-'stored_since' WHERE command_id=" + literal(command["command_id"]) + ";")
+        undo(command)
+        equal(dates(old), "2026-11-02 " + OLDER)
+        direct = str(uuid.uuid4())
+        run("INSERT INTO inventory(id,user_id,product_id,quantity,unit,opened_at) VALUES(" + literal(direct) + "," + literal(A) + ","
+            + literal(shop.product("Miel E4", "pot")) + ",1,'pot','2026-11-15');", owner=A)
+        equal(dates(direct), "2026-11-15 " + today())
+    check("an undo from before E4 keeps the lot's dates; the freezer to the fridge dates it; a past opening is taken in a direct insert", review_cases)
+
     def own_duration_or_hidden():
         milk, cream, eggs = shop.product("Lait E4 réglage", "l"), shop.product("Crème E4 réglage", "l"), shop.product("Œufs E4 réglage", "pièce")
         run("INSERT INTO pantry_product_settings(user_id,product_id,opened_shelf_life_days) VALUES(" + literal(A) + "," + literal(milk) + ",4);", owner=A)

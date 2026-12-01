@@ -98,6 +98,16 @@ test('the settings that change a marker, by product: an own duration after openi
   await expect(listConservationSettings(OWNER)).resolves.toEqual(new Map());
   mockResults = [{ error: { code: '42501', message: 'raw' } }];
   await expect(listConservationSettings(OWNER)).rejects.toThrow('Les réglages des produits ne peuvent pas être lus. Réessaie.');
+  // Review 2026-12-01: a database without the E4 columns yet: no marker setting, nothing broken.
+  mockResults = [{ error: { code: '42703', message: 'column does not exist' } }];
+  await expect(listConservationSettings(OWNER)).resolves.toEqual(new Map());
+});
+
+test('a database without the E4 columns yet still reads the setting of E3', async () => {
+  mockResults = [{ error: { code: '42703', message: 'column does not exist' } }, { data: SAVED, error: null }];
+  await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: true, setting: SAVED });
+  expect(mockCalls.filter(call => call[0] === 'select').map(call => call[1])).toEqual([
+    'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden', 'is_staple,min_quantity,min_unit,settings_version']);
 });
 
 // V11-05 E4: the account's own duration after opening and the marker hidden, saved with the setting.

@@ -36,6 +36,9 @@ export class SettingConflictError extends Error {
 }
 
 const COLUMNS = 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden';
+/** The columns of E3: a database without the migration of E4 yet still reads its settings (review 2026-12-01). */
+const E3_COLUMNS = 'is_staple,min_quantity,min_unit,settings_version';
+const MISSING_COLUMN = new Set(['42703', 'PGRST204']);
 const MAX_QUANTITY = 100000, MAX_UNIT = 40, MAX_OPENED_DAYS = 365;
 const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 const REFUSALS: Record<string, string> = {
@@ -74,8 +77,10 @@ function checkedOpenedDays(days: number | null): number | null {
 
 /** The account's setting for the product (null without one); not available while the database lacks the table. */
 export async function readProductSetting(owner: string, productId: string): Promise<{ available: boolean; setting: ProductSetting | null }> {
-  const { data, error } = await supabase.from('pantry_product_settings').select(COLUMNS)
+  const read = (columns: string) => supabase.from('pantry_product_settings').select(columns)
     .eq('user_id', owner).eq('product_id', productId).maybeSingle();
+  let { data, error } = await read(COLUMNS);
+  if (error && MISSING_COLUMN.has(error.code ?? '')) ({ data, error } = await read(E3_COLUMNS));
   if (error) {
     if (MISSING_TABLE.has(error.code ?? '')) return { available: false, setting: null };
     throw new Error('Le réglage de ce produit ne peut pas être lu. Réessaie.');
@@ -91,7 +96,7 @@ export async function listConservationSettings(owner: string): Promise<Map<strin
   const { data, error } = await supabase.from('pantry_product_settings').select('product_id,opened_shelf_life_days,conservation_hidden')
     .eq('user_id', owner);
   if (error) {
-    if (MISSING_TABLE.has(error.code ?? '')) return new Map();
+    if (MISSING_TABLE.has(error.code ?? '') || MISSING_COLUMN.has(error.code ?? '')) return new Map();
     throw new Error('Les réglages des produits ne peuvent pas être lus. Réessaie.');
   }
   const rows = (data ?? []) as Array<ConservationSetting & { product_id: string }>;

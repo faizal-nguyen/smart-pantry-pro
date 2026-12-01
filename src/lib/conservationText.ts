@@ -14,13 +14,13 @@ export function shortDay(day: string, now: Date): string {
 }
 const longDay = (day: string) => day.split('-').reverse().join('/');
 
-/** A marker whose range is over: to check now, never « périmé ». */
+/** A marker whose range is over: to check now, never « périmé », never worded like a written date past. */
 export const hintPast = (hint: ConservationHint, now: Date): boolean => (calendarDaysUntil(hint.to, now) ?? 0) < 0;
 
 /** The line of a lot without a date: « Repère : du 05/12 au 07/12 · estimation ». */
 export function hintLabel(hint: ConservationHint, now: Date): string {
   const name = hint.state === 'if_unopened' ? 'Repère si non ouvert' : 'Repère';
-  if (hintPast(hint, now)) return `${name} dépassé : à vérifier · estimation`;
+  if (hintPast(hint, now)) return `${name} passé (jusqu’au ${shortDay(hint.to, now)}) : à vérifier · estimation`;
   const range = hint.from === hint.to ? `vers le ${shortDay(hint.from, now)}` : `du ${shortDay(hint.from, now)} au ${shortDay(hint.to, now)}`;
   return `${name} : ${range} · estimation`;
 }
