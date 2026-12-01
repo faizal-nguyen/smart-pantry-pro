@@ -155,8 +155,8 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
   { id: 'dry-ham', label: 'Jambon cru', aliases: ['jambon cru', 'jambon sec', 'jambon de bayonne', 'jambon de parme', 'jambon serrano', 'jambon de pays',
     'prosciutto', 'serrano'],
     places: {
-      fridge: { unopened: fs(2, 3, 'month', 'Prosciutto, Parma or Serrano ham, dry, cut : réfrigérateur 2 à 3 mois'),
-        opened: fs(2, 3, 'month', 'Prosciutto, Parma or Serrano ham, dry, cut : réfrigérateur 2 à 3 mois') },
+      // Opened: the ANSES rule, as for cooked ham (decided 2026-12-01: sliced packs say a few days once opened).
+      fridge: { unopened: fs(2, 3, 'month', 'Prosciutto, Parma or Serrano ham, dry, cut : réfrigérateur 2 à 3 mois'), opened: ansesOpened },
       freezer: { unopened: fs(1, 1, 'month', 'Prosciutto, Parma or Serrano ham : congélateur 1 mois') },
     } },
   // « Blanc de poulet » is sold raw as well as cooked and sliced: not an alias (review 2026-12-01).

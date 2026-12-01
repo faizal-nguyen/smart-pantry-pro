@@ -40,6 +40,9 @@ test('an opened lot starts from its opening, with the duration after opening; th
     from: '2026-12-04', to: '2026-12-04', source: expect.objectContaining({ title: expect.stringContaining('ANSES') }) });
   expect(conservationHint(lot('Confiture maison', { opened_at: '2026-12-01' }), { ...fridge, settings: { opened_shelf_life_days: 4 } })).toMatchObject({
     from: '2026-12-05', to: '2026-12-05', source: null, entry: null, state: 'opened' });
+  // Decided 2026-12-01: an opened dry-cured ham follows the ANSES rule, like cooked ham and bacon.
+  expect(conservationHint(lot('Jambon de Bayonne', { opened_at: '2026-12-01' }), fridge)).toMatchObject({
+    from: '2026-12-04', to: '2026-12-04', duration: { min: 3, max: 3, unit: 'day' }, source: expect.objectContaining({ title: expect.stringContaining('ANSES') }) });
   // Raw meat: no duration after opening is given, so no marker.
   expect(conservationHint(lot('Steak haché', { opened_at: '2026-12-01' }), fridge)).toBeNull();
   // Review 2026-12-01: an opened lot in the freezer has no source for its duration: no marker.
