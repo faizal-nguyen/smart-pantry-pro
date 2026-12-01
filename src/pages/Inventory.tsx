@@ -1,7 +1,7 @@
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Package, Plus, LayoutGrid, List, Camera } from 'lucide-react';
+import { Package, Plus, LayoutGrid, List, Camera, ClipboardCheck } from 'lucide-react';
 import { APP_LOCALE, calendarDaysUntil } from '@smart/shared';
 import { useInventory, type InventoryItem } from '@/hooks/useInventory';
 import { useShoppingList } from '@/hooks/useShoppingList';
@@ -28,6 +28,7 @@ import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { DiscardDraftSchema,prepareDiscard,type DiscardDraft } from '@/services/stockDiscard';
 import { inZone, zoneFilterValue, zoneOptions } from '@/lib/stockZones';
 import { DEFAULT_STOCK_SORT, STOCK_SORTS, groupByLocation, isStockSort, sortLots, type StockSort } from '@/lib/stockOrder';
+import { hasReviewInProgress } from '@/lib/inventoryReview';
 const AddProductDialog = lazy(() => import('@/components/inventory/AddProductDialog'));
 
 interface CategoryDef {
@@ -299,6 +300,8 @@ export default function Inventory() {
     remember(result.command_id,'shopping'); setActionError(null); setMessage(describeShoppingChanges(result.shopping_changes));
   };
   const availableLots=stock.inventory.filter(item=>item.quantity>0).length;
+  // V11-05 E8: a review kept on this device is offered to resume; otherwise, one can start.
+  const reviewing = hasReviewInProgress(user.id);
   // V11-05 E5: quick steps leave together after a pause, one lot at a time (useStockSteps).
   const steps = useStockSteps({
     save: (id, quantity, version) => stock.updateInventoryItem(id, { quantity }, { expectedVersion:version, reportError:false }),
@@ -346,7 +349,7 @@ export default function Inventory() {
   };
   const listClass = view==='grid' ? 'kitchen-stock-grid' : 'kitchen-stock-list';
   return <div className={`culinary-page kitchen-page kitchen-stock-page${selecting ? ' is-selecting' : ''}`}>
-    <KitchenPageHeader title="Mon stock" description={stock.loading ? 'Chargement du stock…' : stock.error ? 'Le stock doit être relu. Les dernières informations restent consultables.' : <>{availableLots} {availableLots>1 ? 'lots disponibles':'lot disponible'} · Garde un œil sur ce qu’il reste, cuisine ce qui arrive à date.</>} actions={<Button className="min-h-11" onClick={()=>setQuickOpen(true)}><Plus className="h-4 w-4" aria-hidden="true"/>Ajouter</Button>}/>
+    <KitchenPageHeader title="Mon stock" description={stock.loading ? 'Chargement du stock…' : stock.error ? 'Le stock doit être relu. Les dernières informations restent consultables.' : <>{availableLots} {availableLots>1 ? 'lots disponibles':'lot disponible'} · Garde un œil sur ce qu’il reste, cuisine ce qui arrive à date.</>} actions={<>{!reviewing && <Button className="min-h-11" variant="outline" asChild><Link to="/pantry/inventory/review"><ClipboardCheck className="h-4 w-4" aria-hidden="true"/>Faire l’inventaire</Link></Button>}<Button className="min-h-11" onClick={()=>setQuickOpen(true)}><Plus className="h-4 w-4" aria-hidden="true"/>Ajouter</Button></>}/>
     <label className="kitchen-search">Rechercher un ingrédient<Input className="h-11" type="search" placeholder="Nom ou zone…" value={filters.search} onChange={e => updateFilters({ search:e.target.value })} /></label>
     <div className="kitchen-stock-tools"><div className="flex flex-wrap items-center gap-2" role="group" aria-label="État du stock">{[['available','Disponibles'],['soon','À utiliser bientôt'],['empty','Épuisés'],['all','Tous']].map(([status,label]) => <Button key={status} className="min-h-11" variant={filters.status===status ? 'default' : 'outline'} aria-pressed={filters.status===status} onClick={() => updateFilters({ status })}>{label}</Button>)}</div>
 <div className="flex flex-wrap justify-end gap-1" role="group" aria-label="Présentation du stock">{(['list','grid'] as const).map(mode => <Button key={mode} className="min-h-11" variant={view===mode ? 'secondary' : 'ghost'} aria-pressed={view===mode} onClick={() => { try { setLocalView(mode); void preferences.update({ stock_view:mode }).then(() => setLocalView(null)).catch(fail); } catch (failure) { fail(failure); } }}>{mode==='list' ? <List className="h-4 w-4 mr-2" aria-hidden="true" /> : <LayoutGrid className="h-4 w-4 mr-2" aria-hidden="true" />}{mode==='list' ? 'Liste' : 'Cartes'}</Button>)}<Button className="min-h-11" variant={selecting ? 'secondary' : 'ghost'} aria-pressed={selecting} disabled={!rows.length && !selecting} onClick={() => selecting ? endSelection() : setSelecting(true)}>Sélectionner</Button></div>
@@ -356,6 +359,7 @@ export default function Inventory() {
     <div className="flex flex-wrap items-end gap-2"><label className="text-sm flex-1 min-w-[140px]">Trier par<select className="culinary-select" value={sort} onChange={e => updateFilters({ sort:e.target.value as StockSort })}>{STOCK_SORTS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="min-h-11 flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={grouped} onChange={e => updateFilters({ grouped:e.target.checked })} />Regrouper par emplacement</label></div>
             <div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" onClick={() => setManualOpen(true)}>Fiche produit</Button><Button className="min-h-11" variant="outline" onClick={() => setScannerOpen(true)}><Camera className="h-4 w-4 mr-2" aria-hidden="true" />Scanner</Button><Button className="min-h-11" variant="ghost" asChild><Link to="/insights">Mes analyses</Link></Button></div>
     </div></details>
+    {reviewing && <div role="status" className="rounded-lg border p-3 space-y-2"><p>Un inventaire est en cours sur cet appareil.</p><Button className="min-h-11" variant="outline" asChild><Link to="/pantry/inventory/review">Reprendre l’inventaire</Link></Button></div>}
     {discard && <div role="status" className="rounded-lg border p-3 space-y-2"><p>{discard.stock_confirmed ? 'Stock confirmé, déclaration de perte à reprendre' : 'Déclaration de perte à reprendre'} : {discard.product_name}.</p><Button className="min-h-11" variant="outline" onClick={()=>setDiscardOpen(true)}>Reprendre la déclaration de perte</Button></div>}
     {(discardStorageError || discardRaw && !discard) && <p role="alert">{discardStorageError || 'La déclaration de perte enregistrée doit être vérifiée.'}</p>}
     {(stock.error || actionError || storageError) && <div role="alert" className="rounded-lg border border-destructive p-3 space-y-2"><p>{actionError || storageError || 'Impossible de relire le stock. Réessaie.'}</p><Button className="min-h-11" variant="outline" onClick={() => void stock.refetch()}>Actualiser le stock</Button></div>}

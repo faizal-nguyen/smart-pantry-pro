@@ -21,6 +21,7 @@ import NotFound from "./pages/NotFound";
 const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Inventory = lazy(() => import("./pages/Inventory"));
+const InventoryReviewPage = lazy(() => import("./pages/pantry/InventoryReviewPage"));
 const Recipes = lazy(() => import("./pages/Recipes"));
 const SmartShoppingList = lazy(() => import("./pages/SmartShoppingList"));
 const WeekShoppingPage = lazy(() => import("./pages/shopping/WeekShoppingPage"));
@@ -93,6 +94,8 @@ const protectedRoutes: RouteObject[] = [
 
   // Pantry
   { path: "/pantry/inventory", element: withSuspense(Inventory) },
+  // V11-05 E8: the whole stock reviewed, the segment open in the address.
+  { path: "/pantry/inventory/review", element: withSuspense(InventoryReviewPage) },
 
   // Kitchen
   { path: "/kitchen", element: withSuspense(KitchenDashboard) },

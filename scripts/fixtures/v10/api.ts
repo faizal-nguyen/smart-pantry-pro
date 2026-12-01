@@ -6,6 +6,7 @@ import {modelCatalog,modelReceipt,MODEL_CONVERSATION} from './models';
 import { applyMenuAddMissing, weekShoppingPreview } from './weekShopping';
 import { applyUpdateMenu } from './menuEdit';
 import { weekProposalFixture } from './weekProposal';
+import { applyReviewFixture, undoReviewLosses } from './inventoryReview';
 import { applyReconcileFixture, receiptFixture, receiptHistoryFixture, scanReceiptFixture, undoReconcileFixture } from './receipts';
 import {buildFoodGuidance} from '@smart/shared';
 
@@ -179,6 +180,8 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
         result.changes.push({ id:item.id,before_quantity:before,after_quantity:Number(lot.quantity),unit:String(lot.unit),stock_version:Number(lot.stock_version) });
       }
       result.affected_tables=['inventory'];
+    } else if (command.command_type==='review_inventory') {
+      applyReviewFixture(command,result,()=>{ throw new ApiError('Le stock a changé.',{ status:409,code:'CONFLICT' }); });
     } else if (command.command_type==='update_menu') {
       applyUpdateMenu(command,result,(code,message)=>{ throw new ApiError(message,{ status:409,code }); });
     } else if (command.command_type==='menu_add_missing') {
@@ -194,8 +197,10 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
         data.inventory=structuredClone(previous.inventory);data.shopping_list=structuredClone(previous.shopping);
         const original=results.get(command.payload.original_command_id);
         if (original?.command_type==='reconcile_receipt') undoReconcileFixture(original.receipt_scan_id);
+        // V11-05 E8: a review's losses go with its undo.
+        if (original?.command_type==='review_inventory') undoReviewLosses(command.payload.original_command_id);
         (data.meal_plan_entries ?? []).filter(row=>row.cooked_command_id===command.payload.original_command_id).forEach(row=>{ row.cooked_command_id=null; });
-        result.affected_tables=['inventory','shopping_list','cooking_journal'];
+        result.affected_tables=original?.command_type==='review_inventory' ? ['inventory','food_waste_events'] : ['inventory','shopping_list','cooking_journal'];
       }
     } else if (command.command_type==='shopping_add') {
       // Visual QA only: the oldest unchecked row in a convertible unit is topped up (D16); SQL rules are tested on PostgreSQL.
