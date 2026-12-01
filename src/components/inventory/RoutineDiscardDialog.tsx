@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
-export default function RoutineDiscardDialog({ open,onOpenChange,onSaved }: { open:boolean;onOpenChange:(open:boolean)=>void;onSaved:()=>void }) {
+/** onSaved: the command that wrote the loss, to undo it (null for a declaration finished by the former path). */
+export default function RoutineDiscardDialog({ open,onOpenChange,onSaved }: { open:boolean;onOpenChange:(open:boolean)=>void;onSaved:(commandId:string|null)=>void }) {
   const user=useAuthenticatedUser();
   const [raw,,storageError]=useOwnedValue<DiscardDraft|null>(user.id,'stock-discard',null);
   const parsed=DiscardDraftSchema.safeParse(raw), draft=parsed.success && parsed.data.owner===user.id ? parsed.data : null;
@@ -20,7 +21,7 @@ export default function RoutineDiscardDialog({ open,onOpenChange,onSaved }: { op
   };
   const submit=async()=>{
     if (busy || !draft) return;setBusy(true);setError(null);
-    try { await confirmDiscard(user.id);setDone(true);onSaved(); }
+    try { const { commandId }=await confirmDiscard(user.id);setDone(true);onSaved(commandId); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'La déclaration reste à vérifier.'); }
     finally { setBusy(false); }
   };

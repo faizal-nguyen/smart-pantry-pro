@@ -243,11 +243,13 @@ function categorizeProduct(rawCategory?: string | null, productName?: string | n
 }
 
 /** Kept per account; `sort` and `grouped` (V11-05 E5) may be missing from a filter an older version kept. */
-type UndoKind = 'stock'|'shopping'|'bulk';
+type UndoKind = 'stock'|'shopping'|'bulk'|'waste';
 const UNDO_TEXT: Record<UndoKind,{ action:string; done:string }> = {
   stock:{ action:'Annuler cette correction',done:'Correction annulée.' },
   shopping:{ action:'Annuler l’ajout aux courses',done:'Ajout aux courses annulé.' },
   bulk:{ action:'Annuler ces modifications',done:'Modifications annulées.' },
+  // V11-05 E8: a loss is undone with its stock.
+  waste:{ action:'Annuler cette perte',done:'Perte annulée : le stock est rétabli.' },
 };
 interface Filters { search:string; category:string; zone:string; status:string; sort?:StockSort; grouped?:boolean }
 export default function Inventory() {
@@ -373,7 +375,7 @@ export default function Inventory() {
       onOpenChange={value => { if (!value) setShoppingFor(null); }} onAdd={values => shopping(shoppingFor,values)} />}
     {sheet && <ProductSheet key={sheet.id} item={sheet} photoUrl={photos.get(sheet.product_id)} now={now} onClose={() => setSheet(null)} />}
     {editing && <QuickStockCorrection key={editing.id} item={editing} open onOpenChange={value => { if (!value) setEditing(null); }} onSave={save} />}
-    {discardOpen && <RoutineDiscardDialog open onOpenChange={setDiscardOpen} onSaved={()=>{ setMessage('Perte enregistrée, stock mis à jour.');setLastCommand(null);setActionError(null);void stock.refetch(); }} />}
+    {discardOpen && <RoutineDiscardDialog open onOpenChange={setDiscardOpen} onSaved={commandId=>{ setMessage('Perte enregistrée, stock mis à jour.');if (commandId) remember(commandId,'waste'); else setLastCommand(null);setActionError(null);void stock.refetch(); }} />}
     <Suspense fallback={<p role="status">Ouverture…</p>}>{manualOpen && <AddProductDialog open onOpenChange={setManualOpen} />}{scannerOpen && <AddProductDialog open startWithScanner onOpenChange={setScannerOpen} />}</Suspense>
   </div>;
 }
