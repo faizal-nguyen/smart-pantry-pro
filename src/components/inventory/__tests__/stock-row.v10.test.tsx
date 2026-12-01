@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import StockRow, { type StockRowProps } from '../StockRow';
 import type { InventoryItem } from '@/hooks/useInventory';
@@ -9,7 +10,7 @@ const lot = (extra: Partial<InventoryItem> = {}): InventoryItem => ({
   product: { id: 'p-1', name: 'Riz', category: 'epicerie', unit_type: 'paquet' }, ...extra,
 } as InventoryItem);
 const renderRow = (props: Partial<StockRowProps> = {}) => {
-  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn() };
+  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn(), onOpen: jest.fn() };
   const item = props.item ?? lot();
   render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={item.quantity} pending={false} {...handlers} {...props} /></ul></MemoryRouter>);
   return handlers;
@@ -72,4 +73,16 @@ test('a correction with no known outcome shows as such, steps wait, and it can b
   expect(screen.getByRole('button', { name: 'Ajouter 1 paquet à Riz' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Renvoyer la correction de Riz' }));
   expect(onRetry).toHaveBeenCalled();
+});
+
+// V11-05 E4: a marker for a lot without a date, the day it was opened, and the menu to mark it.
+test('a lot without a date shows its marker as an estimation; an opened lot its day; the menu marks or corrects the opening', async () => {
+  const hint = { from: '2026-12-05', to: '2026-12-07', start: { date: '2026-12-01', kind: 'stored' as const }, state: 'unopened' as const, place: 'fridge' as const,
+    duration: { min: 4, max: 6, unit: 'day' as const }, entry: null, source: null, version: 'conservation-guide-2026-12-01' };
+  const handlers = renderRow({ item: lot({ expiry_date: undefined, opened_at: '2026-11-28' }), hint });
+  expect(screen.getByText('Repère : du 05/12 au 07/12 · estimation')).toHaveAttribute('data-estimate', 'true');
+  expect(screen.getByText('Ouvert le 28/11')).toBeTruthy();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
+  await userEvent.setup().click(await screen.findByRole('menuitem', { name: 'Date d’ouverture…' }));
+  expect(handlers.onOpen).toHaveBeenCalled();
 });

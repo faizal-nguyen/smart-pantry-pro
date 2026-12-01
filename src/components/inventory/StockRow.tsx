@@ -39,6 +39,8 @@ export interface StockRowProps {
   /** « Déplacer… » and « Il n'en reste plus »: from the menu or a swipe, each opens its confirmation. */
   onMove: () => void;
   onEmpty: () => void;
+  /** V11-05 E4: « Marquer ouvert… », or the day of an opened lot to correct. */
+  onOpen: () => void;
 }
 
 const STEP_TEXT: Record<StockStep, string> = { minus: '−', plus: '+', half: 'La moitié', empty: 'Il n’en reste plus' };
@@ -58,7 +60,7 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
  * its confirmation, never validating by itself.
  */
 export default function StockRow({ item, now, heading: Heading = 'h2', hint, highlighted, photoUrl, quantity, pending, failed, onRetry, disabled,
-  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty }: StockRowProps) {
+  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty, onOpen }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
   const steps = stepsFor(quantity, unit);
@@ -123,6 +125,7 @@ export default function StockRow({ item, now, heading: Heading = 'h2', hint, hig
               <DropdownMenuItem className="min-h-11" onSelect={onSheet}>Voir la fiche</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={onShopping}>Ajouter aux courses</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={onMove}>Déplacer…</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onOpen}>{item.opened_at ? 'Date d’ouverture…' : 'Marquer ouvert…'}</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onEmpty}>Il n’en reste plus</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onDiscard}>Déclarer une perte</DropdownMenuItem>
             </DropdownMenuContent>

@@ -21,6 +21,10 @@ export interface ConservationSetting { opened_shelf_life_days: number | null; co
 export interface SettingDraft {
   isStaple: boolean;
   minimum: { quantity: number; unit: string } | null;
+  /** V11-05 E4: the account's own duration after opening (1 to 365 days); left out, the saved one is kept. */
+  openedDays?: number | null;
+  /** V11-05 E4: no conservation marker for this product; left out, the saved choice is kept. */
+  hidden?: boolean;
 }
 
 /** The setting was changed or created elsewhere since it was read: read it again before saving. */
@@ -32,7 +36,7 @@ export class SettingConflictError extends Error {
 }
 
 const COLUMNS = 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden';
-const MAX_QUANTITY = 100000, MAX_UNIT = 40;
+const MAX_QUANTITY = 100000, MAX_UNIT = 40, MAX_OPENED_DAYS = 365;
 const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 const REFUSALS: Record<string, string> = {
   '23503': 'Ce produit n’existe plus.',
@@ -59,6 +63,13 @@ function checkedMinimum(minimum: SettingDraft['minimum']): SettingDraft['minimum
   const unit = minimum.unit.trim();
   if (!unit || unit.length > MAX_UNIT) throw new Error('Indique l’unité du seuil, en 40 caractères au plus.');
   return { quantity: minimum.quantity, unit };
+}
+
+/** As the table's check: a whole number of days from 1 to 365, or none. */
+function checkedOpenedDays(days: number | null): number | null {
+  if (days === null) return null;
+  if (!Number.isInteger(days) || days < 1 || days > MAX_OPENED_DAYS) throw new Error('Indique une durée après ouverture de 1 à 365 jours, en jours entiers.');
+  return days;
 }
 
 /** The account's setting for the product (null without one); not available while the database lacks the table. */
@@ -94,17 +105,22 @@ export async function listConservationSettings(owner: string): Promise<Map<strin
  */
 export async function saveProductSetting(owner: string, productId: string, draft: SettingDraft, current: ProductSetting | null): Promise<ProductSetting | null> {
   const minimum = checkedMinimum(draft.minimum);
-  if (!draft.isStaple && !minimum && !current) return null;
+  // V11-05 E4: a draft that leaves the conservation settings out keeps the saved ones, never clears them.
+  const openedDays = checkedOpenedDays(draft.openedDays !== undefined ? draft.openedDays : current?.opened_shelf_life_days ?? null);
+  const hidden = draft.hidden ?? current?.conservation_hidden ?? false;
+  const empty = !draft.isStaple && !minimum && openedDays === null && !hidden;
+  if (empty && !current) return null;
   await requireOwner(owner);
   const table = () => supabase.from('pantry_product_settings');
-  if (!draft.isStaple && !minimum) {
+  if (empty) {
     const { data, error } = await table().delete().eq('user_id', owner).eq('product_id', productId)
       .eq('settings_version', current!.settings_version).select('product_id');
     if (error) throw refusal(error);
     if (!data?.length) throw new SettingConflictError();
     return null;
   }
-  const values = { is_staple: draft.isStaple, min_quantity: minimum?.quantity ?? null, min_unit: minimum?.unit ?? null };
+  const values = { is_staple: draft.isStaple, min_quantity: minimum?.quantity ?? null, min_unit: minimum?.unit ?? null,
+    opened_shelf_life_days: openedDays, conservation_hidden: hidden };
   if (!current) {
     const { data, error } = await table().insert({ user_id: owner, product_id: productId, ...values }).select(COLUMNS).single();
     if (error?.code === '23505') throw new SettingConflictError();

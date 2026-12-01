@@ -5,11 +5,13 @@ import UnitSelect from '@/components/shopping/UnitSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-interface Form { isStaple: boolean; quantity: string; unit: string }
+interface Form { isStaple: boolean; quantity: string; unit: string; openedDays: string; hidden: boolean }
 const formOf = (setting: ProductSetting | null, defaultUnit: string): Form => ({
   isStaple: setting?.is_staple ?? false,
   quantity: setting?.min_quantity != null ? String(setting.min_quantity) : '',
   unit: setting?.min_unit ?? defaultUnit,
+  openedDays: setting?.opened_shelf_life_days != null ? String(setting.opened_shelf_life_days) : '',
+  hidden: setting?.conservation_hidden === true,
 });
 
 /**
@@ -29,11 +31,14 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
     event.preventDefault();
     if (busy) return;
     setBusy(true); setError(null); setMessage('');
-    const typed = form.quantity.trim();
+    const typed = form.quantity.trim(), days = form.openedDays.trim();
     try {
       const saved = await setting.save({
         isStaple: form.isStaple,
         minimum: typed ? { quantity: Number(typed.replace(',', '.')), unit: form.unit } : null,
+        // V11-05 E4 (D3): the account's own duration after opening, and the marker hidden.
+        openedDays: days ? Number(days) : null,
+        hidden: form.hidden,
       });
       setDirty(false);
       setMessage(saved ? 'Réglage enregistré.' : 'Réglage retiré.');
@@ -63,6 +68,18 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
               <UnitSelect id={`min-unit-${productId}`} label="Unité du seuil" value={form.unit} disabled={busy} onChange={unit => patch({ unit })} />
             </div>
             <p className="text-xs text-muted-foreground">Quand il en manque, il est proposé dans « Mes courses ».</p>
+            <fieldset className="space-y-2">
+              <legend className="font-medium">Repère de conservation</legend>
+              <label className="block space-y-1">Ma durée après ouverture (jours, facultatif)
+                <Input className="h-11" inputMode="numeric" value={form.openedDays} disabled={busy} aria-describedby={`opened-days-help-${productId}`}
+                  onChange={event => patch({ openedDays: event.target.value })} />
+              </label>
+              <p id={`opened-days-help-${productId}`} className="text-xs text-muted-foreground">Pour un lot ouvert, ta durée remplace celle du référentiel.</p>
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" className="h-5 w-5" checked={form.hidden} disabled={busy} onChange={event => patch({ hidden: event.target.checked })} />
+                Masquer le repère pour ce produit
+              </label>
+            </fieldset>
             <Button type="submit" className="min-h-11" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer le réglage'}</Button>
           </form>
         )}

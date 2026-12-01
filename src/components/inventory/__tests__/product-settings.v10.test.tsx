@@ -37,7 +37,7 @@ test('a staple with a minimum is saved with its unit; a decimal comma is read', 
   fireEvent.click(staple());
   fireEvent.change(minimum(), { target: { value: '1,5' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: true, minimum: { quantity: 1.5, unit: 'kg' } }));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: true, minimum: { quantity: 1.5, unit: 'kg' }, openedDays: null, hidden: false }));
   expect((await screen.findByRole('status')).textContent).toBe('Réglage enregistré.');
 });
 
@@ -47,7 +47,7 @@ test('emptying the case and the minimum removes the setting', async () => {
   fireEvent.click(staple());
   fireEvent.change(minimum(), { target: { value: '  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: false, minimum: null }));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ isStaple: false, minimum: null, openedDays: null, hidden: false }));
   expect((await screen.findByRole('status')).textContent).toBe('Réglage retiré.');
 });
 
@@ -78,4 +78,17 @@ test('before the database has the settings, the section says so and offers nothi
   renderSection();
   expect(screen.getByText(/pas encore disponibles/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Enregistrer le réglage' })).toBeNull();
+});
+
+// V11-05 E4 (D3): the account's own duration after opening, and the marker hidden for this product.
+test('its own duration after opening and the marker hidden are shown and saved with the setting', async () => {
+  mockHook = { ...mockHook, setting: { ...SAVED, opened_shelf_life_days: 4, conservation_hidden: false } };
+  mockSave.mockResolvedValue({ ...SAVED, opened_shelf_life_days: 6, conservation_hidden: true, settings_version: 4 });
+  renderSection();
+  const days = screen.getByRole('textbox', { name: 'Ma durée après ouverture (jours, facultatif)' });
+  expect((days as HTMLInputElement).value).toBe('4');
+  fireEvent.change(days, { target: { value: '6' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Masquer le repère pour ce produit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ openedDays: 6, hidden: true })));
 });

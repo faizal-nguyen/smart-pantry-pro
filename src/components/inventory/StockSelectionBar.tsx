@@ -11,6 +11,8 @@ interface StockSelectionBarProps {
   onClear: () => void;
   onMove: () => void;
   onEmpty: () => void;
+  /** V11-05 E4: the chosen lots marked opened on a day. */
+  onOpen: () => void;
   onDone: () => void;
 }
 
@@ -18,7 +20,7 @@ interface StockSelectionBarProps {
  * V11-05 E5 — the bar of the stock's selection mode, kept in view like the shopping summary.
  * Its count is a status a screen reader announces as it changes.
  */
-export default function StockSelectionBar({ count, visible, onSelectAll, onClear, onMove, onEmpty, onDone }: StockSelectionBarProps) {
+export default function StockSelectionBar({ count, visible, onSelectAll, onClear, onMove, onEmpty, onOpen, onDone }: StockSelectionBarProps) {
   const tooMany = count > BULK_MAX;
   const ready = count > 0 && !tooMany;
   return (
@@ -28,6 +30,7 @@ export default function StockSelectionBar({ count, visible, onSelectAll, onClear
       <div className="flex flex-wrap gap-2">
         <Button className="min-h-11" disabled={!ready} onClick={onMove}>Déplacer…</Button>
         <Button className="min-h-11" variant="outline" disabled={!ready} onClick={onEmpty}>Marquer épuisés</Button>
+        <Button className="min-h-11" variant="outline" disabled={!ready} onClick={onOpen}>Marquer ouverts…</Button>
         {count < visible
           ? <Button className="min-h-11" variant="ghost" onClick={onSelectAll}>Tout sélectionner ({visible})</Button>
           : <Button className="min-h-11" variant="ghost" onClick={onClear}>Tout désélectionner</Button>}

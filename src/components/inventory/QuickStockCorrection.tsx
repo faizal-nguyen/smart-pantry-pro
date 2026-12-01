@@ -1,6 +1,6 @@
 import LotQualificationFields,{ type LotDateKind,type QuantityQuality } from './LotQualificationFields';
 import { useState, useEffect, useRef } from 'react';
-import type { StockCommand } from '@smart/shared';
+import { calendarDate, type StockCommand } from '@smart/shared';
 import { pendingIntent } from '@/services/stockCommands';
 import { InventoryItem } from '@/hooks/useInventory';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import LocationPicker from './LocationPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-interface Fields { quantity:string;unit:string;location:string;date:string;dateKind:LotDateKind;quality:QuantityQuality }
+/** `opened` (V11-05 E4): the day the lot was opened, empty for « pas encore ouvert »; a draft kept before E4 has none. */
+interface Fields { quantity:string;unit:string;location:string;date:string;dateKind:LotDateKind;quality:QuantityQuality;opened?:string }
 export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: { item:InventoryItem;open:boolean;onOpenChange:(value:boolean)=>void;onSave:(id:string,updates:Partial<InventoryItem>)=>Promise<void> }) {
   const user = useAuthenticatedUser();
-  const defaults:Fields = { quantity:String(item.quantity),unit:item.unit ?? item.product?.unit_type ?? '',location:item.location ?? '',date:item.expiry_date ?? '',dateKind:item.date_kind ?? 'unknown',quality:item.quantity_quality ?? 'unknown' };
+  const defaults:Fields = { quantity:String(item.quantity),unit:item.unit ?? item.product?.unit_type ?? '',location:item.location ?? '',date:item.expiry_date ?? '',dateKind:item.date_kind ?? 'unknown',quality:item.quantity_quality ?? 'unknown',opened:item.opened_at ?? '' };
   const [fields,setFields,storageError] = useOwnedValue(user.id,`correction:${item.id}`,defaults);
   const [busy,setBusy] = useState(false), [error,setError] = useState<string|null>(null);
   const [pending,setPending] = useState<StockCommand|null>(null), [loading,setLoading] = useState(true);
@@ -25,17 +26,19 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
       setPending(command);
       if (command?.command_type==='adjust_inventory') {
         const sent=command.payload.items.find(row=>row.id===item.id);
-        if (sent) setFields({ quantity:String(sent.quantity),unit:sent.unit,location:sent.location ?? '',date:sent.expiry_date ?? '',dateKind:sent.date_kind ?? 'unknown',quality:sent.quantity_quality ?? 'unknown' });
+        if (sent) setFields({ quantity:String(sent.quantity),unit:sent.unit,location:sent.location ?? '',date:sent.expiry_date ?? '',dateKind:sent.date_kind ?? 'unknown',quality:sent.quantity_quality ?? 'unknown',opened:sent.opened_at ?? item.opened_at ?? '' });
       }
     }).catch(failure=>{ if (active) setError((failure as Error).message); }).finally(()=>{ if (active) setLoading(false); });
     return()=>{ active=false; };
-  },[item.id,setFields]);
+  },[item.id,item.opened_at,setFields]);
   const patch = (value:Partial<Fields>) => { try { setFields({ ...fields,...value }); } catch (failure) { setError((failure as Error).message); } };
   const save = async () => {
     if (busy) return; const quantity = Number(fields.quantity.replace(',','.'));
     if (!fields.quantity.trim() || !Number.isFinite(quantity) || quantity<0 || !fields.unit.trim()) { setError('Indique une quantité positive ou nulle et son unité.'); return; }
+    const opened = fields.opened ?? item.opened_at ?? '';
+    if (opened && opened > (calendarDate() ?? '')) { setError('Un lot ne peut pas être ouvert dans le futur.'); return; }
     setBusy(true); setError(null);
-    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location.trim() || null,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}) }); onOpenChange(false); }
+    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location.trim() || null,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}),...(opened !== (item.opened_at ?? '') ? { opened_at:opened || null } : {}) }); onOpenChange(false); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Correction non confirmée.'); setPending(await pendingIntent(`inventory-adjust:${item.id}`).catch(()=>null)); }
     finally { setBusy(false); }
   };
@@ -50,6 +53,8 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
       <LocationPicker id={`zone-${item.id}`} label="Zone" value={fields.location} onChange={location => patch({ location:location ?? '' })} />
       <label className="block space-y-1">Date utile (facultative)<Input type="date" value={fields.date} onChange={e => patch({ date:e.target.value })} /></label>
       <LotQualificationFields dateKind={fields.dateKind ?? 'unknown'} quality={fields.quality ?? 'unknown'} onDateKind={dateKind=>patch({ dateKind })} onQuality={quality=>patch({ quality })} />
+      <label className="block space-y-1">Ouvert le (facultatif)<Input type="date" value={fields.opened ?? item.opened_at ?? ''} max={calendarDate() ?? undefined} onChange={e => patch({ opened:e.target.value })} /></label>
+      <p className="text-xs text-muted-foreground">Vide : pas encore ouvert. La date d’ouverture fait repartir le repère de conservation.</p>
       </div></details>
       </fieldset>
       {(error || storageError) && <p role="alert" className="text-destructive">{error || storageError}</p>}

@@ -43,11 +43,14 @@ export function undoReviewLosses(originalId: string): void {
   data.food_waste_events = (data.food_waste_events ?? []).filter(row => row.stock_command_id !== originalId);
 }
 
-const SCENE: ReadonlyArray<[string | null, ReadonlyArray<[string, number, string, number | null]>]> = [
-  ['Frigo', [['Beurre doux', 1, 'pièce', 6], ['Lait demi-écrémé', 0.75, 'l', 3], ['Yaourts nature', 4, 'pièce', 1], ['Crème fraîche épaisse', 20, 'cl', -1],
-    ['Comté 18 mois', 250, 'g', 12], ['Jambon blanc', 4, 'tranche', 2]]],
-  ['Congélateur', [['Petits pois', 600, 'g', 120], ['Filets de cabillaud', 2, 'pièce', 60], ['Épinards en branches', 1, 'kg', 90]]],
-  ['Placard', Array.from({ length: 24 }, (_, index): [string, number, string, number | null] =>
+// [name, quantity, unit, expiry (days from today), opened (days from today)]. V11-05 E4: lots without a date get a
+// conservation marker when their product is covered; two are opened.
+type SceneLot = [string, number, string, number | null, number?];
+const SCENE: ReadonlyArray<[string | null, ReadonlyArray<SceneLot>]> = [
+  ['Frigo', [['Beurre doux', 1, 'pièce', 6], ['Lait demi-écrémé', 0.75, 'l', 3], ['Yaourts nature', 4, 'pièce', null], ['Crème fraîche épaisse', 20, 'cl', -1],
+    ['Comté 18 mois', 250, 'g', null, -5], ['Jambon blanc', 4, 'tranche', null, -1]]],
+  ['Congélateur', [['Petits pois surgelés', 600, 'g', null], ['Filets de cabillaud', 2, 'pièce', null], ['Épinards en branches', 1, 'kg', 90]]],
+  ['Placard', Array.from({ length: 24 }, (_, index): SceneLot =>
     [['Pâtes', 'Riz basmati', 'Lentilles vertes', 'Farine', 'Sucre', 'Huile d’olive'][index % 6] + (index >= 6 ? ` (réserve ${Math.floor(index / 6)})` : ''),
       [500, 1, 500, 1, 750, 0.5][index % 6], ['g', 'kg', 'g', 'kg', 'g', 'l'][index % 6], index % 4 === 0 ? null : 30 + index * 9])],
   [null, [['Bocal de sauce tomate maison préparée dimanche avec les dernières tomates du jardin', 1, 'pièce', 4], ['Oignons', 3, 'pièce', null],
@@ -57,9 +60,10 @@ const SCENE: ReadonlyArray<[string | null, ReadonlyArray<[string, number, string
 /** About 40 lots over Frigo, Congélateur, Placard (24: two segments) and « À ranger ». */
 export function reviewSceneStock(baseProduct: Row, baseLot: Row): { products: Row[]; inventory: Row[] } {
   const day = (offset: number | null) => offset === null ? null : new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA');
-  const lots = SCENE.flatMap(([location, items]) => items.map(([name, quantity, unit, expiry]) => ({ location, name, quantity, unit, expiry })));
+  const lots = SCENE.flatMap(([location, items]) => items.map(([name, quantity, unit, expiry, opened]) => ({ location, name, quantity, unit, expiry, opened })));
   const products = lots.map((lot, index) => ({ ...baseProduct, id: crypto.randomUUID(), name: lot.name, normalized_name: `inventaire-${index}`, unit_type: lot.unit }));
   const inventory = lots.map((lot, index) => ({ ...baseLot, id: crypto.randomUUID(), user_id: OWNER, product_id: products[index].id, quantity: lot.quantity,
-    unit: lot.unit, location: lot.location, expiry_date: day(lot.expiry), stock_version: 0, created_at: '2026-11-20T10:00:00Z' }));
+    unit: lot.unit, location: lot.location, expiry_date: day(lot.expiry), stock_version: 0, created_at: '2026-11-20T10:00:00Z',
+    stored_since: day(-10), opened_at: day(lot.opened ?? null) }));
   return { products, inventory };
 }

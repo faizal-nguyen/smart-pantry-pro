@@ -348,7 +348,8 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       if (pending && pending.command_type !== 'adjust_inventory') throw new Error('L’action précédente reste à vérifier.');
       if (pending && (pending.payload.items[0].quantity !== (updates.quantity ?? item.quantity) || pending.payload.items[0].unit !== (updates.unit ?? item.unit ?? item.product?.unit_type ?? '') ||
         ('location' in updates && pending.payload.items[0].location !== updates.location) || ('expiry_date' in updates && pending.payload.items[0].expiry_date !== (updates.expiry_date || null)) ||
-        ('date_kind' in updates && pending.payload.items[0].date_kind!==updates.date_kind) || ('quantity_quality' in updates && pending.payload.items[0].quantity_quality!==updates.quantity_quality))) throw new Error('Réessayez la correction précédente avant de modifier sa saisie.');
+        ('date_kind' in updates && pending.payload.items[0].date_kind!==updates.date_kind) || ('quantity_quality' in updates && pending.payload.items[0].quantity_quality!==updates.quantity_quality) ||
+        ('opened_at' in updates && pending.payload.items[0].opened_at!==(updates.opened_at || null)))) throw new Error('Réessayez la correction précédente avant de modifier sa saisie.');
       const command = pending ?? await commandForIntent('adjust_inventory', intent, { items: [{
         id, quantity: updates.quantity ?? item.quantity,
         unit: updates.unit ?? item.unit ?? item.product?.unit_type ?? '',
@@ -357,6 +358,8 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
         ...(updates.expiry_date !== undefined ? { expiry_date: updates.expiry_date || null } : {}),
         ...(updates.date_kind!==undefined ? { date_kind:updates.date_kind } : {}),
         ...(updates.quantity_quality!==undefined ? { quantity_quality:updates.quantity_quality } : {}),
+        // V11-05 E4: the day the lot was opened, or null for « pas encore ouvert ».
+        ...(updates.opened_at!==undefined ? { opened_at:updates.opened_at || null } : {}),
       }] });
       const result = await executeStockCommand(command);
       await finishIntent(intent);
@@ -375,7 +378,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
    * version read. A response lost on the way is replayed as is; another edit waiting is settled
    * first and the user checks again, never run in place of the new one.
    */
-  const adjustLots = async (changes: Array<{ id: string; quantity?: number; location?: string | null; expected_version?: number }>) => {
+  const adjustLots = async (changes: Array<{ id: string; quantity?: number; location?: string | null; opened_at?: string | null; expected_version?: number }>) => {
     if (!changes.length) throw new Error('Sélectionne au moins un lot.');
     if (changes.length > 100) throw new Error('Réduis la sélection à 100 lots au plus.');
     // In id order, as the command treats them: the same edit always makes the same payload.
@@ -386,6 +389,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
         id: item.id, quantity: change.quantity ?? item.quantity, unit: item.unit ?? item.product?.unit_type ?? '',
         expected_version: change.expected_version ?? item.stock_version ?? 0,
         ...(change.location !== undefined ? { location: change.location } : {}),
+        ...(change.opened_at !== undefined ? { opened_at: change.opened_at } : {}),
       };
     });
     const intent = 'inventory-bulk';
