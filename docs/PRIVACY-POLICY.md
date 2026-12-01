@@ -1,6 +1,6 @@
 # Politique de confidentialité — Kitchen OS
 
-*Mise à jour le 30 novembre 2026. Cette politique décrit ce que fait réellement l'application à cette date ; elle remplace la version de janvier 2025.*
+*Mise à jour le 1er décembre 2026. Cette politique décrit ce que fait réellement l'application à cette date ; elle remplace la version de janvier 2025.*
 
 ## 1. Qui traite vos données
 
@@ -19,7 +19,7 @@ Le responsable du traitement de vos données est Kitchen OS, 2 rue Berthollet, 9
 
 - Votre stock : produits, quantités, dates, emplacements (ceux proposés et ceux que vous créez), photos de produits.
 - Vos réglages par produit : produit de base, quantité à garder au moins.
-- Vos recettes, vos favoris, vos menus de la semaine et vos listes de courses.
+- Vos recettes, vos favoris, vos menus de la semaine et vos listes de courses, avec le rayon et le prix estimé que vous donnez à une ligne, et l'ordre des rayons de votre magasin.
 - Les actions sur le stock et les courses (ajouts, consommations, rangements, annulations), conservées dans un historique pour pouvoir les vérifier et les annuler.
 - Les déclarations de pertes.
 - Les tickets de caisse que vous photographiez : les informations lues (magasin, date, total, lignes et prix) et les prix d'achat qui en sont tirés. La photo du ticket n'est pas conservée.

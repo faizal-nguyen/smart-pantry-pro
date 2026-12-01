@@ -1,6 +1,6 @@
 # PRP V11-05 — Stock facile à tenir et courses efficaces en magasin
 
-> Statut : en réalisation. E0, E1, E2, D15, E3 et E5 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026). D4, D6, D7 et D12 à D17 sont validées ; les autres décisions restent proposées.
+> Statut : en réalisation. E0, E1, E2, D15, E3, E5 et E6 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026 ; [E6](../../docs/implementations/V11-05-E6.md), 1er décembre 2026). D4, D6 à D9 et D12 à D17 sont validées ; les autres décisions restent proposées.
 > Date : 2026-11-22.
 > Relecture : Codex, 22 novembre 2026 ; constats vérifiés dans le code et intégrés.
 > Priorité : P0 pour E0 (nettoyage nocturne) ; P1 pour le contrat des écritures de la liste, les dates, les seuils et l'ergonomie du stock ; P1 pour le regroupement par rayon et l'agrégation ; P2 pour les équivalences d'unités, précédées d'une instruction.
@@ -101,8 +101,8 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D5 | Réassort | Suggestion du déficit jusqu'au seuil, acceptée, modifiée ou écartée ; aucune écriture sans geste | Ajout automatique sous le seuil | E7 |
 | D6 | Emplacements | **Validée le 30 novembre 2026.** Trois de base, Frigo, Congélateur et Placard (synonymes rattachés : réfrigérateur, frigidaire ; congélo, freezer), plus des personnalisés par compte ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) ; pendant la transition, le texte `location` fait foi et la base en dérive l'identifiant ; pas de renommage | Liste fermée ; ou bascule immédiate sur l'identifiant | E3 |
 | D7 | Pas rapides | **Validée le 30 novembre 2026.** « − » et « + » sur la ligne pour les unités de comptage et les conditionnements (paquet, pot, tube) ; pour masse et volume, « la moitié » et « il n'en reste plus » ([compte rendu E5](../../docs/implementations/V11-05-E5.md)) | Pas fixe de 1 quelle que soit l'unité | E5 |
-| D8 | Ordre des rayons | Un ordre par compte ; rayon déduit de la catégorie à défaut | Plans par magasin (`store_layouts`) | E6 |
-| D9 | Prix | Nouvelle colonne nullable `estimated_line_price` (prix de la ligne entière, vide = inconnu) ; `estimated_price` historique conservé, non réinterprété ; prix de ligne effacé et marqué « à revoir » si une fusion change la quantité | Réinterpréter `estimated_price`, documenté comme prix unitaire | E6 |
+| D8 | Ordre des rayons | **Validée le 30 novembre 2026.** Liste partagée de douze rayons, sans « Entrée » ni « Caisses » ; rayon déduit de la catégorie à défaut, sinon « Autres » ; un ordre par compte, réglé par « Monter » et « Descendre », et par glisser-déposer sur ordinateur ([compte rendu E6](../../docs/implementations/V11-05-E6.md)) | Plans par magasin (`store_layouts`) | E6 |
+| D9 | Prix | **Validée le 30 novembre 2026.** Nouvelle colonne nullable `estimated_line_price` (prix de la ligne entière, vide = inconnu) ; `estimated_price` historique conservé, non réinterprété ; prix de ligne effacé et marqué « à revoir » si une fusion ou une réduction change la quantité ; total des seuls prix connus des achats restants, suivi de « n articles sans prix » ([compte rendu E6](../../docs/implementations/V11-05-E6.md)) | Réinterpréter `estimated_price`, documenté comme prix unitaire | E6 |
 | D10 | Rachats fréquents | Dérivés des rangements effectifs : commandes `transfer_shopping` non annulées, une ligne d'achat comptée une fois même rangée de nouveau après annulation | Réutiliser `shopping_patterns` ; compter chaque `source_shopping` | E7 |
 | D11 | Équivalences d'unités | Conditionnement confirmé pour le produit exact seulement ; poids par pièce différé | Poids moyen, même saisi par l'utilisateur | Fin E9 |
 | D12 | Tables et fonctions orphelines | **Validée le 22 novembre 2026.** Suppression exécutée par V11-06 E8, après l'inventaire de V11-06 E0, une sauvegarde vérifiée et une liste arrêtée table par table par l'utilisateur ; dépendances SQL traitées avant (section 12) | Réutilisation partielle | E1 |
@@ -124,7 +124,7 @@ Les noms ci-dessous sont proposés ; aucune migration n'est créée par cette PR
 
 **Prix de ligne** — `shopping_list.estimated_line_price`, numérique nullable, positif ou nul, borné (D9).
 
-**Rayons** — liste partagée dans `packages/shared`, sans « Entrée » ni « Caisses », avec correspondance catégorie → rayon ; même liste en SQL, comparée par un test. L'ordre personnel est une colonne de `mobile_routine_preferences`, déjà lue par `useRoutinePreferences`.
+**Rayons** — liste partagée dans `packages/shared`, sans « Entrée » ni « Caisses », avec correspondance catégorie → rayon. **Écart validé le 30 novembre 2026** : pas de copie SQL de la liste. La base ne déduit ni ne contrôle le rayon : il est déduit à l'affichage, et `store_section` garde le texte choisi ([compte rendu E6](../../docs/implementations/V11-05-E6.md)). L'ordre personnel est une colonne de `mobile_routine_preferences`, déjà lue par `useRoutinePreferences`.
 
 **Référentiel de conservation** — module partagé versionné, sur le modèle de [food-guidance](../../packages/shared/src/food-guidance.ts) : pour chaque entrée la forme du produit, le type d'emplacement, l'état (non ouvert, ouvert), une plage de durée, le titre et l'adresse de la source, la date de relecture. **Ce référentiel reste à constituer** : cette PRP n'écrit aucune durée. Un produit non couvert n'affiche aucun repère.
 
