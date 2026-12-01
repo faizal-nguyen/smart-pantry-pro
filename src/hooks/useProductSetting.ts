@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingConflictError, readProductSetting, saveProductSetting, type ProductSetting, type SettingDraft } from '@/services/pantryProductSettings';
 import { useAuthenticatedUser } from './useAuthenticatedUser';
 import { shoppingSuggestionsKey } from './useShoppingSuggestions';
+import { conservationSettingsKey } from './useConservationSettings';
 
 /** V11-05 E3 — the account's setting for one product, saved on the version read; a conflict reads it again. */
 export function useProductSetting(productId: string) {
@@ -15,6 +16,8 @@ export function useProductSetting(productId: string) {
       client.setQueryData(key, { available: true, setting: saved });
       // V11-05 E7: the restock of « Mes courses » follows the settings.
       void client.invalidateQueries({ queryKey: shoppingSuggestionsKey(user.id) });
+      // V11-05 E4: and the conservation markers of « Mon stock ».
+      void client.invalidateQueries({ queryKey: conservationSettingsKey(user.id) });
       return saved;
     } catch (failure) {
       if (failure instanceof SettingConflictError) await client.invalidateQueries({ queryKey: key });

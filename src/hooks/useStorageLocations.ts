@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { baseStorageLocation, type StorageLocationKind } from '@smart/shared';
 import { createStorageLocation, deleteStorageLocation, listStorageLocations, type StorageLocation } from '@/services/storageLocations';
@@ -11,7 +12,8 @@ export function useStorageLocations() {
   const user = useAuthenticatedUser(), client = useQueryClient();
   const key = ['storage-locations', user.id];
   const query = useQuery({ queryKey: key, queryFn: () => listStorageLocations(user.id), staleTime: 60_000 });
-  const custom: StorageLocation[] = (query.data ?? []).filter(location => !baseStorageLocation(location.name));
+  // The same list while the locations are the same: the markers of « Mon stock » are computed from it (V11-05 E4).
+  const custom: StorageLocation[] = useMemo(() => (query.data ?? []).filter(location => !baseStorageLocation(location.name)), [query.data]);
   const create = async (text: string, kind: StorageLocationKind): Promise<string> => {
     const name = await createStorageLocation(user.id, text, kind);
     await client.invalidateQueries({ queryKey: key });
