@@ -253,7 +253,8 @@ interface Filters { search:string; category:string; zone:string; status:string; 
 export default function Inventory() {
   const user = useAuthenticatedUser(), [params] = useSearchParams();
   const now = useCalendarNow();
-  const stock = useInventory(), { addToShoppingList, shoppingList = [] } = useShoppingList(), preferences = useRoutinePreferences();
+  // notify:false — a refused add is said in the dialog, not again in a toast.
+  const stock = useInventory(), { addToShoppingList, shoppingList = [], loading:shoppingLoading, error:shoppingError } = useShoppingList({ notify:false }), preferences = useRoutinePreferences();
   // V11-05 E7: « Ajouter aux courses » asks the amount, the restock's deficit proposed.
   const [shoppingFor,setShoppingFor] = useState<InventoryItem|null>(null);
   const [filters,setFilters,storageError] = useOwnedValue<Filters>(user.id,'stock-filters',{ search:'',category:'all',zone:'all',status:'available',sort:DEFAULT_STOCK_SORT,grouped:false });
@@ -367,7 +368,8 @@ export default function Inventory() {
     </ul>}
     <QuickStockDialog open={quickOpen} onOpenChange={setQuickOpen} onSaved={() => { setMessage('Les ajouts confirmés sont dans le stock.'); void stock.refetch(); }} />
     {bulk && <BulkStockDialog key={bulk.action} action={bulk.action} lots={bulkLots} onConfirm={confirmBulk} onOpenChange={value => { if (!value) setBulk(null); }} />}
-    {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList} open
+    {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList}
+      listState={shoppingLoading ? 'loading' : shoppingError && !shoppingList.length ? 'error' : 'ready'} open
       onOpenChange={value => { if (!value) setShoppingFor(null); }} onAdd={values => shopping(shoppingFor,values)} />}
     {sheet && <ProductSheet key={sheet.id} item={sheet} photoUrl={photos.get(sheet.product_id)} now={now} onClose={() => setSheet(null)} />}
     {editing && <QuickStockCorrection key={editing.id} item={editing} open onOpenChange={value => { if (!value) setEditing(null); }} onSave={save} />}

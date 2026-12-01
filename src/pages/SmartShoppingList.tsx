@@ -88,11 +88,16 @@ export default function SmartShoppingList() {
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Action non confirmée.'); return false; }
     finally { running.current = false; setBusy(null); }
   };
-  // A suggestion is added on its product, with its origin; a refusal reads the suggestions again.
-  const addSuggestion = (item:SuggestionAdd) => run(`suggest:${item.productId}`,async () => {
-    try { await shopping.addToShoppingList({ productName:item.name,productId:item.productId,quantity:item.quantity,unit:item.unit,category:'' },item.origin); }
-    catch (failure) { void suggestions.refetch(); throw failure; }
-  });
+  // A suggestion is added on its product, with its origin; a refusal reads the suggestions again and is
+  // said on the proposal (null once confirmed).
+  const addSuggestion = async (item:SuggestionAdd):Promise<string|null> => {
+    let refusal:string|null = null;
+    const done = await run(`suggest:${item.productId}`,async () => {
+      try { await shopping.addToShoppingList({ productName:item.name,productId:item.productId,quantity:item.quantity,unit:item.unit,category:'' },item.origin); }
+      catch (failure) { refusal = failure instanceof Error ? failure.message : 'Ajout non confirmé.'; void suggestions.refetch(); throw failure; }
+    });
+    return done ? null : refusal ?? 'Une autre action est en cours : réessaie dans un instant.';
+  };
   // Until the user picks a unit, the one of the row already listed is proposed.
   const proposedUnit = form.unitChosen===true ? null : listedUnit(shopping.shoppingList,form.name);
   const unit = proposedUnit ?? form.unit;
@@ -145,7 +150,7 @@ export default function SmartShoppingList() {
 
     <div className="kitchen-shopping-layout"><div className="kitchen-shopping-work">
     <ShoppingSuggestions owner={user.id} status={suggestions.status} restock={suggestions.restock} frequent={suggestions.frequent}
-      candidates={suggestions.candidates} busy={!!busy} now={suggestions.now} onAdd={addSuggestion} onRetry={() => void suggestions.refetch()}
+      candidates={suggestions.candidates} busy={!!busy} now={suggestions.now} onAdd={addSuggestion} onRetry={() => void suggestions.refetch()} retrying={suggestions.retrying}
       fallbackFocusId="shopping-to-buy-title" />
     <label className="kitchen-search">Rechercher dans les courses<Input className="h-11" type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
     {shopping.loading ? <p role="status">Chargement des courses…</p> : shopping.error && !shopping.shoppingList.length ? null : <>

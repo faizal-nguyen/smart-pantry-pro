@@ -27,7 +27,7 @@ const PAGE = 1000;
 /** Ids per `in` filter: the address stays short. */
 const CHUNK = 100;
 const MISSING_TABLE = new Set(['PGRST205', '42P01']);
-const STORING_COLUMNS = 'command_id,created_at,delta,unit,shopping_id:source_shopping->id,product_id:source_shopping->product_id,'
+const STORING_COLUMNS = 'id,command_id,created_at,delta,unit,shopping_id:source_shopping->id,product_id:source_shopping->product_id,'
   + 'quantity:source_shopping->quantity,listed_unit:source_shopping->unit';
 
 class SuggestionReadError extends Error {
@@ -41,19 +41,30 @@ const SettingRow = z.object({
   product: z.object({ name: z.string(), unit_type: z.string().nullable() }).nullable(),
 });
 const LotRow = z.object({
-  product_id: z.string().uuid().nullable(), quantity: optionalAmount, unit: z.string().nullable(), expiry_date: z.string().nullable(),
+  id: z.union([z.string(), z.number()]), product_id: z.string().uuid().nullable(), quantity: optionalAmount, unit: z.string().nullable(), expiry_date: z.string().nullable(),
   date_kind: LotDateKindSchema.catch('unknown'), quantity_quality: LotQuantityQualitySchema.catch('unknown'), created_at: z.string().nullable(),
-  product: z.object({ unit_type: z.string().nullable() }).nullable(),
+  stock_version: z.number().nullable().optional(), product: z.object({ unit_type: z.string().nullable() }).nullable(),
 });
 const StoringRow = z.object({
-  command_id: z.string().uuid(), created_at: z.string(), delta: amount, unit: z.string().nullable(),
+  id: z.union([z.string(), z.number()]), command_id: z.string().uuid(), created_at: z.string(), delta: amount, unit: z.string().nullable(),
   shopping_id: z.string().uuid(), product_id: z.string().uuid(), quantity: optionalAmount, listed_unit: z.string().nullable().optional(),
 });
 const ProductRow = z.object({ id: z.string().uuid(), name: z.string(), unit_type: z.string().nullable() });
 
-/** Rows that do not read as expected are left out rather than counted wrong. */
+/** A storing that does not read as expected is left out: a frequent purchase is then only less likely. */
 function parsed<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, rows: unknown[] | null): T[] {
   return (rows ?? []).flatMap(row => { const result = schema.safeParse(row); return result.success ? [result.data] : []; });
+}
+
+/** A lot or a setting that does not read as expected fails the read: left out, it would make a false deficit. */
+function strict<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, rows: unknown[] | null): T[] {
+  return (rows ?? []).map(row => { const result = schema.safeParse(row); if (!result.success) throw new SuggestionReadError(); return result.data; });
+}
+
+/** Offset pages over a table that may grow meanwhile: a row read twice is kept once. */
+function once<T extends { id: string | number }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter(row => { const key = String(row.id); if (seen.has(key)) return false; seen.add(key); return true; });
 }
 
 const chunks = <T,>(values: T[]) => Array.from({ length: Math.ceil(values.length / CHUNK) }, (_, index) => values.slice(index * CHUNK, (index + 1) * CHUNK));
@@ -65,7 +76,7 @@ async function readSettings(owner: string): Promise<{ available: boolean; settin
     if (MISSING_TABLE.has(error.code ?? '')) return { available: false, settings: [] };
     throw new SuggestionReadError();
   }
-  return { available: true, settings: parsed(SettingRow, data).flatMap(row => row.product ? [{
+  return { available: true, settings: strict(SettingRow, data).flatMap(row => row.product ? [{
     product_id: row.product_id, product_name: row.product.name, unit_type: row.product.unit_type,
     is_staple: row.is_staple, min_quantity: row.min_quantity, min_unit: row.min_unit,
   }] : []) };
@@ -85,18 +96,19 @@ async function paged(read: (from: number, to: number) => PromiseLike<{ data: unk
 
 async function readLots(owner: string): Promise<SuggestionLot[]> {
   const rows = await paged((from, to) => supabase.from('inventory')
-    .select('product_id,quantity,unit,expiry_date,date_kind,quantity_quality,created_at,product:products(unit_type)', { count: 'exact' })
+    .select('id,product_id,quantity,unit,expiry_date,date_kind,quantity_quality,created_at,stock_version,product:products(unit_type)', { count: 'exact' })
     .eq('user_id', owner).order('id').range(from, to));
-  return parsed(LotRow, rows).flatMap(row => row.product_id && row.quantity != null ? [{
+  return once(strict(LotRow, rows)).flatMap(row => row.product_id && row.quantity != null ? [{
     product_id: row.product_id, quantity: row.quantity, unit: row.unit, unit_type: row.product?.unit_type ?? null,
     expiry_date: row.expiry_date, date_kind: row.date_kind, quantity_quality: row.quantity_quality, created_at: row.created_at,
+    stock_version: row.stock_version ?? null,
   }] : []);
 }
 
 async function readStorings(owner: string, since: string): Promise<StoringMovement[]> {
   const rows = await paged((from, to) => supabase.from('stock_movements').select(STORING_COLUMNS, { count: 'exact' })
     .eq('user_id', owner).not('source_shopping', 'is', null).gte('created_at', since).order('id').range(from, to));
-  return parsed(StoringRow, rows).map(row => ({
+  return once(parsed(StoringRow, rows)).map(row => ({
     command_id: row.command_id, shopping_id: row.shopping_id, product_id: row.product_id, created_at: row.created_at,
     quantity: row.quantity, unit: row.listed_unit ?? null, delta: row.delta, delta_unit: row.unit,
   }));

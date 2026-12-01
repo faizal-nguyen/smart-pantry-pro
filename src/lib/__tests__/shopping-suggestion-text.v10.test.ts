@@ -3,10 +3,11 @@ import type { RestockView } from '@/hooks/useShoppingSuggestions';
 
 const item = (extra: Partial<RestockView>): RestockView => ({
   productId: 'p', name: 'Riz', kind: 'deficit', quantity: 1, unit: 'kg', counted: 0, threshold: { quantity: 1, unit: 'kg' },
-  unverified: false, reason: null, expiredUseBy: 0, lastStoredAt: null, ...extra,
+  unverified: false, reason: null, expiredUseBy: 0, mark: 1, lastStoredAt: null, ...extra,
 });
 
-test('the reasons of a restock, in words', () => {
+test('the reasons of a restock, in words; the threshold with its unit', () => {
+  expect(restockReason(item({ counted: 0.25, quantity: 0.75 }))).toBe('Il en reste 0,25 kg sur 1 kg.');
   expect(restockReason(item({}))).toBe('Il n’en reste plus (à garder : 1 kg).');
   expect(restockReason(item({ kind: 'missing', threshold: null, counted: null }))).toBe('Il n’en reste plus.');
   expect(restockReason(item({ kind: 'verify', reason: 'past_date', quantity: null }))).toBe('Date dépassée : vérifie ce qu’il en reste dans ton stock.');
@@ -26,4 +27,7 @@ test('a frequent purchase says when it was last put away; « de » is elided bef
   expect(ofProduct('Œufs')).toBe('d’Œufs');
   expect(ofProduct('Huile')).toBe('d’Huile');
   expect(ofProduct('Lait')).toBe('de Lait');
+  // Review: no elision before « y », nor before an aspirated « h ».
+  expect(ofProduct('Yaourts')).toBe('de Yaourts');
+  expect(ofProduct('Haricots verts')).toBe('de Haricots verts');
 });
