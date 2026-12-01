@@ -160,7 +160,7 @@ L'hébergeur conserve aussi, dans ses journaux d'infrastructure, l'adresse IP et
 L'application ne pose aucun cookie et n'utilise aucun traceur publicitaire ni outil de mesure d'audience. Elle enregistre dans le stockage local de votre navigateur :
 
 - votre session de connexion (Supabase) ;
-- vos préférences d'affichage et de notification ;
+- vos préférences d'affichage et de notification, et les suggestions de courses que vous écartez ;
 - les saisies en cours : brouillons de recette, sessions de cuisine, contraintes alimentaires en attente de confirmation (y compris allergies et régimes), lien reçu par le partage, choix et retours en attente d'envoi ;
 - votre accord pour proposer l'import d'une recette copiée dans le presse-papiers : le presse-papiers n'est lu qu'après cet accord ;
 - des préférences de cuisine enregistrées sur l'appareil par d'anciennes versions de l'application.
