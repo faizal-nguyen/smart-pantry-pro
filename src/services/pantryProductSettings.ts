@@ -11,7 +11,13 @@ export interface ProductSetting {
   min_quantity: number | null;
   min_unit: string | null;
   settings_version: number;
+  /** V11-05 E4: the account's own duration after opening, in days (1 to 365). */
+  opened_shelf_life_days?: number | null;
+  /** V11-05 E4: no conservation marker for this product. */
+  conservation_hidden?: boolean;
 }
+/** V11-05 E4: what the conservation marker reads of a product's setting. */
+export interface ConservationSetting { opened_shelf_life_days: number | null; conservation_hidden: boolean }
 export interface SettingDraft {
   isStaple: boolean;
   minimum: { quantity: number; unit: string } | null;
@@ -25,7 +31,7 @@ export class SettingConflictError extends Error {
   }
 }
 
-const COLUMNS = 'is_staple,min_quantity,min_unit,settings_version';
+const COLUMNS = 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden';
 const MAX_QUANTITY = 100000, MAX_UNIT = 40;
 const MISSING_TABLE = new Set(['PGRST205', '42P01']);
 const REFUSALS: Record<string, string> = {
@@ -64,6 +70,22 @@ export async function readProductSetting(owner: string, productId: string): Prom
     throw new Error('Le réglage de ce produit ne peut pas être lu. Réessaie.');
   }
   return { available: true, setting: (data as ProductSetting | null) ?? null };
+}
+
+/**
+ * V11-05 E4 — the account's settings that change a conservation marker (its own duration after
+ * opening, or the marker hidden), by product; read once for « Mon stock ».
+ */
+export async function listConservationSettings(owner: string): Promise<Map<string, ConservationSetting>> {
+  const { data, error } = await supabase.from('pantry_product_settings').select('product_id,opened_shelf_life_days,conservation_hidden')
+    .eq('user_id', owner);
+  if (error) {
+    if (MISSING_TABLE.has(error.code ?? '')) return new Map();
+    throw new Error('Les réglages des produits ne peuvent pas être lus. Réessaie.');
+  }
+  const rows = (data ?? []) as Array<ConservationSetting & { product_id: string }>;
+  return new Map(rows.filter(row => row.opened_shelf_life_days != null || row.conservation_hidden)
+    .map(row => [row.product_id, { opened_shelf_life_days: row.opened_shelf_life_days ?? null, conservation_hidden: row.conservation_hidden === true }]));
 }
 
 /**

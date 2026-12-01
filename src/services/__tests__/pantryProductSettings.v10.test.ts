@@ -1,4 +1,4 @@
-import { SettingConflictError, readProductSetting, saveProductSetting } from '../pantryProductSettings';
+import { SettingConflictError, listConservationSettings, readProductSetting, saveProductSetting } from '../pantryProductSettings';
 
 const OWNER = '00000000-0000-4000-8000-000000000001';
 const RICE = '10000000-0000-4000-8000-000000000001';
@@ -21,7 +21,7 @@ beforeEach(() => { mockCalls.length = 0; mockSession = OWNER; mockResults = []; 
 test('the setting of one product is read for this account; a database without the table says so', async () => {
   mockResults = [{ data: SAVED, error: null }];
   await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: true, setting: SAVED });
-  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['select', 'is_staple,min_quantity,min_unit,settings_version'],
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['select', 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden'],
     ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['maybeSingle']]);
   mockResults = [{ data: null, error: null }];
   await expect(readProductSetting(OWNER, RICE)).resolves.toEqual({ available: true, setting: null });
@@ -37,7 +37,7 @@ test('a first setting is inserted with the three setting columns only, its unit 
     .resolves.toEqual({ ...SAVED, settings_version: 0 });
   expect(mockCalls).toEqual([['from', 'pantry_product_settings'],
     ['insert', { user_id: OWNER, product_id: RICE, is_staple: true, min_quantity: 2, min_unit: 'paquet' }],
-    ['select', 'is_staple,min_quantity,min_unit,settings_version'], ['single']]);
+    ['select', 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden'], ['single']]);
 });
 
 test('a change is written on the version read; a change made elsewhere is a conflict, never overwritten', async () => {
@@ -45,7 +45,7 @@ test('a change is written on the version read; a change made elsewhere is a conf
   await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 3, unit: 'paquet' } }, SAVED))
     .resolves.toEqual({ ...SAVED, min_quantity: 3, settings_version: 4 });
   expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['update', { is_staple: true, min_quantity: 3, min_unit: 'paquet' }],
-    ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['eq', 'settings_version', 3], ['select', 'is_staple,min_quantity,min_unit,settings_version']]);
+    ['eq', 'user_id', OWNER], ['eq', 'product_id', RICE], ['eq', 'settings_version', 3], ['select', 'is_staple,min_quantity,min_unit,settings_version,opened_shelf_life_days,conservation_hidden']]);
   mockResults = [{ data: [], error: null }];
   await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: { quantity: 1, unit: 'kg' } }, SAVED)).rejects.toBeInstanceOf(SettingConflictError);
   mockResults = [{ error: { code: '23505', message: 'duplicate key' } }];
@@ -82,4 +82,20 @@ test('a refused write says why, never with the raw database message; another acc
   mockSession = '00000000-0000-4000-8000-000000000002';
   await expect(saveProductSetting(OWNER, RICE, { isStaple: true, minimum: null }, null)).rejects.toThrow('Reconnecte-toi');
   expect(mockCalls).toEqual([]);
+});
+
+// V11-05 E4: the settings that change a conservation marker, read once for « Mon stock ».
+test('the settings that change a marker, by product: an own duration after opening, or the marker hidden; none without the table', async () => {
+  mockResults = [{ data: [
+    { product_id: 'milk', opened_shelf_life_days: 4, conservation_hidden: false },
+    { product_id: 'cream', opened_shelf_life_days: null, conservation_hidden: true },
+    { product_id: 'rice', opened_shelf_life_days: null, conservation_hidden: false },
+  ], error: null }];
+  const settings = await listConservationSettings(OWNER);
+  expect([...settings]).toEqual([['milk', { opened_shelf_life_days: 4, conservation_hidden: false }], ['cream', { opened_shelf_life_days: null, conservation_hidden: true }]]);
+  expect(mockCalls).toEqual([['from', 'pantry_product_settings'], ['select', 'product_id,opened_shelf_life_days,conservation_hidden'], ['eq', 'user_id', OWNER]]);
+  mockResults = [{ error: { code: 'PGRST205', message: 'table not found' } }];
+  await expect(listConservationSettings(OWNER)).resolves.toEqual(new Map());
+  mockResults = [{ error: { code: '42501', message: 'raw' } }];
+  await expect(listConservationSettings(OWNER)).rejects.toThrow('Les réglages des produits ne peuvent pas être lus. Réessaie.');
 });

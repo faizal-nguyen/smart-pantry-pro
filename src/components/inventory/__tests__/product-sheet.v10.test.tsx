@@ -61,3 +61,21 @@ test('the stock avatar shows the kept photo, falls back to the parcel icon, and 
   fireEvent.click(screen.getByRole('button', { name: 'Voir la fiche de Mayonnaise Kewpie' }));
   expect(open).toHaveBeenCalled();
 });
+
+// V11-05 E4: the marker in full, with its source, and the way to write the date of the pack.
+test('the conservation marker in full: its range, where it starts, its source, and « Saisir la date de l’emballage »', () => {
+  const onEditDate = jest.fn();
+  const hint = { from: '2026-11-22', to: '2026-12-06', start: { date: '2026-11-01', kind: 'stored' as const }, state: 'unopened' as const, place: 'fridge' as const,
+    duration: { min: 3, max: 5, unit: 'week' as const }, entry: { id: 'eggs', label: 'Œufs' }, version: 'conservation-guide-2026-12-01',
+    source: { title: 'FoodSafety.gov — Cold Food Storage Chart', url: 'https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts', line: 'Eggs, raw eggs in shell : réfrigérateur 3 à 5 semaines' } };
+  render(<ProductSheet now={NOW} onClose={jest.fn()} onEditDate={onEditDate} hint={hint} item={{ ...lot({ name: 'Œufs frais' }), expiry_date: undefined, opened_at: '2026-11-03' }} />);
+  expect(screen.getByText('Non renseignée (repère ci-dessous)')).toBeInTheDocument();
+  expect(screen.getByText('03/11/2026')).toBeInTheDocument();
+  const section = screen.getByRole('region', { name: 'Repère de conservation' });
+  expect(section).toHaveTextContent('Repère : du 22/11 au 06/12 · estimation');
+  expect(section).toHaveTextContent('Estimation depuis son rangement ici le 01/11/2026 : 3 à 5 semaines au réfrigérateur.');
+  expect(screen.getByRole('link', { name: 'FoodSafety.gov — Cold Food Storage Chart' })).toHaveAttribute('href', hint.source.url);
+  expect(section).toHaveTextContent('Ce repère est une estimation : il ne certifie pas l’état du lot. L’étiquette prime.');
+  fireEvent.click(screen.getByRole('button', { name: 'Saisir la date de l’emballage' }));
+  expect(onEditDate).toHaveBeenCalled();
+});

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ChefHat, MoreHorizontal, Pencil } from 'lucide-react';
-import { calendarDaysUntil, formatNumber, pantryDateLabel } from '@smart/shared';
+import { formatNumber, pantryDateLabel, type ConservationHint } from '@smart/shared';
+import { isUseSoon } from '@/lib/stockOrder';
+import { hintLabel, openedLabel } from '@/lib/conservationText';
 import type { InventoryItem } from '@/hooks/useInventory';
 import { stepsFor, type StockStep } from '@/lib/stockSteps';
 import { SWIPE_REVEAL_PX, useSwipeReveal } from '@/hooks/useSwipeReveal';
@@ -14,6 +16,8 @@ export interface StockRowProps {
   now: Date;
   /** h3 under a location's heading when the stock is grouped. */
   heading?: 'h2' | 'h3';
+  /** V11-05 E4: the conservation marker of a lot without a date (an estimation), if any. */
+  hint?: ConservationHint | null;
   highlighted?: boolean;
   photoUrl?: string;
   /** The quantity to show: the one stepped to while the correction waits, or the lot's. */
@@ -53,7 +57,7 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
  * swipe to the left reveals « Il n'en reste plus » and « Déplacer », also in the menu; each opens
  * its confirmation, never validating by itself.
  */
-export default function StockRow({ item, now, heading: Heading = 'h2', highlighted, photoUrl, quantity, pending, failed, onRetry, disabled,
+export default function StockRow({ item, now, heading: Heading = 'h2', hint, highlighted, photoUrl, quantity, pending, failed, onRetry, disabled,
   selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
@@ -94,7 +98,10 @@ export default function StockRow({ item, now, heading: Heading = 'h2', highlight
             {failed && <Button type="button" variant="outline" className="mt-1 min-h-11" aria-label={`Renvoyer la correction de ${name}`} onClick={onRetry}>Renvoyer</Button>}
             <p className="text-sm text-muted-foreground">{item.location || 'Zone non renseignée'}</p>
             {item.notes?.trim() && <p className="whitespace-pre-wrap break-words text-sm">{item.notes}</p>}
-            <p className="kitchen-stock-date" data-soon={item.quantity > 0 && (calendarDaysUntil(item.expiry_date, now) ?? Infinity) <= 7}>{pantryDateLabel(item.expiry_date, now)}</p>
+            {item.expiry_date || !hint
+              ? <p className="kitchen-stock-date" data-soon={isUseSoon(item, now)}>{pantryDateLabel(item.expiry_date, now)}</p>
+              : <p className="kitchen-stock-date" data-estimate="true" data-soon={isUseSoon(item, now, hint.from)}>{hintLabel(hint, now)}</p>}
+            {item.opened_at && <p className="kitchen-stock-date">{openedLabel(item.opened_at, now)}</p>}
           </div>
         </div>
         <Button variant="outline" className="min-h-11 shrink-0" aria-label={`Corriger ${name}`} onClick={onEdit}><Pencil className="h-4 w-4 mr-2" aria-hidden="true" />Corriger</Button>

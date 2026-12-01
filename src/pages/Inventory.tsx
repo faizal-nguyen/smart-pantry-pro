@@ -2,7 +2,7 @@ import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Package, Plus, LayoutGrid, List, Camera, ClipboardCheck } from 'lucide-react';
-import { APP_LOCALE, calendarDaysUntil } from '@smart/shared';
+import { APP_LOCALE, conservationHint, type ConservationHint } from '@smart/shared';
 import { useInventory, type InventoryItem } from '@/hooks/useInventory';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
@@ -27,7 +27,10 @@ import { useStockSteps } from '@/hooks/useStockSteps';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { DiscardDraftSchema,prepareDiscard,type DiscardDraft } from '@/services/stockDiscard';
 import { inZone, zoneFilterValue, zoneOptions } from '@/lib/stockZones';
-import { DEFAULT_STOCK_SORT, STOCK_SORTS, groupByLocation, isStockSort, sortLots, type StockSort } from '@/lib/stockOrder';
+import { DEFAULT_STOCK_SORT, STOCK_SORTS, groupByLocation, isStockSort, isUseSoon, sortLots, type StockSort } from '@/lib/stockOrder';
+import { lotLocationKind } from '@/lib/stockConservation';
+import { useStorageLocations } from '@/hooks/useStorageLocations';
+import { useConservationSettings } from '@/hooks/useConservationSettings';
 import { hasReviewInProgress } from '@/lib/inventoryReview';
 const AddProductDialog = lazy(() => import('@/components/inventory/AddProductDialog'));
 
@@ -274,20 +277,33 @@ export default function Inventory() {
   const [discardOpen,setDiscardOpen] = useState(false);
   const [sheet,setSheet] = useState<InventoryItem|null>(null);
   const photos = useProductPhotos(stock.inventory.map(item => item.product_id));
+  // V11-05 E4 (D1, D2): the conservation marker of each lot without a date, an estimation; it orders
+  // « À utiliser en premier » and fills « À utiliser bientôt », never written as a date.
+  const { custom } = useStorageLocations(), conservation = useConservationSettings();
+  const hints = useMemo(() => {
+    const found = new Map<string, ConservationHint>();
+    if (!conservation.ready) return found;
+    for (const item of stock.inventory) {
+      if (!(item.quantity > 0)) continue;
+      const hint = conservationHint(item, { locationKind: lotLocationKind(item.location, custom), settings: conservation.settings.get(item.product_id) });
+      if (hint) found.set(item.id, hint);
+    }
+    return found;
+  }, [stock.inventory, custom, conservation.ready, conservation.settings]);
   const [discardRaw,,discardStorageError] = useOwnedValue<DiscardDraft|null>(user.id,'stock-discard',null);
   const discardParsed = DiscardDraftSchema.safeParse(discardRaw);
   const discard = discardParsed.success && discardParsed.data.owner===user.id ? discardParsed.data : null;
   const fail = (failure:unknown) => setActionError(failure instanceof Error ? failure.message : 'Action non confirmée.');
   const updateFilters = (patch:Partial<Filters>) => { try { setFilters({ ...filters,...patch }); } catch (failure) { fail(failure); } };
   const rows = useMemo(() => sortLots(stock.inventory.filter(item => {
-    const name = item.product?.name ?? 'Produit', days = calendarDaysUntil(item.expiry_date,now);
+    const name = item.product?.name ?? 'Produit';
     return (!filters.search || `${name} ${item.location ?? ''}`.toLocaleLowerCase(APP_LOCALE).includes(filters.search.toLocaleLowerCase(APP_LOCALE)))
       && (filters.category === 'all' || categorizeProduct(item.product?.category,name) === filters.category)
       && inZone(item.location,filters.zone)
       && (filters.status !== 'available' || item.quantity>0)
-      && (filters.status !== 'soon' || item.quantity>0 && days != null && days<=7)
+      && (filters.status !== 'soon' || isUseSoon(item,now,hints.get(item.id)?.from))
       && (filters.status !== 'empty' || item.quantity===0);
-  }),sort,now),[stock.inventory,filters,now,sort]);
+  }),sort,now,item => hints.get(item.id)?.from ?? null),[stock.inventory,filters,now,sort,hints]);
   const categoryChips = CATEGORY_DEFS.filter(category => stock.inventory.some(item => categorizeProduct(item.product?.category,item.product?.name)===category.key));
   const save = async (id:string,updates:Partial<InventoryItem>) => {
     const result = await stock.updateInventoryItem(id,updates);
@@ -317,7 +333,7 @@ export default function Inventory() {
   const afterSteps = (action:() => void) => { void steps.flush().then(action); };
   const statusRef = useRef<HTMLDivElement>(null);
   /** One lot; its name is a level-3 heading under its location's heading when grouped. */
-  const renderRow = (item:InventoryItem,heading:'h2'|'h3'='h2') => <StockRow key={item.id} item={item} now={now} heading={heading}
+  const renderRow = (item:InventoryItem,heading:'h2'|'h3'='h2') => <StockRow key={item.id} item={item} now={now} heading={heading} hint={hints.get(item.id) ?? null}
     highlighted={params.get('product')===item.id} photoUrl={photos.get(item.product_id)} quantity={steps.shown(item)} pending={steps.isPending(item.id)}
     failed={steps.isFailed(item.id)} onRetry={() => steps.retry(item.id)}
     disabled={undoing} selecting={selecting} selected={selected.has(item.id)} onSelect={value => setSelected(current => { const next = new Set(current); if (value) next.add(item.id); else next.delete(item.id); return next; })}
@@ -377,7 +393,8 @@ export default function Inventory() {
     {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList}
       listState={shoppingLoading ? 'loading' : shoppingError && !shoppingList.length ? 'error' : 'ready'} open
       onOpenChange={value => { if (!value) setShoppingFor(null); }} onAdd={values => shopping(shoppingFor,values)} />}
-    {sheet && <ProductSheet key={sheet.id} item={sheet} photoUrl={photos.get(sheet.product_id)} now={now} onClose={() => setSheet(null)} />}
+    {sheet && <ProductSheet key={sheet.id} item={sheet} photoUrl={photos.get(sheet.product_id)} now={now} hint={hints.get(sheet.id) ?? null}
+      onClose={() => setSheet(null)} onEditDate={() => { const lot=sheet; setSheet(null); afterSteps(() => setEditing(fresh(lot))); }} />}
     {editing && <QuickStockCorrection key={editing.id} item={editing} open onOpenChange={value => { if (!value) setEditing(null); }} onSave={save} />}
     {discardOpen && <RoutineDiscardDialog open onOpenChange={setDiscardOpen} onSaved={commandId=>{ setMessage('Perte enregistrée, stock mis à jour.');if (commandId) remember(commandId,'waste'); else setLastCommand(null);setActionError(null);void stock.refetch(); }} />}
     <Suspense fallback={<p role="status">Ouverture…</p>}>{manualOpen && <AddProductDialog open onOpenChange={setManualOpen} />}{scannerOpen && <AddProductDialog open startWithScanner onOpenChange={setScannerOpen} />}</Suspense>

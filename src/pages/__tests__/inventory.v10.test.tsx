@@ -30,6 +30,8 @@ jest.mock('@/hooks/useRoutinePreferences', () => ({ useRoutinePreferences: () =>
 jest.mock('@/hooks/useCalendarNow', () => ({ useCalendarNow: () => new Date('2026-11-30T10:00:00+01:00') }));
 jest.mock('@/hooks/useProductPhotos', () => ({ useProductPhotos: () => new Map() }));
 jest.mock('@/hooks/useStorageLocations', () => ({ useStorageLocations: () => ({ custom: [], available: true, create: jest.fn() }) }));
+const mockConservation = { ready: true, settings: new Map<string, { opened_shelf_life_days: number | null; conservation_hidden: boolean }>() };
+jest.mock('@/hooks/useConservationSettings', () => ({ useConservationSettings: () => mockConservation }));
 jest.mock('@/services/stockCommands', () => ({ undoStockCommand: jest.fn().mockResolvedValue({}), pendingIntent: jest.fn().mockResolvedValue(null) }));
 jest.mock('@/services/stockDiscard', () => ({ DiscardDraftSchema: { safeParse: () => ({ success: false }) }, prepareDiscard: jest.fn() }));
 // Dialogs not opened here; their modules pull the Supabase client.
@@ -39,7 +41,7 @@ jest.mock('@/components/inventory/RoutineDiscardDialog', () => ({ __esModule: tr
 jest.mock('@/components/inventory/ProductSheet', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/inventory/ProduceReviewPanel', () => ({ __esModule: true, default: () => null }));
 
-beforeEach(() => { localStorage.clear(); jest.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); jest.clearAllMocks(); mockConservation.ready = true; mockConservation.settings = new Map(); });
 afterEach(() => { jest.useRealTimers(); });
 const renderPage = () => render(<MemoryRouter><Inventory /></MemoryRouter>);
 const lotNames = () => screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
@@ -170,4 +172,28 @@ test('« Faire l’inventaire » opens the review; a review kept on this device 
   expect(screen.getByText('Un inventaire est en cours sur cet appareil.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Reprendre l’inventaire' }).getAttribute('href')).toBe('/pantry/inventory/review');
   expect(screen.queryByRole('link', { name: 'Faire l’inventaire' })).toBeNull();
+});
+
+// V11-05 E4: the conservation marker of a lot without a date, an estimation (D1, D2).
+describe('a lot without a date shows its conservation marker', () => {
+  const eggs = { ...lot('oeufs', 'Œufs frais', 6, 'pièce', null, 'Frigo'), stored_since: '2026-11-01' };
+  const withEggs = (run: () => void) => { const saved = stock.inventory; stock.inventory = [...LOTS, eggs]; try { run(); } finally { stock.inventory = saved; } };
+  test('as an estimation, first to use from the start of its range, and in « À utiliser bientôt »', () => withEggs(() => {
+    renderPage();
+    expect(screen.getByText('Repère : du 22/11 au 06/12 · estimation')).toHaveAttribute('data-estimate', 'true');
+    expect(lotNames()).toEqual(['Œufs frais', 'Beurre', 'Farine', 'Riz', 'Lentilles']);
+    fireEvent.click(screen.getByRole('button', { name: 'À utiliser bientôt' }));
+    expect(lotNames()).toEqual(['Œufs frais', 'Beurre']);
+  }));
+  test('none for a product whose marker is hidden, nor before the settings are read', () => withEggs(() => {
+    mockConservation.settings = new Map([['p-oeufs', { opened_shelf_life_days: null, conservation_hidden: true }]]);
+    const first = renderPage();
+    expect(screen.queryByText(/Repère/)).toBeNull();
+    expect(lotNames().slice(-1)).toEqual(['Œufs frais']);
+    first.unmount();
+    mockConservation.settings = new Map();
+    mockConservation.ready = false;
+    renderPage();
+    expect(screen.queryByText(/Repère/)).toBeNull();
+  }));
 });
