@@ -138,6 +138,11 @@ export function convertQuantity(quantity: number, from: string | null | undefine
   return Math.round(quantity * source.factor / target.factor * 1e9) / 1e9;
 }
 
+/** convertQuantity, or null when the units do not convert (or the quantity is not one): never throws. */
+export function convertQuantityOrNull(quantity: number, from: string | null | undefined, to: string | null | undefined): number | null {
+  try { return convertQuantity(quantity, from, to); } catch { return null; }
+}
+
 export interface StockIngredient {
   ingredient_name: string;
   quantity?: number | null;
