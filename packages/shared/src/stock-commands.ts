@@ -40,8 +40,31 @@ export const RECEIPT_COMMANDS_CAPABILITY = 7;
 export const LINE_PRICE_CAPABILITY = 8;
 /** The bound of a price on the list, as the database's check. */
 export const SHOPPING_PRICE_MAX = 100000;
+/** V11-05 E8: review_inventory (the inventory review, and a loss written with its stock). */
+export const REVIEW_INVENTORY_CAPABILITY = 9;
+/** The lots of one review_inventory, as the database bounds them; the interface sends segments of 20. */
+export const REVIEW_INVENTORY_MAX = 100;
+/** The reasons of a loss, as food_waste_events checks them. */
+export const WasteReasonSchema = z.enum(['expired', 'spoiled', 'leftover', 'other']);
+export type WasteReason = z.infer<typeof WasteReasonSchema>;
 
 const shoppingRow = { id: z.string().uuid(), expected_version: version };
+/** V11-05 E8: a lot of an inventory segment, on its version; a location only for a lot kept or set. */
+const reviewLot = { id: z.string().uuid(), expected_version: version };
+const reviewLocation = z.string().max(100).regex(/\S/);
+const reviewItem = z.discriminatedUnion('action', [
+  z.object({ ...reviewLot, action: z.literal('keep'), location: reviewLocation.optional() }).strict(),
+  z.object({ ...reviewLot, action: z.literal('set_quantity'), quantity: z.number().finite().nonnegative().max(1e9),
+    unit: z.string().trim().min(1).max(40), location: reviewLocation.optional() }).strict(),
+  z.object({ ...reviewLot, action: z.literal('consumed') }).strict(),
+  z.object({ ...reviewLot, action: z.literal('waste'), quantity: positiveQuantity.optional(), unit: z.string().trim().min(1).max(40).optional(),
+    whole_lot: z.literal(true).optional(), reason: WasteReasonSchema,
+    cost: z.number().finite().nonnegative().max(SHOPPING_PRICE_MAX).nullable().optional(), notes: z.string().max(500).nullable().optional() }).strict(),
+]);
+type ReviewItem = z.infer<typeof reviewItem>;
+/** A loss names its amount with its unit, or the whole lot: never both, never neither. */
+const wasteAmount = (item: ReviewItem) => item.action !== 'waste'
+  || (item.whole_lot === true ? item.quantity === undefined && item.unit === undefined : item.quantity !== undefined && item.unit !== undefined);
 /** V11-01 E3: an operation of update_menu, against the version of the meals it touches (null: an empty slot). */
 const menuMealType = z.enum(['breakfast', 'lunch', 'dinner', 'snack']);
 const menuServings = z.number().int().min(1).max(100);
@@ -114,6 +137,9 @@ export const StockCommandSchema = z.discriminatedUnion('command_type', [
     date_kind:LotDateKindSchema.optional(),quantity_quality:LotQuantityQualitySchema.optional(),
   }).strict()) }).strict()),
   command('undo_stock', z.object({ original_command_id: z.string().uuid() }).strict()),
+  command('review_inventory', z.object({ items: z.array(reviewItem).min(1).max(REVIEW_INVENTORY_MAX) }).strict()
+    .refine(payload => payload.items.every(wasteAmount), { message: 'a loss: an amount with its unit, or the whole lot' })
+    .refine(payload => new Set(payload.items.map(item => item.id)).size === payload.items.length, { message: 'each lot once' })),
   command('save_recipe', z.object({
     recipe: z.object({
       name: z.string().trim().min(1).max(255), instructions: z.string().max(100000),
@@ -201,5 +227,9 @@ export interface StockCommandResult {
   shopping_changes?: ShoppingChange[];
   /** reconcile_receipt (V11-01 E5a): the scan applied. */
   receipt_scan_id?: string;
+  /** review_inventory (V11-05 E8): the losses written with it. */
+  waste_ids?: string[];
+  /** A receipt read again: the undo_stock that took this command back since, if any. */
+  reversed_by_command_id?: string;
   recipe_id?: string; journal_id?: string; user_recipe_id?: string;
 }
