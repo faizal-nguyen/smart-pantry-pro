@@ -207,7 +207,10 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
         const target=data.shopping_list.filter(row=>row.product_id===product!.id && !row.is_purchased && convertible(row)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0];
         if (target) {
           const added=convertQuantity(item.quantity,item.unit,String(target.unit));
-          Object.assign(target,{ quantity:Number(target.quantity)+added,stock_version:Number(target.stock_version)+1,updated_at:new Date().toISOString() });
+          // V11-05 E6 (D9): the quantity changed, a known line price is cleared and marked for review.
+          const priced=target.estimated_line_price!==null && target.estimated_line_price!==undefined;
+          Object.assign(target,{ quantity:Number(target.quantity)+added,stock_version:Number(target.stock_version)+1,updated_at:new Date().toISOString(),
+            ...(priced ? { estimated_line_price:null,line_price_review:true } : {}) });
           changes.push({ id:String(target.id),outcome:'merged',name:String(product.name),quantity:Number(target.quantity),unit:String(target.unit),added_quantity:added });
         } else {
           const now=new Date().toISOString(),row={ id:crypto.randomUUID(),user_id:OWNER,product_id:product.id,quantity:item.quantity,unit:item.unit,is_purchased:false,stock_version:0,priority:1,store_section:item.store_section ?? null,created_at:now,updated_at:now };
@@ -229,7 +232,8 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
           const edit=item as Extract<StockCommand,{ command_type:'shopping_update' }>['payload']['items'][number];
           if (edit.name) { const product=data.products.find(line=>String(line.name).toLowerCase()===edit.name!.toLowerCase());if (product) row.product_id=product.id; }
           Object.assign(row,{ ...(edit.quantity!==undefined ? { quantity:edit.quantity } : {}),...(edit.unit ? { unit:edit.unit } : {}),
-            ...(edit.estimated_price!==undefined ? { estimated_price:edit.estimated_price } : {}),...(edit.store_section!==undefined ? { store_section:edit.store_section || null } : {}) });
+            ...(edit.estimated_price!==undefined ? { estimated_price:edit.estimated_price } : {}),...(edit.store_section!==undefined ? { store_section:edit.store_section || null } : {}),
+            ...(edit.estimated_line_price!==undefined ? { estimated_line_price:edit.estimated_line_price,line_price_review:false } : {}) });
         }
         Object.assign(row,{ stock_version:Number(row.stock_version)+1,updated_at:new Date().toISOString() });
         changes.push({ id:item.id,outcome:command.command_type==='shopping_update' ? 'updated' : row.is_purchased ? 'checked' : 'unchecked',name:name(),quantity:Number(row.quantity),unit:String(row.unit) });

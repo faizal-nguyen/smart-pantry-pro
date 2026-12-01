@@ -26,4 +26,60 @@ describe('editing a shopping row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith('row', expect.objectContaining({ unit: 'cl' })));
   });
+
+  const dairy = (extra: Partial<ShoppingItem> = {}): ShoppingItem => ({ ...row('l'), product: { id: 'p', name: 'Lait', category: 'Produits laitiers', unit_type: 'l' },
+    store_section: null, estimated_price: 1.2, estimated_line_price: null, line_price_review: false, ...extra });
+  const aisle = () => screen.getByRole('combobox', { name: 'Rayon du magasin' });
+  const price = () => screen.getByRole('textbox', { name: 'Prix de la ligne (€)' });
+
+  test('without an aisle chosen, the one deduced from the category is read; the chosen one is sent', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    render(<EditShoppingItemDialog item={dairy()} open onOpenChange={jest.fn()} onSave={onSave} />);
+    expect(aisle()).toHaveValue('');
+    expect(screen.getByText('Rayon déduit : Crèmerie')).toBeInTheDocument();
+    expect(Array.from((aisle() as HTMLSelectElement).options).map(option => option.textContent)).not.toEqual(expect.arrayContaining(['Entrée', 'Caisses']));
+    fireEvent.change(aisle(), { target: { value: 'Boissons' } });
+    expect(screen.queryByText(/Rayon déduit/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('row', expect.objectContaining({ storeSection: 'Boissons' })));
+  });
+
+  test('an old aisle name is kept as chosen, and said where the row is listed; « Selon la catégorie » clears it', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    render(<EditShoppingItemDialog item={dairy({ store_section: 'Caisses' })} open onOpenChange={jest.fn()} onSave={onSave} />);
+    expect(aisle()).toHaveValue('Caisses');
+    expect(screen.getByText('« Caisses » n’est plus un rayon : l’article est rangé dans Crèmerie.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ storeSection: 'Caisses' })));
+    fireEvent.change(aisle(), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ storeSection: '' })));
+  });
+
+  test('the line price: empty is unknown and sent as null, never 0; a comma is read; out of bounds is refused', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    render(<EditShoppingItemDialog item={dairy()} open onOpenChange={jest.fn()} onSave={onSave} />);
+    // The historical unit price is not the line's: it is not shown.
+    expect(price()).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ linePrice: null })));
+    for (const value of ['-1', '100001', 'deux']) {
+      fireEvent.change(price(), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Indique un prix entre 0 et 100 000 €, ou laisse le champ vide.');
+    }
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.change(price(), { target: { value: '2,40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('row', expect.objectContaining({ linePrice: 2.4 })));
+  });
+
+  test('a known line price is shown the French way; one a merge cleared is flagged for review', () => {
+    const { unmount } = render(<EditShoppingItemDialog item={dairy({ estimated_line_price: 3.5 })} open onOpenChange={jest.fn()} onSave={jest.fn()} />);
+    expect(price()).toHaveValue('3,5');
+    expect(screen.queryByText(/Prix à revoir/)).not.toBeInTheDocument();
+    unmount();
+    render(<EditShoppingItemDialog item={dairy({ line_price_review: true })} open onOpenChange={jest.fn()} onSave={jest.fn()} />);
+    expect(screen.getByText('Prix à revoir : la quantité a changé depuis qu’il a été noté.')).toBeInTheDocument();
+  });
 });
