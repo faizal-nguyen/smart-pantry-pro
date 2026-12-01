@@ -42,8 +42,9 @@ test('an opened lot starts from its opening, with the duration after opening; th
     from: '2026-12-05', to: '2026-12-05', source: null, entry: null, state: 'opened' });
   // Raw meat: no duration after opening is given, so no marker.
   expect(conservationHint(lot('Steak haché', { opened_at: '2026-12-01' }), fridge)).toBeNull();
-  // In the freezer, opening changes nothing: its own durations, from the day it was stored.
-  expect(conservationHint(lot('Steak haché', { opened_at: '2026-12-01' }), { locationKind: 'freezer' })).toMatchObject({ state: 'unopened', from: '2027-03-01', to: '2027-04-01' });
+  // Review 2026-12-01: an opened lot in the freezer has no source for its duration: no marker.
+  expect(conservationHint(lot('Steak haché', { opened_at: '2026-12-01' }), { locationKind: 'freezer' })).toBeNull();
+  expect(conservationHint(lot('Steak haché'), { locationKind: 'freezer' })).toMatchObject({ state: 'unopened', from: '2027-03-01', to: '2027-04-01' });
 });
 
 test('a month ends on its last day: 31 January plus a month is 28 February', () => {

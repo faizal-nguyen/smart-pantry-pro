@@ -185,6 +185,18 @@ describe('a lot without a date shows its conservation marker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'À utiliser bientôt' }));
     expect(lotNames()).toEqual(['Œufs frais', 'Beurre']);
   }));
+  // Review 2026-12-01: a lot from before E4 shows its marker « si non ouvert », but it neither orders nor fills the list.
+  test('a marker from the day a lot was added, « si non ouvert », is shown but neither orders nor fills « À utiliser bientôt »', () => {
+    const saved = stock.inventory;
+    stock.inventory = [...LOTS, { ...eggs, stored_since: null, created_at: '2026-11-01T10:00:00Z' } as unknown as typeof LOTS[number]];
+    try {
+      renderPage();
+      expect(screen.getByText('Repère si non ouvert : du 22/11 au 06/12 · estimation')).toBeTruthy();
+      expect(lotNames()).toEqual(['Beurre', 'Farine', 'Riz', 'Lentilles', 'Œufs frais']);
+      fireEvent.click(screen.getByRole('button', { name: 'À utiliser bientôt' }));
+      expect(lotNames()).toEqual(['Beurre']);
+    } finally { stock.inventory = saved; }
+  });
   test('none for a product whose marker is hidden, nor before the settings are read', () => withEggs(() => {
     mockConservation.settings = new Map([['p-oeufs', { opened_shelf_life_days: null, conservation_hidden: true }]]);
     const first = renderPage();

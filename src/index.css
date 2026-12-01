@@ -878,7 +878,7 @@
   .kitchen-stock-date { @apply text-muted-foreground; font-size:.75rem; margin-top:6px; }
   .kitchen-stock-date[data-soon="true"] { @apply text-primary; }
   /* V11-05 E4: a conservation marker is an estimation, never shown as a written date. */
-  .kitchen-stock-date[data-estimate="true"] { font-style:italic; }
+  .kitchen-stock-date[data-estimate="true"] { font-style:italic; text-decoration:underline dotted; text-underline-offset:3px; }
   .kitchen-stock-commands { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:0 8px; border-top:1px solid oklch(var(--border)); }
   .kitchen-shopping-layout { display:grid; align-items:start; gap:24px; }
   .kitchen-shopping-work { display:grid; gap:20px; min-width:0; }

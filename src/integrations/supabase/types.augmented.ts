@@ -312,10 +312,12 @@ type WithStockFields<T extends 'inventory' | 'shopping_list'> = {
 type LotMetadata={ date_kind:'use_by'|'best_before'|'unknown';quantity_quality:'measured'|'estimated'|'unknown' };
 // V11-05 E3 (20261130150000): derived by the database from the location text, never written by the app.
 type LotLocation={ location_id:string|null };
+// V11-05 E4 (20261201150000): the day a lot was opened; the day it entered its kind of location (database only).
+type LotDates={ opened_at:string|null; stored_since:string|null };
 type WithLotMetadata={
-  Row:WithStockFields<'inventory'>['Row'] & LotMetadata & LotLocation;
-  Insert:WithStockFields<'inventory'>['Insert'] & Partial<LotMetadata>;
-  Update:WithStockFields<'inventory'>['Update'] & Partial<LotMetadata>;
+  Row:WithStockFields<'inventory'>['Row'] & LotMetadata & LotLocation & LotDates;
+  Insert:WithStockFields<'inventory'>['Insert'] & Partial<LotMetadata> & Partial<Pick<LotDates,'opened_at'>>;
+  Update:WithStockFields<'inventory'>['Update'] & Partial<LotMetadata> & Partial<Pick<LotDates,'opened_at'>>;
   Relationships:WithStockFields<'inventory'>['Relationships'];
 };
 type CatalogRow = RecipeCatalogRow & {
@@ -362,7 +364,8 @@ export type Database = Omit<BaseDatabase, 'public'> & {
       ingredient_product_links: LooseTable<{ user_id: string; ingredient_key: string; product_id: string; created_at: string; updated_at: string },'user_id' | 'ingredient_key' | 'product_id'>;
       // V11-05 E3 (20261130150000, 20261130150100): the account's locations and product settings, written under RLS.
       storage_locations: LooseTable<{ id: string; user_id: string; name: string; name_key: string; kind: 'fridge'|'freezer'|'pantry'|'other'; sort_order: number; created_at: string },'user_id' | 'name'>;
-      pantry_product_settings: LooseTable<{ user_id: string; product_id: string; is_staple: boolean; min_quantity: number | null; min_unit: string | null; settings_version: number; created_at: string; updated_at: string },'user_id' | 'product_id'>;
+      // V11-05 E4 (20261201150000): the account's own duration after opening, and the marker hidden.
+      pantry_product_settings: LooseTable<{ user_id: string; product_id: string; is_staple: boolean; min_quantity: number | null; min_unit: string | null; opened_shelf_life_days: number | null; conservation_hidden: boolean; settings_version: number; created_at: string; updated_at: string },'user_id' | 'product_id'>;
       user_meal_preferences: {
         Row: UserMealPreferencesRow;
         Insert: UserMealPreferencesInsert;

@@ -8,8 +8,8 @@
  * - a date written on the lot prevails: no marker;
  * - notes asking for a conservation check, a product whose marker is hidden, a lot « À ranger » or in
  *   a place of another kind: no marker;
- * - an opened lot (outside the freezer) starts from its opening: the account's own duration after
- *   opening first, else the reference's; none known, no marker;
+ * - an opened lot starts from its opening: the account's own duration after opening first, else the
+ *   reference's; none known, no marker. In the freezer no source gives one: no marker (review 2026-12-01);
  * - otherwise from the day it entered its kind of place (stored_since); a lot from before E4 starts
  *   from the day it was added (« si non ouvert »), never in the freezer (its freezing day is unknown).
  */
@@ -74,7 +74,8 @@ export function conservationHint(lot: HintLot, context: { locationKind: StorageL
   const found = conservationEntryFor(lot.product?.name);
   const entry = found ? { id: found.id, label: found.label } : null;
   const spans = found?.places[place];
-  const opened = place === 'freezer' ? null : day(lot.opened_at);
+  const opened = day(lot.opened_at);
+  if (opened && place === 'freezer') return null;
   if (opened) {
     const own = context.settings?.opened_shelf_life_days;
     if (own && own > 0) return hint({ date: opened, kind: 'opened' }, 'opened', place, { min: own, max: own, unit: 'day' }, null, entry);

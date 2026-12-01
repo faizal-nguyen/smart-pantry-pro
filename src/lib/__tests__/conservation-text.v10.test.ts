@@ -11,7 +11,8 @@ test('the line of a lot without a date says « estimation », and never « péri
   expect(hintLabel(hint(), NOW)).toBe('Repère : du 05/12 au 07/12 · estimation');
   expect(hintLabel(hint({ from: '2026-12-04', to: '2026-12-04' }), NOW)).toBe('Repère : vers le 04/12 · estimation');
   expect(hintLabel(hint({ state: 'if_unopened' }), NOW)).toBe('Repère si non ouvert : du 05/12 au 07/12 · estimation');
-  expect(hintLabel(hint({ from: '2026-11-20', to: '2026-11-30' }), NOW)).toBe('Repère dépassé : à vérifier · estimation');
+  // Review 2026-12-01: never worded like a written date past (« dépassée de N j »).
+  expect(hintLabel(hint({ from: '2026-11-20', to: '2026-11-30' }), NOW)).toBe('Repère passé (jusqu’au 30/11) : à vérifier · estimation');
   expect(hintLabel(hint({ from: '2027-01-01', to: '2027-02-01' }), NOW)).toBe('Repère : du 01/01/2027 au 01/02/2027 · estimation');
   expect(hintPast(hint({ to: '2026-12-01' }), NOW)).toBe(false);
   expect(hintPast(hint({ to: '2026-11-30' }), NOW)).toBe(true);

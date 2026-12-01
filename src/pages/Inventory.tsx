@@ -1,5 +1,5 @@
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
-import { useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { useCallback, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Package, Plus, LayoutGrid, List, Camera, ClipboardCheck } from 'lucide-react';
 import { APP_LOCALE, calendarDate, conservationHint, type ConservationHint } from '@smart/shared';
@@ -281,7 +281,8 @@ export default function Inventory() {
   const [sheet,setSheet] = useState<InventoryItem|null>(null);
   const photos = useProductPhotos(stock.inventory.map(item => item.product_id));
   // V11-05 E4 (D1, D2): the conservation marker of each lot without a date, an estimation; it orders
-  // « À utiliser en premier » and fills « À utiliser bientôt », never written as a date.
+  // « À utiliser en premier » and fills « À utiliser bientôt », never written as a date. A marker from the
+  // day a lot was added (before E4, « si non ouvert ») is shown only: its start is uncertain (review 2026-12-01).
   const { custom } = useStorageLocations(), conservation = useConservationSettings();
   const hints = useMemo(() => {
     const found = new Map<string, ConservationHint>();
@@ -293,6 +294,7 @@ export default function Inventory() {
     }
     return found;
   }, [stock.inventory, custom, conservation.ready, conservation.settings]);
+  const estimate = useCallback((item:InventoryItem) => { const hint = hints.get(item.id); return hint && hint.start.kind !== 'added' ? hint.from : null; },[hints]);
   const [discardRaw,,discardStorageError] = useOwnedValue<DiscardDraft|null>(user.id,'stock-discard',null);
   const discardParsed = DiscardDraftSchema.safeParse(discardRaw);
   const discard = discardParsed.success && discardParsed.data.owner===user.id ? discardParsed.data : null;
@@ -304,9 +306,9 @@ export default function Inventory() {
       && (filters.category === 'all' || categorizeProduct(item.product?.category,name) === filters.category)
       && inZone(item.location,filters.zone)
       && (filters.status !== 'available' || item.quantity>0)
-      && (filters.status !== 'soon' || isUseSoon(item,now,hints.get(item.id)?.from))
+      && (filters.status !== 'soon' || isUseSoon(item,now,estimate(item)))
       && (filters.status !== 'empty' || item.quantity===0);
-  }),sort,now,item => hints.get(item.id)?.from ?? null),[stock.inventory,filters,now,sort,hints]);
+  }),sort,now,estimate),[stock.inventory,filters,now,sort,estimate]);
   const categoryChips = CATEGORY_DEFS.filter(category => stock.inventory.some(item => categorizeProduct(item.product?.category,item.product?.name)===category.key));
   const save = async (id:string,updates:Partial<InventoryItem>) => {
     const result = await stock.updateInventoryItem(id,updates);

@@ -23,15 +23,21 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
   const [form, setForm] = useState<Form>(() => formOf(setting.setting, defaultUnit));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState<string | null>(null);
+  const [daysError, setDaysError] = useState<string | null>(null);
   // What was typed is kept; a setting read again (after a conflict or elsewhere) is shown once nothing is typed.
   useEffect(() => { if (!dirty) setForm(formOf(setting.setting, defaultUnit)); }, [setting.setting, defaultUnit, dirty]);
-  const patch = (value: Partial<Form>) => { setForm(current => ({ ...current, ...value })); setDirty(true); setMessage(''); };
+  const patch = (value: Partial<Form>) => { setForm(current => ({ ...current, ...value })); setDirty(true); setMessage(''); if ('openedDays' in value) setDaysError(null); };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    setBusy(true); setError(null); setMessage('');
     const typed = form.quantity.trim(), days = form.openedDays.trim();
+    // Said beside its field, before anything is sent (review 2026-12-01).
+    if (days && !/^\d+$/.test(days) || days && (Number(days) < 1 || Number(days) > 365)) {
+      setDaysError('Indique une durée de 1 à 365 jours, en jours entiers.');
+      return;
+    }
+    setBusy(true); setError(null); setMessage('');
     try {
       const saved = await setting.save({
         isStaple: form.isStaple,
@@ -71,9 +77,11 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
             <fieldset className="space-y-2">
               <legend className="font-medium">Repère de conservation</legend>
               <label className="block space-y-1">Ma durée après ouverture (jours, facultatif)
-                <Input className="h-11" inputMode="numeric" value={form.openedDays} disabled={busy} aria-describedby={`opened-days-help-${productId}`}
+                <Input className="h-11" inputMode="numeric" value={form.openedDays} disabled={busy} aria-invalid={daysError ? true : undefined}
+                  aria-describedby={`opened-days-help-${productId}${daysError ? ` opened-days-error-${productId}` : ''}`}
                   onChange={event => patch({ openedDays: event.target.value })} />
               </label>
+              {daysError && <p id={`opened-days-error-${productId}`} className="text-sm text-destructive">{daysError}</p>}
               <p id={`opened-days-help-${productId}`} className="text-xs text-muted-foreground">Pour un lot ouvert, ta durée remplace celle du référentiel.</p>
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="h-5 w-5" checked={form.hidden} disabled={busy} onChange={event => patch({ hidden: event.target.checked })} />

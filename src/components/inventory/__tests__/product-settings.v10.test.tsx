@@ -92,3 +92,14 @@ test('its own duration after opening and the marker hidden are shown and saved w
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
   await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ openedDays: 6, hidden: true })));
 });
+
+test('a duration that is not a whole number of days from 1 to 365 is said beside its field, nothing saved', async () => {
+  renderSection();
+  const days = screen.getByRole('textbox', { name: 'Ma durée après ouverture (jours, facultatif)' });
+  fireEvent.change(days, { target: { value: '400' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le réglage' }));
+  const error = await screen.findByText('Indique une durée de 1 à 365 jours, en jours entiers.');
+  expect(days).toHaveAttribute('aria-invalid', 'true');
+  expect(days.getAttribute('aria-describedby')).toContain(error.id);
+  expect(mockSave).not.toHaveBeenCalled();
+});

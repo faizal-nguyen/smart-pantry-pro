@@ -10,11 +10,13 @@
  *   « Depuis l'achat » durations start from the day a lot entered its place; freezer durations are
  *   for quality (FoodSafety.gov: food kept at -18 °C stays safe).
  * - Matched by the product's name, cautiously (ingredientMatchRank: « Pomme de terre » is not
- *   « pomme », « Saumon fumé » is not « saumon »): transformed forms and ambiguous names left out.
- *   The first entry that matches wins, so the more specific ones come first.
+ *   « pomme », « Saumon fumé » is not « saumon »): transformed forms and ambiguous names left out,
+ *   on the name in the singular. Raw meat, poultry and fish take only plain qualifiers after their
+ *   name (« Poulet fermier », « Steak haché 5% »): a dish (« Poulet basquaise ») or an unknown word
+ *   gets no marker (review 2026-12-01). The first entry that matches wins, the more specific first.
  * Plain literals, no schema built at load: the module stays out of the main bundle.
  */
-import { ingredientMatchRank, normalizeIngredientName } from './quantities.js';
+import { ingredientMatchRank, ingredientNameTokens } from './quantities.js';
 
 export const CONSERVATION_GUIDE_VERSION = 'conservation-guide-2026-12-01';
 /** The day each source below was read for this version. */
@@ -43,8 +45,13 @@ export interface ConservationEntry {
   label: string;
   /** Names matched as the start of a product's name (accents, case and plurals ignored). */
   aliases: readonly string[];
-  /** A name that also matches this pattern (normalized: no accent, lower case) is left out. */
+  /** A name that also matches this pattern (its words in the singular, no accent, lower case) is left out. */
   excludes?: RegExp;
+  /**
+   * Raw meat, poultry, fish: the only words a name may add after an alias (numbers too); any other
+   * word, a dish or a brand, gets no marker. Without it, ingredientMatchRank's rule applies.
+   */
+  qualifiers?: readonly string[];
   places: Partial<Record<ConservationPlace, Partial<Record<ConservationState, ConservationSpan>>>>;
 }
 
@@ -57,8 +64,15 @@ const ansesOpened = span(3, 3, 'day', 'anses', '« Consommer dans les 3 jours le
 /** Santé publique France: « consommez le plus rapidement possible (dans les 3 jours) les restes des repas faits maison ». */
 const spfLeftovers = span(3, 3, 'day', 'spf', '« Dans les 3 jours » pour les restes des repas faits maison');
 
-// Forms another way of keeping makes another product: no marker for them.
-const TRANSFORMED = /\b(conserve|boite|bocal|appertise|lyophilise|deshydrate|poudre|sauce|sirop|confiture|compote|jus|chips|surimi)\b/;
+// Forms another way of keeping makes another product, on the name in the singular: no marker for them.
+const TRANSFORMED = /\b(conserve|boite|bocal|appertise|lyophilise|deshydrate|poudre|sauce|sirop|confiture|compote|jus|chip|surimi|vegetal|vegetale|vegetau|confit|confite|caramelise|caramelisee|puree|dauphine|pile|pilee|tagada|sandwich)\b/;
+/** Plain words after the name of raw meat, poultry or fish (in the singular, no accent). */
+const RAW = ['bio', 'fermier', 'fermiere', 'label', 'rouge', 'frai', 'fraiche', 'francai', 'francaise', 'france', 'extra', 'maigre', 'entier',
+  'entiere', 'jaune', 'cru', 'crue', 'sans', 'avec', 'os', 'peau', 'plein', 'air', 'sauvage', 'origine', 'vbf', 'aop', 'igp', 'x', 'pc', 'kg', 'g'];
+/** Lardons and bacon: the plain words of raw meat, and those of their cut and smoking. Literal: nothing runs at load. */
+const BACON = ['bio', 'fermier', 'fermiere', 'label', 'rouge', 'frai', 'fraiche', 'francai', 'francaise', 'france', 'extra', 'maigre', 'entier',
+  'entiere', 'jaune', 'cru', 'crue', 'sans', 'avec', 'os', 'peau', 'plein', 'air', 'sauvage', 'origine', 'vbf', 'aop', 'igp', 'x', 'pc', 'kg', 'g',
+  'fume', 'fumee', 'nature', 'allumette', 'cube', 'tranche', 'fin', 'fine', 'couenne'];
 
 /** In order: the more specific entries first (a frozen vegetable before the fresh one, raw ham before ham). */
 export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
@@ -116,13 +130,13 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
     places: { fridge: { unopened: fs(3, 5, 'week', 'Eggs, raw eggs in shell : réfrigérateur 3 à 5 semaines') } } },
 
   // Meat, poultry, fish (FoodSafety.gov). No duration after opening: none is given for raw meat or fish.
-  { id: 'ground-meat', label: 'Viande hachée crue', aliases: ['viande hachee', 'steak hache', 'hache de boeuf', 'hache de veau', 'chair a saucisse'],
+  { id: 'ground-meat', qualifiers: RAW, label: 'Viande hachée crue', aliases: ['viande hachee', 'steak hache', 'hache de boeuf', 'hache de veau', 'boeuf hache', 'veau hache', 'porc hache', 'chair a saucisse'],
     excludes: /\b(cuit|cuite)\b/,
     places: {
       fridge: { unopened: fs(1, 2, 'day', 'Hamburger, ground meats and ground poultry : réfrigérateur 1 à 2 jours') },
       freezer: { unopened: fs(3, 4, 'month', 'Hamburger, ground meats and ground poultry : congélateur 3 à 4 mois') },
     } },
-  { id: 'raw-sausage', label: 'Saucisses crues', aliases: ['chipolata', 'merguez', 'saucisse de toulouse', 'saucisse fraiche', 'saucisse crue'],
+  { id: 'raw-sausage', qualifiers: RAW, label: 'Saucisses crues', aliases: ['chipolata', 'merguez', 'saucisse de toulouse', 'saucisse fraiche', 'saucisse crue'],
     places: {
       fridge: { unopened: fs(1, 2, 'day', 'Sausage, raw : réfrigérateur 1 à 2 jours') },
       freezer: { unopened: fs(1, 2, 'month', 'Sausage, raw : congélateur 1 à 2 mois') },
@@ -133,6 +147,7 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
       freezer: { unopened: fs(1, 2, 'month', 'Hot dogs : congélateur 1 à 2 mois') },
     } },
   { id: 'bacon', label: 'Lardons et poitrine fumée', aliases: ['lardon', 'poitrine fumee', 'bacon'],
+    qualifiers: BACON,
     places: {
       fridge: { unopened: fs(1, 1, 'week', 'Bacon : réfrigérateur 1 semaine'), opened: ansesOpened },
       freezer: { unopened: fs(1, 1, 'month', 'Bacon : congélateur 1 mois') },
@@ -144,43 +159,43 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
         opened: fs(2, 3, 'month', 'Prosciutto, Parma or Serrano ham, dry, cut : réfrigérateur 2 à 3 mois') },
       freezer: { unopened: fs(1, 1, 'month', 'Prosciutto, Parma or Serrano ham : congélateur 1 mois') },
     } },
-  { id: 'cooked-ham', label: 'Jambon cuit et volaille tranchée', aliases: ['jambon', 'jambon blanc', 'jambon cuit', 'jambon de paris', 'blanc de poulet',
-    'blanc de dinde'],
+  // « Blanc de poulet » is sold raw as well as cooked and sliced: not an alias (review 2026-12-01).
+  { id: 'cooked-ham', label: 'Jambon cuit', aliases: ['jambon', 'jambon blanc', 'jambon cuit', 'jambon de paris'], excludes: /\b(beurre|cru|crue|sec)\b/,
     places: {
       fridge: { unopened: fs(2, 2, 'week', 'Luncheon meat, unopened package : réfrigérateur 2 semaines'), opened: ansesOpened },
       freezer: { unopened: fs(1, 2, 'month', 'Luncheon meat : congélateur 1 à 2 mois') },
     } },
-  { id: 'beef-pork', label: 'Viande crue (bœuf, veau, agneau, porc)', aliases: ['boeuf', 'veau', 'agneau', 'porc', 'steak', 'entrecote', 'faux filet', 'bavette',
+  { id: 'beef-pork', qualifiers: RAW, label: 'Viande crue (bœuf, veau, agneau, porc)', aliases: ['boeuf', 'veau', 'agneau', 'porc', 'steak', 'entrecote', 'faux filet', 'bavette',
     'rumsteck', 'cote de boeuf', 'cote de porc', 'cotelette', 'roti de boeuf', 'roti de porc', 'roti de veau', 'escalope de veau', 'filet mignon', 'gigot'],
     excludes: /\b(cuit|cuite|hache|hachee|bouillon|fond|vegetal|vegetale|soja)\b/,
     places: {
       fridge: { unopened: fs(3, 5, 'day', 'Fresh beef, veal, lamb, and pork (steaks, chops, roasts) : réfrigérateur 3 à 5 jours') },
       freezer: { unopened: fs(4, 12, 'month', 'Fresh beef, veal, lamb, and pork : congélateur 4 à 12 mois') },
     } },
-  { id: 'poultry', label: 'Volaille crue', aliases: ['poulet', 'dinde', 'filet de poulet', 'escalope de poulet', 'cuisse de poulet', 'aile de poulet',
+  { id: 'poultry', qualifiers: RAW, label: 'Volaille crue', aliases: ['poulet', 'dinde', 'filet de poulet', 'escalope de poulet', 'cuisse de poulet', 'aile de poulet',
     'pilon de poulet', 'escalope de dinde', 'filet de dinde'], excludes: /\b(cuit|cuite|roti|nugget|nuggets|pane|panee|bouillon)\b/,
     places: {
       fridge: { unopened: fs(1, 2, 'day', 'Fresh poultry, chicken or turkey : réfrigérateur 1 à 2 jours') },
       freezer: { unopened: fs(9, 12, 'month', 'Fresh poultry : congélateur 9 mois (morceaux) à 1 an (entière)') },
     } },
-  { id: 'fatty-fish', label: 'Poisson gras cru', aliases: ['saumon', 'pave de saumon', 'filet de saumon', 'thon', 'maquereau', 'filet de maquereau', 'sardine',
+  { id: 'fatty-fish', qualifiers: RAW, label: 'Poisson gras cru', aliases: ['saumon', 'pave de saumon', 'filet de saumon', 'thon', 'maquereau', 'filet de maquereau', 'sardine',
     'truite', 'hareng'], excludes: /\b(cuit|cuite|marine|huile)\b/,
     places: {
       fridge: { unopened: fs(1, 3, 'day', 'Fin fish, fatty fish (salmon, tuna, mackerel…) : réfrigérateur 1 à 3 jours') },
       freezer: { unopened: fs(2, 3, 'month', 'Fin fish, fatty fish : congélateur 2 à 3 mois') },
     } },
-  { id: 'lean-fish', label: 'Poisson maigre cru (cabillaud, sole…)', aliases: ['cabillaud', 'dos de cabillaud', 'filet de cabillaud', 'sole', 'eglefin',
+  { id: 'lean-fish', qualifiers: RAW, label: 'Poisson maigre cru (cabillaud, sole…)', aliases: ['cabillaud', 'dos de cabillaud', 'filet de cabillaud', 'sole', 'eglefin',
     'fletan', 'limande'], excludes: /\b(cuit|cuite|pane|panee)\b/,
     places: {
       fridge: { unopened: fs(1, 3, 'day', 'Fin fish : réfrigérateur 1 à 3 jours') },
       freezer: { unopened: fs(6, 8, 'month', 'Lean fish (cod, flounder, haddock, halibut, sole) : congélateur 6 à 8 mois') },
     } },
-  { id: 'pollock', label: 'Lieu et colin crus', aliases: ['lieu', 'filet de lieu', 'colin', 'filet de colin'], excludes: /\b(cuit|cuite|pane|panee)\b/,
+  { id: 'pollock', qualifiers: RAW, label: 'Lieu et colin crus', aliases: ['lieu', 'filet de lieu', 'colin', 'filet de colin'], excludes: /\b(cuit|cuite|pane|panee)\b/,
     places: {
       fridge: { unopened: fs(1, 3, 'day', 'Fin fish : réfrigérateur 1 à 3 jours') },
       freezer: { unopened: fs(4, 8, 'month', 'Lean fish (pollock, ocean perch, rockfish) : congélateur 4 à 8 mois') },
     } },
-  { id: 'raw-shrimp', label: 'Crevettes crues', aliases: ['gambas', 'crevette crue'],
+  { id: 'raw-shrimp', qualifiers: RAW, label: 'Crevettes crues', aliases: ['gambas', 'crevette crue'],
     places: {
       fridge: { unopened: fs(3, 5, 'day', 'Shellfish, shrimp : réfrigérateur 3 à 5 jours') },
       freezer: { unopened: fs(6, 18, 'month', 'Shellfish, shrimp : congélateur 6 à 18 mois') },
@@ -192,7 +207,8 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
       fridge: { unopened: spfLeftovers, opened: spfLeftovers },
       freezer: { unopened: fs(2, 3, 'month', 'Soups and stews : congélateur 2 à 3 mois') },
     } },
-  { id: 'leftovers', label: 'Restes et plats cuisinés', aliases: ['reste', 'plat cuisine', 'plat maison', 'plat prepare'],
+  // Home leftovers only: a dish bought ready (« Plat cuisiné … ») keeps the date of its pack.
+  { id: 'leftovers', label: 'Restes faits maison', aliases: ['reste', 'plat maison'],
     places: {
       fridge: { unopened: spfLeftovers, opened: spfLeftovers },
       freezer: { unopened: fs(2, 6, 'month', 'Leftovers, cooked meat or poultry : congélateur 2 à 6 mois') },
@@ -239,7 +255,7 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
       freezer: { unopened: fk(10, 12, 'month', 'n° 279 Carrots, parsnips : congélateur 10 à 12 mois') },
     } },
   { id: 'leafy-greens', label: 'Salade et épinards frais', aliases: ['salade', 'laitue', 'batavia', 'feuille de chene', 'mache', 'epinard', 'roquette'],
-    excludes: /\b(compose|composee|piemontaise|nicoise|sachet)\b/,
+    excludes: /\b(compose|composee|piemontaise|nicoise|sachet|cesar)\b/,
     places: { fridge: { unopened: fk(3, 7, 'day', 'n° 291 Lettuce (leaf), spinach : réfrigérateur 3 à 7 jours depuis l’achat') } } },
   { id: 'mushroom', label: 'Champignons frais', aliases: ['champignon', 'champignon de paris'],
     places: {
@@ -284,8 +300,13 @@ export const CONSERVATION_ENTRIES: readonly ConservationEntry[] = [
 /** The entry of a product, by its name; none when the name is ambiguous, transformed or not covered. */
 export function conservationEntryFor(name: string | null | undefined): ConservationEntry | null {
   if (!name?.trim()) return null;
-  const normalized = normalizeIngredientName(name);
-  if (TRANSFORMED.test(normalized)) return null;
-  return CONSERVATION_ENTRIES.find(entry => !entry.excludes?.test(normalized)
-    && entry.aliases.some(alias => ingredientMatchRank(alias, name) > 0)) ?? null;
+  const words = ingredientNameTokens(name), singular = words.join(' ');
+  if (!words.length || TRANSFORMED.test(singular)) return null;
+  const matches = (entry: ConservationEntry, alias: string) => {
+    if (!entry.qualifiers) return ingredientMatchRank(alias, name) > 0;
+    const head = ingredientNameTokens(alias);
+    return head.every((word, index) => words[index] === word)
+      && words.slice(head.length).every(word => /^\d+$/.test(word) || entry.qualifiers!.includes(word));
+  };
+  return CONSERVATION_ENTRIES.find(entry => !entry.excludes?.test(singular) && entry.aliases.some(alias => matches(entry, alias))) ?? null;
 }

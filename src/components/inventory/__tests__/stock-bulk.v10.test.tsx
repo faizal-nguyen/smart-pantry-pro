@@ -84,6 +84,16 @@ describe('marking lots opened', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Marquer 2 lots ouverts' }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(LOTS, { opened_at: '2026-11-28' }));
   });
+  // Review 2026-12-01: several lots marked opened never move the day of one already opened.
+  test('among several lots, those already opened keep their day: said, and left out of the command', async () => {
+    const confirm = jest.fn().mockResolvedValue(undefined);
+    const opened = { ...LOTS[0], opened_at: '2026-11-20' };
+    render(<BulkStockDialog action="open" lots={[opened, LOTS[1]]} today="2026-12-01" onConfirm={confirm} onOpenChange={jest.fn()} />);
+    expect(screen.getByText('1 lot déjà ouvert garde sa date.')).toBeTruthy();
+    expect(screen.getByText(/Ouvert le 20\/11/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Marquer 1 lot ouvert' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith([LOTS[1]], { opened_at: '2026-12-01' }));
+  });
   test('a lot already opened shows its day to correct, or « Pas encore ouvert »', async () => {
     const confirm = jest.fn().mockResolvedValue(undefined);
     const opened = { ...LOTS[0], opened_at: '2026-11-20' };

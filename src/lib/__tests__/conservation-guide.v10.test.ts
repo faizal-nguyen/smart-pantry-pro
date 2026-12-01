@@ -46,7 +46,21 @@ test.each([
 test.each([
   'Lait de coco', 'Saumon fumé', 'Thon en boîte', 'Oeufs durs', 'Poulet rôti', 'Salade de fruits', 'Salade composée', 'Raisins secs',
   'Pomme de terre douce', 'Jus d’orange', 'Steak végétal', 'Ail des ours', 'Carottes râpées', 'Soupe en brique', 'Lait', 'Crème fraîche', '',
+  // Review 2026-12-01: raw meat or cooked ham? « Blanc de poulet » is sold both ways: no marker.
+  'Blanc de poulet', 'Blancs de dinde',
+  // Dishes are not raw meat or fish; plurals and feminine forms are excluded as well.
+  'Poulet basquaise', 'Poulet curry', 'Boeuf bourguignon', 'Veau marengo', 'Porc effiloché', 'Saumon teriyaki', 'Thon mayonnaise',
+  'Cuisses de poulet rôties', 'Escalopes de dinde panées', 'Filets de poulet cuits', 'Steaks hachés cuits', 'Filets de cabillaud panés',
+  'Pavés de saumon marinés', 'Filet de poulet Le Gaulois',
+  // Other forms of a product: a sandwich, a dish, sweets, a vegetable alternative, a preparation.
+  'Jambon-beurre', 'Salade César', 'Fraise tagada', 'Cerises confites', 'Oignon caramélisé', 'Pommes dauphines', 'Pomme purée', 'Glace pilée',
+  'Lardons végétaux', 'Yaourt végétal', 'Plat cuisiné Fleury Michon',
 ])('« %s » is not covered: no marker', name => expect(conservationEntryFor(name)).toBeNull());
+
+test.each([
+  ['Poulet fermier', 'poultry'], ['Filets de poulet', 'poultry'], ['Boeuf haché', 'ground-meat'], ['Steak haché 15%', 'ground-meat'],
+  ['Saumon frais', 'fatty-fish'], ['Pavé de saumon', 'fatty-fish'], ['Restes', 'leftovers'], ['Lardons fumés', 'bacon'],
+])('raw meat and fish take only plain qualifiers: %s is « %s »', (name, id) => expect(conservationEntryFor(name)?.id).toBe(id));
 
 test('a few durations, as their sources give them', () => {
   const at = (id: string) => CONSERVATION_ENTRIES.find(entry => entry.id === id)!;

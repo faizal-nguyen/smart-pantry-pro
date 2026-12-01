@@ -38,7 +38,7 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
     const opened = fields.opened ?? item.opened_at ?? '';
     if (opened && opened > (calendarDate() ?? '')) { setError('Un lot ne peut pas être ouvert dans le futur.'); return; }
     setBusy(true); setError(null);
-    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location.trim() || null,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}),...(opened !== (item.opened_at ?? '') ? { opened_at:opened || null } : {}) }); onOpenChange(false); }
+    try { await onSave(item.id,{ quantity,unit:fields.unit,location:fields.location.trim() || null,expiry_date:fields.date,...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].date_kind!==undefined ? { date_kind:fields.dateKind ?? 'unknown' } : {}),...(!pending || pending.command_type==='adjust_inventory' && pending.payload.items[0].quantity_quality!==undefined ? { quantity_quality:fields.quality ?? 'unknown' } : {}),...(opened !== (item.opened_at ?? '') || pending?.command_type==='adjust_inventory' && pending.payload.items[0].opened_at!==undefined ? { opened_at:opened || null } : {}) }); onOpenChange(false); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Correction non confirmée.'); setPending(await pendingIntent(`inventory-adjust:${item.id}`).catch(()=>null)); }
     finally { setBusy(false); }
   };
@@ -53,7 +53,7 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
       <LocationPicker id={`zone-${item.id}`} label="Zone" value={fields.location} onChange={location => patch({ location:location ?? '' })} />
       <label className="block space-y-1">Date utile (facultative)<Input type="date" value={fields.date} onChange={e => patch({ date:e.target.value })} /></label>
       <LotQualificationFields dateKind={fields.dateKind ?? 'unknown'} quality={fields.quality ?? 'unknown'} onDateKind={dateKind=>patch({ dateKind })} onQuality={quality=>patch({ quality })} />
-      <label className="block space-y-1">Ouvert le (facultatif)<Input type="date" value={fields.opened ?? item.opened_at ?? ''} max={calendarDate() ?? undefined} onChange={e => patch({ opened:e.target.value })} /></label>
+      <label className="block space-y-1">Ouvert le (facultatif)<Input type="date" className="h-11" value={fields.opened ?? item.opened_at ?? ''} max={calendarDate() ?? undefined} onChange={e => patch({ opened:e.target.value })} /></label>
       <p className="text-xs text-muted-foreground">Vide : pas encore ouvert. La date d’ouverture fait repartir le repère de conservation.</p>
       </div></details>
       </fieldset>
