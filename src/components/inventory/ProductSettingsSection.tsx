@@ -62,7 +62,7 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
               </label>
               <UnitSelect id={`min-unit-${productId}`} label="Unité du seuil" value={form.unit} disabled={busy} onChange={unit => patch({ unit })} />
             </div>
-            <p className="text-xs text-muted-foreground">Les suggestions de réassort arriveront plus tard.</p>
+            <p className="text-xs text-muted-foreground">Quand il en manque, il est proposé dans « Mes courses ».</p>
             <Button type="submit" className="min-h-11" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer le réglage'}</Button>
           </form>
         )}

@@ -22,7 +22,10 @@ const stock = {
 };
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/hooks/useInventory', () => ({ useInventory: () => stock }));
-jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => ({ addToShoppingList: jest.fn() }) }));
+const mockAddShopping = jest.fn();
+jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => ({ addToShoppingList: mockAddShopping, shoppingList: [] }) }));
+jest.mock('@/hooks/useProductSetting', () => ({ useProductSetting: () => ({ isLoading: false, isError: false, available: true,
+  setting: { is_staple: true, min_quantity: 3, min_unit: 'paquet', settings_version: 0 } }) }));
 jest.mock('@/hooks/useRoutinePreferences', () => ({ useRoutinePreferences: () => ({ data: { stock_view: 'list' }, update: jest.fn().mockResolvedValue(undefined) }) }));
 jest.mock('@/hooks/useCalendarNow', () => ({ useCalendarNow: () => new Date('2026-11-30T10:00:00+01:00') }));
 jest.mock('@/hooks/useProductPhotos', () => ({ useProductPhotos: () => new Map() }));
@@ -131,3 +134,16 @@ test('at the keyboard, a row reads in order and every control says which lot it 
     'Cuisiner avec', 'Autres actions pour Lentilles',
   ]);
 });
+
+test('« Ajouter aux courses » asks the amount, the deficit proposed, and adds the product of the lot from the stock (V11-05 E7)', async () => {
+  mockAddShopping.mockResolvedValue({ command_id: 'cmd-shop', shopping_changes: [{ id: 'n', outcome: 'created', name: 'Riz', quantity: 1, unit: 'paquet' }] });
+  render(<MemoryRouter><Inventory /></MemoryRouter>);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Autres actions pour Riz' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Ajouter aux courses' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Ajouter aux courses' });
+  expect(within(dialog).getByRole('textbox', { name: 'Quantité à acheter' })).toHaveValue('1');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter aux courses' }));
+  await waitFor(() => expect(mockAddShopping).toHaveBeenCalledWith({ productName: 'Riz', productId: 'p-riz', quantity: 1, unit: 'paquet', category: '' }, 'stock_row'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+

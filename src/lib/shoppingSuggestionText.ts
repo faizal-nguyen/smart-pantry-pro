@@ -22,7 +22,7 @@ export function restockReason(item: RestockView): string {
 }
 
 /** What the count leaves aside: unverified quantities counted, lots past their use-by date. */
-export function restockNotes(item: RestockView): string[] {
+export function restockNotes(item: Pick<RestockView, 'unverified' | 'expiredUseBy'>): string[] {
   return [
     ...(item.unverified ? ['D’après des quantités non vérifiées.'] : []),
     ...(item.expiredUseBy === 1 ? ['1 lot à DLC dépassée n’est pas compté.'] : item.expiredUseBy > 1 ? [`${item.expiredUseBy} lots à DLC dépassée ne sont pas comptés.`] : []),

@@ -19,6 +19,7 @@ import QuickStockCorrection from '@/components/inventory/QuickStockCorrection';
 import QuickStockDialog from '@/components/inventory/QuickStockDialog';
 import RoutineDiscardDialog from '@/components/inventory/RoutineDiscardDialog';
 import ProductSheet from '@/components/inventory/ProductSheet';
+import AddToShoppingDialog from '@/components/inventory/AddToShoppingDialog';
 import StockRow from '@/components/inventory/StockRow';
 import StockSelectionBar from '@/components/inventory/StockSelectionBar';
 import BulkStockDialog from '@/components/inventory/BulkStockDialog';
@@ -252,7 +253,9 @@ interface Filters { search:string; category:string; zone:string; status:string; 
 export default function Inventory() {
   const user = useAuthenticatedUser(), [params] = useSearchParams();
   const now = useCalendarNow();
-  const stock = useInventory(), { addToShoppingList } = useShoppingList(), preferences = useRoutinePreferences();
+  const stock = useInventory(), { addToShoppingList, shoppingList = [] } = useShoppingList(), preferences = useRoutinePreferences();
+  // V11-05 E7: « Ajouter aux courses » asks the amount, the restock's deficit proposed.
+  const [shoppingFor,setShoppingFor] = useState<InventoryItem|null>(null);
   const [filters,setFilters,storageError] = useOwnedValue<Filters>(user.id,'stock-filters',{ search:'',category:'all',zone:'all',status:'available',sort:DEFAULT_STOCK_SORT,grouped:false });
   const sort = isStockSort(filters.sort) ? filters.sort : DEFAULT_STOCK_SORT, grouped = filters.grouped===true;
   const [localView,setLocalView] = useOwnedValue<'list'|'grid'|null>(user.id,'stock-view',null);
@@ -287,12 +290,10 @@ export default function Inventory() {
     setMessage('Correction confirmée. Le stock est à jour.'); setActionError(null); remember(result.command_id);
     removeOwnedValue(user.id,`correction:${id}`);
   };
-  const shopping = async (item:InventoryItem) => {
-    try {
-      const result = await addToShoppingList({ productName:item.product?.name ?? 'Produit',quantity:1,unit:item.unit ?? item.product?.unit_type ?? '',category:item.product?.category ?? 'Autres' },'stock_row');
-      remember(result.command_id,'shopping'); setActionError(null); setMessage(describeShoppingChanges(result.shopping_changes));
-    }
-    catch (failure) { fail(failure); }
+  /** The product of the lot, by its id; a refusal is shown in the dialog. */
+  const shopping = async (item:InventoryItem,values:{ quantity:number; unit:string }) => {
+    const result = await addToShoppingList({ productName:item.product?.name ?? 'Produit',productId:item.product_id,quantity:values.quantity,unit:values.unit,category:'' },'stock_row');
+    remember(result.command_id,'shopping'); setActionError(null); setMessage(describeShoppingChanges(result.shopping_changes));
   };
   const availableLots=stock.inventory.filter(item=>item.quantity>0).length;
   // V11-05 E5: quick steps leave together after a pause, one lot at a time (useStockSteps).
@@ -316,7 +317,7 @@ export default function Inventory() {
     disabled={undoing} selecting={selecting} selected={selected.has(item.id)} onSelect={value => setSelected(current => { const next = new Set(current); if (value) next.add(item.id); else next.delete(item.id); return next; })}
     onMove={() => afterSteps(() => setBulk({ action:'move',ids:[item.id] }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:[item.id] }))}
     onStep={step => steps.step(item,step)} onEdit={() => afterSteps(() => setEditing(fresh(item)))} onSheet={() => setSheet(item)}
-    onShopping={() => void shopping(item)} onDiscard={() => afterSteps(() => { try { prepareDiscard(user.id,fresh(item));setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } })} />;
+    onShopping={() => setShoppingFor(item)} onDiscard={() => afterSteps(() => { try { prepareDiscard(user.id,fresh(item));setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } })} />;
   const chosen = rows.filter(item => selected.has(item.id));
   /** The lots of the bulk edit being confirmed, in the order shown: the selection, or the one lot of a menu or a swipe. */
   const bulkLots = (bulk?.ids ?? []).flatMap(id => stock.inventory.filter(item => item.id===id));
@@ -366,6 +367,8 @@ export default function Inventory() {
     </ul>}
     <QuickStockDialog open={quickOpen} onOpenChange={setQuickOpen} onSaved={() => { setMessage('Les ajouts confirmés sont dans le stock.'); void stock.refetch(); }} />
     {bulk && <BulkStockDialog key={bulk.action} action={bulk.action} lots={bulkLots} onConfirm={confirmBulk} onOpenChange={value => { if (!value) setBulk(null); }} />}
+    {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList} open
+      onOpenChange={value => { if (!value) setShoppingFor(null); }} onAdd={values => shopping(shoppingFor,values)} />}
     {sheet && <ProductSheet key={sheet.id} item={sheet} photoUrl={photos.get(sheet.product_id)} now={now} onClose={() => setSheet(null)} />}
     {editing && <QuickStockCorrection key={editing.id} item={editing} open onOpenChange={value => { if (!value) setEditing(null); }} onSave={save} />}
     {discardOpen && <RoutineDiscardDialog open onOpenChange={setDiscardOpen} onSaved={()=>{ setMessage('Perte enregistrée, stock mis à jour.');setLastCommand(null);setActionError(null);void stock.refetch(); }} />}

@@ -14,12 +14,12 @@ const staple = () => screen.getByRole('checkbox', { name: 'Produit de base : tou
 const minimum = () => screen.getByRole('textbox', { name: 'Garder au moins (facultatif)' }) as HTMLInputElement;
 const unit = () => screen.getByRole('combobox', { name: 'Unité du seuil' }) as HTMLSelectElement;
 
-test('shows the saved setting and says the restock suggestions come later', () => {
+test('shows the saved setting and says where the restock is proposed', () => {
   renderSection();
   expect(staple().checked).toBe(true);
   expect(minimum().value).toBe('2');
   expect(unit().value).toBe('paquet');
-  expect(screen.getByText('Les suggestions de réassort arriveront plus tard.')).toBeTruthy();
+  expect(screen.getByText('Quand il en manque, il est proposé dans « Mes courses ».')).toBeTruthy();
 });
 
 test('a product without setting starts empty, in the lot’s unit', () => {
