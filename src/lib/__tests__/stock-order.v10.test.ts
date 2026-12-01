@@ -1,4 +1,4 @@
-import { STOCK_SORTS, groupByLocation, isStockSort, sortLots, type StockSort } from '../stockOrder';
+import { STOCK_SORTS, groupByLocation, isStockSort, sortLots, isUseSoon, type StockSort } from '../stockOrder';
 
 const NOW = new Date('2026-11-30T10:00:00Z');
 const lot = (id: string, name: string, extra: Partial<{ expiry_date: string | null; created_at: string; updated_at: string; location: string | null }> = {}) => ({
@@ -29,6 +29,26 @@ test('to use first: the nearest date first, then lots without date, a tie by nam
 test('to use first, a lot with nothing left comes after the lots still there', () => {
   const empty = { ...lot('z', 'Zestes', { expiry_date: '2026-11-30' }), quantity: 0 };
   expect(sortLots([...LOTS, empty], 'use_first', NOW).map(item => item.id).join('')).toBe('dbacez');
+});
+
+// V11-05 E4: a lot without a date takes the start of its marker, an estimation; on the same day, the written date first.
+test('to use first, a lot without date takes the start of its marker, after a date written on the same day', () => {
+  const marker: Record<string, string> = { c: '2026-12-02', e: '2026-12-10' };
+  expect(sortLots(LOTS, 'use_first', NOW, item => marker[item.id] ?? null).map(item => item.id).join('')).toBe('dbcea');
+  // Without markers, as before.
+  expect(sortLots(LOTS, 'use_first', NOW, () => null).map(item => item.id).join('')).toBe('dbace');
+});
+
+test('« À utiliser bientôt »: a date or the start of a marker within 7 days, past ones included; never an empty lot', () => {
+  expect(isUseSoon({ expiry_date: '2026-12-07', quantity: 1 }, NOW)).toBe(true);
+  expect(isUseSoon({ expiry_date: '2026-12-08', quantity: 1 }, NOW)).toBe(false);
+  expect(isUseSoon({ expiry_date: '2026-11-01', quantity: 1 }, NOW)).toBe(true);
+  expect(isUseSoon({ expiry_date: null, quantity: 1 }, NOW)).toBe(false);
+  expect(isUseSoon({ expiry_date: null, quantity: 1 }, NOW, '2026-12-03')).toBe(true);
+  expect(isUseSoon({ expiry_date: null, quantity: 1 }, NOW, '2026-12-30')).toBe(false);
+  // A written date prevails over a marker.
+  expect(isUseSoon({ expiry_date: '2027-01-30', quantity: 1 }, NOW, '2026-12-03')).toBe(false);
+  expect(isUseSoon({ expiry_date: '2026-12-01', quantity: 0 }, NOW)).toBe(false);
 });
 
 test('last added, by name ignoring case and accents, last changed', () => {

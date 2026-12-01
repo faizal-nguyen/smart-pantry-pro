@@ -1,7 +1,8 @@
 /**
  * V11-05 E5 — the order of « Mon stock » and its groups by location. Pure: the page sorts and
  * groups the lots it shows; nothing is written. « À utiliser en premier » is the default
- * (decided 2026-11-30); the reference duration of E4 will add its own order later.
+ * (decided 2026-11-30). V11-05 E4: a lot without a date takes the start of its conservation
+ * marker, an estimation, in that order and in « À utiliser bientôt »; a written date always prevails.
  */
 import { APP_LOCALE, BASE_STORAGE_LOCATIONS, baseStorageLocation, calendarDaysUntil, storageLocationKey } from '@smart/shared';
 
@@ -50,10 +51,31 @@ const byLocation = (a: SortableLot, b: SortableLot) =>
   locationRank(a.location) - locationRank(b.location)
   || locationLabel(a.location).localeCompare(locationLabel(b.location), APP_LOCALE, { sensitivity: 'base' });
 
-/** A sorted copy of the lots; ties are broken by name, then by id, so the order never jumps. */
-export function sortLots<T extends SortableLot>(lots: readonly T[], sort: StockSort, now: Date): T[] {
+/** The days until a lot is to be used: its written date, else the start of its marker (estimated). */
+function daysToUse(lot: SortableLot, now: Date, estimate?: string | null): { days: number | null; estimated: number } {
+  if (lot.expiry_date) return { days: calendarDaysUntil(lot.expiry_date, now), estimated: 0 };
+  return { days: calendarDaysUntil(estimate ?? null, now), estimated: 1 };
+}
+
+/** « À utiliser bientôt »: a lot still there whose date, or the start of its marker, is within 7 days (past ones included). */
+export const USE_SOON_DAYS = 7;
+export function isUseSoon(lot: Pick<SortableLot, 'expiry_date' | 'quantity'>, now: Date, estimate?: string | null): boolean {
+  if (!(Number(lot.quantity) > 0)) return false;
+  const { days } = daysToUse(lot as SortableLot, now, estimate);
+  return days !== null && days <= USE_SOON_DAYS;
+}
+
+/**
+ * A sorted copy of the lots; ties are broken by name, then by id, so the order never jumps.
+ * `estimate` gives the start of a lot's conservation marker (none for a lot with a written date).
+ */
+export function sortLots<T extends SortableLot>(lots: readonly T[], sort: StockSort, now: Date, estimate?: (lot: T) => string | null): T[] {
+  const toUse = (lot: T) => daysToUse(lot, now, estimate?.(lot));
   const compare: Record<StockSort, (a: T, b: T) => number> = {
-    use_first: (a, b) => emptyLast(a, b) || ascending(calendarDaysUntil(a.expiry_date, now), calendarDaysUntil(b.expiry_date, now)),
+    use_first: (a, b) => {
+      const first = toUse(a), second = toUse(b);
+      return emptyLast(a, b) || ascending(first.days, second.days) || first.estimated - second.estimated;
+    },
     recent: (a, b) => time(b.created_at) - time(a.created_at),
     name: () => 0,
     updated: (a, b) => time(b.updated_at) - time(a.updated_at),
