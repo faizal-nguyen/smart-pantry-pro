@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   allocateRecipeStock, allocateCookingStock, canAddToShoppingList, needsPurchase, StockCommandSchema,
   SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY, LINE_PRICE_CAPABILITY,
-  REVIEW_INVENTORY_CAPABILITY,
+  REVIEW_INVENTORY_CAPABILITY, LOT_DATES_CAPABILITY,
   type RecipeReference, type RecipeStockPreview, type ResolvedStockRecipe,
   type StockCommand, type StockCommandResult, type StockLot,
 } from '@smart/shared';
@@ -24,6 +24,8 @@ const MESSAGES: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: 'Cette action a déjà un résultat différent. Vérifie son état avant de continuer.',
   INVALID_ALLOCATION: 'Les ingrédients ne correspondent plus au stock sélectionné.',
   INVALID_QUANTITY: 'Vérifie les quantités et les portions.',
+  // V11-05 E4: an opening in the future, refused by the database.
+  INVALID_DATE: 'Vérifie la date : un lot ne peut pas être ouvert dans le futur.',
   COMMAND_NOT_FOUND: 'Cette opération n’est plus accessible.',
   MIGRATION_REQUIRED: 'Cette action n’est pas encore disponible. Tes données et ta demande sont conservées.',
   INVALID_COMMAND: 'Les données de cette action sont invalides. Vérifie les champs avant de réessayer.',
@@ -153,8 +155,10 @@ export class StockCommandService {
     const requiresLinePrice = command.command_type==='shopping_update' && command.payload.items.some(item => item.estimated_line_price !== undefined);
     // V11-05 E8: the inventory review, and a loss written with its stock.
     const requiresReview = command.command_type==='review_inventory';
-    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview) {
-      const required = requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
+    // V11-05 E4: the day a lot was opened, which an older database would ignore without a word.
+    const requiresLotDates = command.command_type==='adjust_inventory' && command.payload.items.some(item => item.opened_at !== undefined);
+    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview || requiresLotDates) {
+      const required = requiresLotDates ? LOT_DATES_CAPABILITY : requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
         : requiresShopping ? SHOPPING_COMMANDS_CAPABILITY : requiresMetadata ? 3 : 2;
       const capabilities = await this.client.rpc('stock_routine_capabilities');
       if (capabilities.error || typeof capabilities.data!=='number' || capabilities.data<required) throw new StockCommandError('MIGRATION_REQUIRED',503);

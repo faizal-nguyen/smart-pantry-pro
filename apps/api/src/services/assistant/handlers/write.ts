@@ -185,13 +185,15 @@ interface InventoryLot {
   unit: string | null;
   expiry_date: string | null;
   location: string | null;
+  /** V11-05 E4: an opened lot never takes an add. */
+  opened_at: string | null;
   stock_version: number;
 }
 
 /** The user's lots of these products, oldest first, with the product unit as fallback. */
 async function lotsByProduct(ctx: ToolExecutionContext, productIds: string[]): Promise<Map<string, InventoryLot[]>> {
   const { data, error } = await ctx.userClient.from('inventory')
-    .select('id, product_id, quantity, unit, expiry_date, location, stock_version, product:products(unit_type)')
+    .select('id, product_id, quantity, unit, expiry_date, location, opened_at, stock_version, product:products(unit_type)')
     .eq('user_id', ctx.userId).in('product_id', [...new Set(productIds)]).order('created_at', { ascending: true });
   if (error) throw error;
   const lots = new Map<string, InventoryLot[]>();
@@ -199,7 +201,7 @@ async function lotsByProduct(ctx: ToolExecutionContext, productIds: string[]): P
     const product = Array.isArray(row.product) ? row.product[0] : row.product;
     lots.set(row.product_id, [...(lots.get(row.product_id) ?? []), {
       id: row.id, product_id: row.product_id, quantity: Number(row.quantity), unit: row.unit ?? product?.unit_type ?? null,
-      expiry_date: row.expiry_date ?? null, location: row.location ?? null, stock_version: Number(row.stock_version),
+      expiry_date: row.expiry_date ?? null, location: row.location ?? null, opened_at: row.opened_at ?? null, stock_version: Number(row.stock_version),
     }]);
   }
   return lots;

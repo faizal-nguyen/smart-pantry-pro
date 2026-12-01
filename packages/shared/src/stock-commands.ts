@@ -44,6 +44,8 @@ export const SHOPPING_PRICE_MAX = 100000;
 export const REVIEW_INVENTORY_CAPABILITY = 9;
 /** The lots of one review_inventory, as the database bounds them; the interface sends segments of 20. */
 export const REVIEW_INVENTORY_MAX = 100;
+/** V11-05 E4: the day a lot was opened (opened_at of adjust_inventory); an older database would ignore the key. */
+export const LOT_DATES_CAPABILITY = 10;
 /** The reasons of a loss, as food_waste_events checks them. */
 export const WasteReasonSchema = z.enum(['expired', 'spoiled', 'leftover', 'other']);
 export type WasteReason = z.infer<typeof WasteReasonSchema>;
@@ -135,6 +137,8 @@ export const StockCommandSchema = z.discriminatedUnion('command_type', [
     location: z.string().max(100).nullable().optional(),
     expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     date_kind:LotDateKindSchema.optional(),quantity_quality:LotQuantityQualitySchema.optional(),
+    /** V11-05 E4: the day the lot was opened, or null (not opened); the database refuses a day in the future. */
+    opened_at: isoDate.nullable().optional(),
   }).strict()) }).strict()),
   command('undo_stock', z.object({ original_command_id: z.string().uuid() }).strict()),
   command('review_inventory', z.object({ items: z.array(reviewItem).min(1).max(REVIEW_INVENTORY_MAX) }).strict()
