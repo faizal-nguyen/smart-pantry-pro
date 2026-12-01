@@ -1,6 +1,6 @@
 # PRP V11-05 — Stock facile à tenir et courses efficaces en magasin
 
-> Statut : en réalisation. E0, E1, E2, D15, E3, E5, E6, E7 et E8 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026 ; [E6](../../docs/implementations/V11-05-E6.md), [E7](../../docs/implementations/V11-05-E7.md), [E8](../../docs/implementations/V11-05-E8.md), 1er décembre 2026). Reste E4 et E9. D4 à D10 et D12 à D17 sont validées ; les autres décisions restent proposées.
+> Statut : en réalisation. E0 à E8 et D15 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026 ; [E6](../../docs/implementations/V11-05-E6.md), [E7](../../docs/implementations/V11-05-E7.md), [E8](../../docs/implementations/V11-05-E8.md), [E4](../../docs/implementations/V11-05-E4.md), 1er décembre 2026). Reste E9. D1 à D10 et D12 à D17 sont validées ; D11 reste proposée.
 > Date : 2026-11-22.
 > Relecture : Codex, 22 novembre 2026 ; constats vérifiés dans le code et intégrés.
 > Priorité : P0 pour E0 (nettoyage nocturne) ; P1 pour le contrat des écritures de la liste, les dates, les seuils et l'ergonomie du stock ; P1 pour le regroupement par rayon et l'agrégation ; P2 pour les équivalences d'unités, précédées d'une instruction.
@@ -94,9 +94,9 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 
 | N° | Sujet | Décision proposée | Alternative écartée | Avant |
 | --- | --- | --- | --- | --- |
-| D1 | Nature du repère | Valeur calculée à la lecture, affichée comme estimation avec sa source et son point de départ ; n'écrit jamais `expiry_date` ni `date_kind` | Préremplir la date du lot, ou stocker un type de date « estimée » | E4 |
-| D2 | Effet du repère | Alimente « À utiliser bientôt » et le tri, mention « estimation » ; n'exclut aucun lot des idées de repas | Traiter un repère dépassé comme une DLC dépassée | E4 |
-| D3 | Provenance des durées | Référentiel éditorial versionné et sourcé ; durée déclarée par l'utilisateur prioritaire et affichée comme telle | Durées d'un modèle ou de l'estimateur du ticket | E4 |
+| D1 | Nature du repère | **Validée le 1er décembre 2026.** Valeur calculée à la lecture, affichée comme estimation avec sa source et son point de départ ; n'écrit jamais `expiry_date` ni `date_kind` ([compte rendu E4](../../docs/implementations/V11-05-E4.md)) | Préremplir la date du lot, ou stocker un type de date « estimée » | E4 |
+| D2 | Effet du repère | **Validée le 1er décembre 2026**, pour « Mon stock » seulement : alimente « À utiliser bientôt » et le tri, mention « estimation » ; les idées de repas, l'assistant, l'accueil, le badge et les analyses restent sur les dates saisies, la fonction leur étant transmise (V11-02, V11-04) | Traiter un repère dépassé comme une DLC dépassée | E4 |
+| D3 | Provenance des durées | **Validée le 1er décembre 2026.** Référentiel éditorial versionné et sourcé, rédigé à partir de sources publiques citées et relu par l'utilisateur ; durée déclarée par l'utilisateur prioritaire et affichée comme telle | Durées d'un modèle ou de l'estimateur du ticket | E4 |
 | D4 | Produits de base | **Validée le 30 novembre 2026.** Réglage par compte et par produit : case « Produit de base » et seuil facultatif, toujours avec son unité ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) | Seuil global sans unité (actuel) | E3 |
 | D5 | Réassort | **Validée le 1er décembre 2026.** Suggestion du déficit jusqu'au seuil, acceptée, modifiée ou écartée ; aucune écriture sans geste. Les lots de quantité non vérifiée sont comptés et la proposition le dit (écart à la section 8) ([compte rendu E7](../../docs/implementations/V11-05-E7.md)) | Ajout automatique sous le seuil | E7 |
 | D6 | Emplacements | **Validée le 30 novembre 2026.** Trois de base, Frigo, Congélateur et Placard (synonymes rattachés : réfrigérateur, frigidaire ; congélo, freezer), plus des personnalisés par compte ([compte rendu E3](../../docs/implementations/V11-05-E3.md)) ; pendant la transition, le texte `location` fait foi et la base en dérive l'identifiant ; pas de renommage | Liste fermée ; ou bascule immédiate sur l'identifiant | E3 |
@@ -126,7 +126,7 @@ Les noms ci-dessous sont proposés ; aucune migration n'est créée par cette PR
 
 **Rayons** — liste partagée dans `packages/shared`, sans « Entrée » ni « Caisses », avec correspondance catégorie → rayon. **Écart validé le 30 novembre 2026** : pas de copie SQL de la liste. La base ne déduit ni ne contrôle le rayon : il est déduit à l'affichage, et `store_section` garde le texte choisi ([compte rendu E6](../../docs/implementations/V11-05-E6.md)). L'ordre personnel est une colonne de `mobile_routine_preferences`, déjà lue par `useRoutinePreferences`.
 
-**Référentiel de conservation** — module partagé versionné, sur le modèle de [food-guidance](../../packages/shared/src/food-guidance.ts) : pour chaque entrée la forme du produit, le type d'emplacement, l'état (non ouvert, ouvert), une plage de durée, le titre et l'adresse de la source, la date de relecture. **Ce référentiel reste à constituer** : cette PRP n'écrit aucune durée. Un produit non couvert n'affiche aucun repère.
+**Référentiel de conservation** — module partagé versionné, sur le modèle de [food-guidance](../../packages/shared/src/food-guidance.ts) : pour chaque entrée la forme du produit, le type d'emplacement, l'état (non ouvert, ouvert), une plage de durée, le titre et l'adresse de la source, la date de relecture. Un produit non couvert n'affiche aucun repère. **Constitué en E4** ([compte rendu](../../docs/implementations/V11-05-E4.md), tableau de relecture) : version `conservation-guide-2026-12-01`, 45 familles. Les sources françaises (ANSES, Santé publique France) ne donnent que des règles générales (3 jours pour un aliment sensible entamé ou un reste) ; les durées par aliment viennent de FoodSafety.gov et d'USDA FoodKeeper (gouvernement des États-Unis, domaine public). Chaque durée porte la ligne d'où elle est recopiée.
 
 **Règles communes**
 
@@ -162,9 +162,9 @@ Aujourd'hui, seuls `transfer_shopping` et `recipe_add_missing` écrivent la list
 
 | Changement | Contrat | Remarque |
 | --- | --- | --- |
-| `adjust_inventory`, `transfer_shopping` | `opened_at` facultatif par article ; `stored_since` écrite par la base | Capacité 4 exigée dès qu'un article le porte : une base ancienne l'ignorerait en confirmant. Les schémas étant stricts, l'interface ne l'envoie qu'après déploiement de l'API. `undo_stock` restaure `opened_at` et `stored_since` |
+| `adjust_inventory`, `transfer_shopping` | `opened_at` facultatif par article ; `stored_since` écrite par la base | Capacité 4 exigée dès qu'un article le porte : une base ancienne l'ignorerait en confirmant. Les schémas étant stricts, l'interface ne l'envoie qu'après déploiement de l'API. `undo_stock` restaure `opened_at` et `stored_since`. **Réalisé en E4** avec la **capacité 10** (la 4 était prise par les commandes de courses) ; `opened_at` dans `adjust_inventory` seulement, un achat rangé n'étant pas ouvert ; `stored_since` écrite par un déclencheur sur toute écriture, directes comprises |
 | `adjust_inventory`, `transfer_shopping` | `location` reste une chaîne | La base en dérive l'emplacement (section 6) ; aucun client à migrer |
-| Rapprochement d'un ajout au stock (`findTopUpLot`) | Un lot ouvert n'absorbe jamais un ajout ; dates d'ouverture différentes ou incertaines : lot distinct | Règle partagée par le web et l'assistant, testée des deux côtés |
+| Rapprochement d'un ajout au stock (`findTopUpLot`) | Un lot ouvert n'absorbe jamais un ajout ; dates d'ouverture différentes ou incertaines : lot distinct | Règle partagée par le web et l'assistant, testée des deux côtés. **Faite en E4** |
 | Édition groupée | `adjust_inventory` existante, cent lots au plus | Atomique et annulable en une fois |
 | Nouvelle `review_inventory` | Segment de cent lots au plus ; par lot : `keep`, `set_quantity`, `consumed` ou `waste` (quantité, unité, motif), avec version attendue. **Réalisée en E8** : `waste` porte une quantité ou le lot entier (`whole_lot`) ; `keep` et `set_quantity` acceptent un emplacement pour un lot qui n'en a pas | Les pertes sont écrites dans `food_waste_events` dans la même transaction (colonne `stock_command_id`) ; `undo_stock` rétablit ensemble stock et pertes ; `keep` vaut l'action « J'en ai encore » actuelle. Capacité 9 ([compte rendu E8](../../docs/implementations/V11-05-E8.md)) |
 | Réglages et emplacements | Écriture directe sous RLS (D17) | Invariants en base, testés par accès direct en `anon` et sous deux comptes |
@@ -189,7 +189,7 @@ Point de départ du repère, sinon aucun repère : `opened_at` pour un lot ouver
 | Notes signalant une conservation à vérifier | Pas de repère ; le contrôle existant prime |
 | Utilisateur en désaccord | Durée personnelle modifiable, ou repère masqué pour ce produit |
 
-Le texte d'accompagnement précise que le repère ne certifie pas l'état du lot. Les intervalles de [produce-review](../../packages/shared/src/produce-review.ts) restent des rappels de vérification. L'estimateur `estimateExpiryDate` de [productMatcherService](../../apps/api/src/services/receipt/productMatcherService.ts), à durées codées en dur et sans source, n'est pas repris ; son sort relève de V11-01.
+Le texte d'accompagnement précise que le repère ne certifie pas l'état du lot. Les intervalles de [produce-review](../../packages/shared/src/produce-review.ts) restent des rappels de vérification. L'estimateur `estimateExpiryDate`, à durées codées en dur et sans source, n'est pas repris ; il n'existe plus (le lecteur de ticket ne devine aucune date, constat de E4).
 
 ## 10. Stock : parcours et états d'interface
 
