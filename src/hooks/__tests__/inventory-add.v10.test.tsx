@@ -36,6 +36,14 @@ describe('a manual add tops up the matching lot', () => {
     expect(mockInsert).not.toHaveBeenCalled();
     expect(added).toMatchObject({ id: 'lot', quantity: 3, top_up_command_id: 'command' });
   });
+  test('an opened lot never takes an add: the add makes its own lot (V11-05 E4)', async () => {
+    mockLots = [{ ...lot, opened_at: '2026-11-28' }];
+    const { result } = renderHook(() => useInventory());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.addToInventory({ product_id: 'p', quantity: 2 }); });
+    expect(executeStockCommand).not.toHaveBeenCalled();
+    expect(mockInsert).toHaveBeenCalledWith([expect.objectContaining({ product_id: 'p', quantity: 2 })]);
+  });
   test('2 kg next to a lot counted in unités makes a new row', async () => {
     mockLots = [lot];
     const { result } = renderHook(() => useInventory());

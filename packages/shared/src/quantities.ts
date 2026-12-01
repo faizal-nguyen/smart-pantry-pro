@@ -168,21 +168,23 @@ export interface TopUpLot {
   unit: string | null;
   expiry_date?: string | null;
   location?: string | null;
+  /** V11-05 E4: the day the lot was opened; an opened lot never takes an add. */
+  opened_at?: string | null;
 }
 
 /**
  * The lot of one product that an add tops up instead of creating a row: stock
- * left (an empty lot may carry a stale date), a unit the stock commands can
- * convert, no other place, and the same expiry date — or, for an add without
- * one, the only dated lot. Lots with the same date are interchangeable: the
- * first one wins.
+ * left (an empty lot may carry a stale date), not opened (V11-05 E4: an opened
+ * lot keeps its own day), a unit the stock commands can convert, no other place,
+ * and the same expiry date — or, for an add without one, the only dated lot.
+ * Lots with the same date are interchangeable: the first one wins.
  */
 export function findTopUpLot<T extends TopUpLot>(
   lots: readonly T[],
   add: { quantity: number; unit: string | null; expiry_date?: string | null; location?: string | null },
 ): { lot: T; total: number } | null {
   const fits = lots.flatMap(lot => {
-    if (!(lot.quantity > 0) || (add.location && lot.location && add.location !== lot.location)) return [];
+    if (!(lot.quantity > 0) || lot.opened_at || (add.location && lot.location && add.location !== lot.location)) return [];
     try { return [{ lot, total: Math.round((lot.quantity + convertQuantity(add.quantity, add.unit, lot.unit)) * 1e9) / 1e9 }]; }
     catch { return []; }
   });

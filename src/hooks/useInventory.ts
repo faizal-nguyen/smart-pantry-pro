@@ -72,6 +72,10 @@ export interface InventoryItem {
   expiry_date?: string;
   /** Written as text; null for no location (V11-05 E3: the database derives the location from it). */
   location?: string | null;
+  /** V11-05 E4: the day the lot was opened (never in the future); an opened lot never takes an add. */
+  opened_at?: string | null;
+  /** V11-05 E4: the day the lot entered its kind of location, written by the database; null before E4. */
+  stored_since?: string | null;
   product?: Product;
   user_id?: string;
 }

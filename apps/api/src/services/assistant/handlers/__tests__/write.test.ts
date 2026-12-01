@@ -322,6 +322,14 @@ describe('AddInventoryItemsHandler', () => {
     expect(result.result.added).toEqual([{ inventory_id: 'lot-1', product_id: 'p-pdt', product_name: 'pomme de terre', quantity: 2, topped_up: { total: 3, unit: 'unité' } }]);
     expect(result.reversibleAction).toEqual({ tool: '_undo_inventory_add', args: { original_command_id: receipt.command_id, inventory_ids: [] } });
   });
+  it('keeps a new row next to an opened lot: an opened lot never takes an add (V11-05 E4)', async () => {
+    const opened = { ...lot, opened_at: '2026-11-28' };
+    const { client, calls } = makeClient({ routes: { inventory: { selectRows: [opened], insertReturning: [{ id: 'inv-2', product_id: 'p-pdt', quantity: 2 }] } } });
+    await new AddInventoryItemsHandler().execute(makeCtx(client, { matched: [potato] }),
+      { items: [{ name: 'pomme de terre', quantity: 2, unit: 'unité' }] });
+    expect(StockCommandService.prototype.execute).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.op === 'insert')).toBe(true);
+  });
   it('keeps a new row when the unit cannot join the lot (2 kg next to 1 unité)', async () => {
     const { client, calls } = makeClient({ routes: { inventory: { selectRows: [lot], insertReturning: [{ id: 'inv-2', product_id: 'p-pdt', quantity: 2 }] } } });
     const result = await new AddInventoryItemsHandler().execute(makeCtx(client, { matched: [potato] }),
