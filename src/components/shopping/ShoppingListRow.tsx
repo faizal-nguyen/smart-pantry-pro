@@ -23,7 +23,7 @@ export default function ShoppingListRow({ item, disabled, checkDisabled, transfe
   const name = item.product?.name ?? 'Produit';
   const price = linePriceOf(item);
   return (
-    <li className="kitchen-shopping-item" data-purchased={item.is_purchased}>
+    <li className="kitchen-shopping-item" data-purchased={item.is_purchased} data-shopping-row={item.id}>
       <div className="flex items-center gap-2">
         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 cursor-pointer">
           <input className="h-5 w-5 shrink-0" type="checkbox" checked={item.is_purchased} disabled={checkDisabled}

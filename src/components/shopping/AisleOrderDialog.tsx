@@ -83,7 +83,7 @@ export default function AisleOrderDialog({ open, onOpenChange, order, onSave }: 
   };
 
   const letGo = () => { held.current = null; setDragging(null); setOver(null); };
-  const dragProps = (aisle: ShoppingAisle, index: number) => finePointer ? {
+  const dragProps = (aisle: ShoppingAisle, index: number) => finePointer && !saving ? {
     draggable: true,
     onDragStart: (event: DragEvent<HTMLLIElement>) => {
       held.current = aisle.key;

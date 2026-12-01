@@ -7,14 +7,15 @@ const mockAdd=jest.fn(),mockToggle=jest.fn(),mockUndo=jest.fn(),mockAdopt=jest.f
 let mockPending=false,mockChange:{ commandId:string;message:string }|null=null;
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:owner }) }));
 const FLOUR={ id:'line',product:{ name:'Farine' },quantity:1,unit:'kg',is_purchased:false };
-let mockList:Record<string,unknown>[]=[FLOUR],mockOrder:string[]|null=null;
+let mockList:Record<string,unknown>[]=[FLOUR],mockOrder:string[]|null=null,mockLoading=false,mockPreferencesLoading=false;
 const mockSaveOrder=jest.fn();
-jest.mock('@/hooks/useRoutinePreferences',()=>({ useRoutinePreferences:()=>({ data:{ aisle_order:mockOrder },isError:false,update:mockSaveOrder }) }));
-jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:mockList,addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
+jest.mock('@/hooks/useRoutinePreferences',()=>({ useRoutinePreferences:()=>({ data:mockPreferencesLoading ? undefined : { aisle_order:mockOrder },
+  isLoading:mockPreferencesLoading,isError:false,update:mockSaveOrder }) }));
+jest.mock('@/hooks/useShoppingList',()=>({ useShoppingList:()=>({ shoppingList:mockList,loading:mockLoading,addToShoppingList:mockAdd,togglePurchased:mockToggle,getPurchasedCount:()=>0,pendingTransfer:mockPending,refetch:jest.fn(),
   lastShoppingChange:mockChange,undoLastShoppingChange:mockUndo,adoptShoppingChange:mockAdopt }) }));
 jest.mock('@/components/shopping/ShoppingStorageReview',()=>({ __esModule:true,default:()=>null }));
 jest.mock('@/components/shopping/EditShoppingItemDialog',()=>({ __esModule:true,default:()=>null }));
-beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null;mockList=[FLOUR];mockOrder=null; });
+beforeEach(()=>{ localStorage.clear();jest.clearAllMocks();mockPending=false;mockChange=null;mockList=[FLOUR];mockOrder=null;mockLoading=false;mockPreferencesLoading=false; });
 test('the last confirmed list change is announced with its undo',async()=>{
   mockChange={ commandId:'c1',message:'Lait : 1 l ajouté, 2 l au total.' };
   mockUndo.mockResolvedValue(undefined);
@@ -120,7 +121,46 @@ test('what is left to buy is grouped by aisle in the account order, with the tot
   expect(within(dairy).getAllByRole('checkbox').map(box=>box.getAttribute('aria-label'))).toEqual(['Marquer acheté : Lait','Marquer acheté : Beurre']);
   expect(within(dairy).getByText(/prix à revoir/)).toBeInTheDocument();
   expect(within(dairy).getByText(new RegExp(money(1.25)))).toBeInTheDocument();
-  expect(screen.getByText(`Total estimé : ${money(1.25)} · 2 articles sans prix`)).toBeInTheDocument();
+  // Some prices are missing: the sum is said to be partial, never presented as the total.
+  expect(screen.getByText(`Total partiel : ${money(1.25)} · 2 articles sans prix`)).toBeInTheDocument();
+});
+test('the total covers what the list shows: complete when every price is known, the search included',()=>{
+  mockList=E6_LIST;
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  fireEvent.change(screen.getByRole('searchbox',{ name:'Rechercher dans les courses' }),{ target:{ value:'lait' } });
+  expect(screen.getByRole('heading',{ level:2,name:'À acheter (1)' })).toBeInTheDocument();
+  expect(screen.getByText(`Total estimé : ${money(1.25)}`)).toBeInTheDocument();
+});
+test('a checked purchase leaves the list: the focus goes to the next one, then to the heading',async()=>{
+  mockList=E6_LIST;mockOrder=['cremerie'];mockToggle.mockResolvedValue(undefined);
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('checkbox',{ name:'Marquer acheté : Lait' }));
+  await waitFor(()=>expect(screen.getByRole('checkbox',{ name:'Marquer acheté : Beurre' })).toHaveFocus());
+});
+test('the last purchase left checked sends the focus to the heading of what is left to buy',async()=>{
+  mockList=[line('eggs','Œufs')];mockToggle.mockResolvedValue(undefined);
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('checkbox',{ name:'Marquer acheté : Œufs' }));
+  await waitFor(()=>expect(screen.getByRole('heading',{ level:2,name:/^À acheter/ })).toHaveFocus());
+});
+test('a refused check keeps the focus where it was',async()=>{
+  mockList=E6_LIST;mockToggle.mockRejectedValueOnce(new Error('Action non confirmée.'));
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  const milk=screen.getByRole('checkbox',{ name:'Marquer acheté : Lait' });
+  milk.focus();
+  fireEvent.click(milk);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Action non confirmée.');
+  expect(milk).toHaveFocus();
+});
+test('sharing waits for the list, and the aisle order for the preferences',()=>{
+  mockLoading=true;
+  const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.getByRole('button',{ name:'Partager la liste' })).toBeDisabled();
+  unmount();
+  mockLoading=false;mockPreferencesLoading=true;
+  render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
+  expect(screen.getByRole('button',{ name:'Partager la liste' })).toBeEnabled();
+  expect(screen.getByRole('button',{ name:'Ordre des rayons' })).toBeDisabled();
 });
 test('the checked purchases stay folded while something is left to buy; a search or an empty list shows them',()=>{
   mockList=E6_LIST;
@@ -140,6 +180,7 @@ test('without a known price there is no total, only the count; with nothing left
   mockList=[line('eggs','Œufs'),line('salt','Sel')];
   const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
   expect(screen.getByText('Aucun prix renseigné · 2 articles sans prix')).toBeInTheDocument();
+  expect(screen.getByRole('button',{ name:'Ordre des rayons' })).toBeEnabled();
   unmount();
   mockList=[line('rice','Riz',{ is_purchased:true,estimated_line_price:9 })];
   render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
