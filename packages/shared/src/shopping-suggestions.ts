@@ -32,6 +32,8 @@ export interface SuggestionLot {
   date_kind: 'use_by' | 'best_before' | 'unknown';
   quantity_quality: 'measured' | 'estimated' | 'unknown';
   created_at?: string | null;
+  /** The lot's version: grows with every change of the lot. */
+  stock_version?: number | null;
 }
 
 export interface SuggestionShoppingRow {
@@ -75,6 +77,8 @@ export interface RestockSuggestion {
   reason: RestockVerifyReason | null;
   /** Lots past their use-by date, left out of the count. */
   expiredUseBy: number;
+  /** Grows with any change of the product's lots (a refill, a use, a new lot): a dismissal compares it. */
+  mark: number;
 }
 
 export type RestockNeed =
@@ -84,6 +88,8 @@ const EPSILON = 1e-9;
 const DAY = 86_400_000;
 const round9 = (value: number) => Math.round(value * 1e9) / 1e9;
 const time = (value: string | null | undefined) => (value ? Date.parse(value) : Number.NaN);
+/** A unit as written, or null when blank: a blank unit is the product's. */
+const named = (unit: string | null | undefined) => unit?.trim() || null;
 
 /** A setting the list follows: a staple, or a threshold. */
 export function isFollowed(setting: Pick<SuggestionSetting, 'is_staple' | 'min_quantity' | 'min_unit'>): boolean {
@@ -111,7 +117,7 @@ function countLots(lots: readonly SuggestionLot[], unit: string | null, now: Dat
     }
     result.usable++;
     if (unit === null) continue;
-    const amount = convertQuantityOrNull(lot.quantity, lot.unit ?? lot.unit_type ?? null, unit);
+    const amount = convertQuantityOrNull(lot.quantity, named(lot.unit) ?? named(lot.unit_type), unit);
     if (amount === null) { result.blocking ??= 'unit'; continue; }
     result.counted = round9(result.counted + amount);
     if (lot.quantity_quality !== 'measured') result.unverified = round9(result.unverified + amount);
@@ -135,8 +141,8 @@ function lastStoredAmount(storings: readonly StoringMovement[], undone: Readonly
   const last = storings.filter(item => item.product_id === product && !undone.has(item.command_id))
     .sort((a, b) => time(b.created_at) - time(a.created_at))[0];
   if (!last) return null;
-  if (last.quantity != null && last.quantity > 0 && last.unit) return { quantity: last.quantity, unit: last.unit };
-  return last.delta > 0 && last.delta_unit ? { quantity: last.delta, unit: last.delta_unit } : null;
+  if (last.quantity != null && last.quantity > 0 && named(last.unit)) return { quantity: last.quantity, unit: named(last.unit)! };
+  return last.delta > 0 && named(last.delta_unit) ? { quantity: last.delta, unit: named(last.delta_unit)! } : null;
 }
 
 interface NeedInput {
@@ -149,7 +155,8 @@ interface NeedInput {
 
 function need({ setting, lots, storings = [], undone = new Set(), now }: NeedInput): RestockNeed {
   const own = lots.filter(lot => lot.product_id === setting.product_id);
-  const base = { productId: setting.product_id, name: setting.product_name };
+  const mark = own.reduce((sum, lot) => sum + (lot.stock_version ?? 0) + 1, 0);
+  const base = { productId: setting.product_id, name: setting.product_name, mark };
   if (setting.min_quantity != null && setting.min_unit) {
     const unit = setting.min_unit, threshold = { quantity: setting.min_quantity, unit };
     const count = countLots(own, unit, now);
@@ -157,7 +164,10 @@ function need({ setting, lots, storings = [], undone = new Set(), now }: NeedInp
     const shared = { ...base, unit, counted: count.counted, threshold, expiredUseBy: count.expiredUseBy };
     if (deficit <= EPSILON) return { ...shared, kind: 'enough', quantity: null, unverified: false, reason: null };
     if (count.blocking) return { ...shared, kind: 'verify', quantity: null, unverified: false, reason: count.blocking };
-    return { ...shared, kind: 'deficit', quantity: proposedAmount(deficit, unit), unverified: count.unverified > EPSILON, reason: null };
+    const quantity = proposedAmount(deficit, unit);
+    // Said only when the unverified lots change what is proposed (an amount rounded up may not move).
+    const unverified = count.unverified > EPSILON && proposedAmount(round9(deficit + count.unverified), unit) !== quantity;
+    return { ...shared, kind: 'deficit', quantity, unverified, reason: null };
   }
   const count = countLots(own, null, now);
   const shared = { ...base, counted: null, threshold: null, unverified: false, expiredUseBy: count.expiredUseBy };
@@ -170,7 +180,7 @@ function need({ setting, lots, storings = [], undone = new Set(), now }: NeedInp
 /** The unit of the product's latest lot, else the product's. */
 function lotUnit(lots: readonly SuggestionLot[], setting: SuggestionSetting): string | null {
   const latest = [...lots].sort((a, b) => (time(b.created_at) || 0) - (time(a.created_at) || 0))[0];
-  return latest?.unit ?? latest?.unit_type ?? setting.unit_type;
+  return named(latest?.unit) ?? named(latest?.unit_type) ?? named(setting.unit_type);
 }
 
 export interface RestockInput {
@@ -195,14 +205,18 @@ export function restockSuggestions({ settings, lots, shopping, storings, undone,
  * One product's need, for « Ajouter aux courses » from the stock: what is already listed (to buy or to
  * put away, in the threshold's unit) is deducted from the amount proposed.
  */
-export function restockNeed(input: NeedInput & { shopping: readonly SuggestionShoppingRow[] }): RestockNeed & { listed: number; proposed: number | null } {
+export function restockNeed(input: NeedInput & { shopping: readonly SuggestionShoppingRow[] }): RestockNeed & { listed: number; listedOther: boolean; proposed: number | null } {
   const result = need(input);
   const unit = input.setting.min_unit;
-  const listed = unit ? round9(input.shopping.filter(row => row.product_id === input.setting.product_id)
-    .reduce((sum, row) => sum + (convertQuantityOrNull(row.quantity, row.unit ?? row.unit_type ?? null, unit) ?? 0), 0)) : 0;
-  const proposed = result.kind === 'deficit' && result.quantity != null && unit
-    ? Math.max(0, proposedAmount(round9(result.quantity - listed), unit)) : result.kind === 'missing' ? result.quantity : null;
-  return { ...result, listed, proposed };
+  const rows = input.shopping.filter(row => row.product_id === input.setting.product_id);
+  const amounts = unit ? rows.map(row => convertQuantityOrNull(row.quantity, named(row.unit) ?? named(row.unit_type), unit)) : [];
+  const listed = round9(amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0));
+  // A listed row in a unit that does not convert is not deducted: the dialog says so.
+  const listedOther = amounts.some(amount => amount === null);
+  // Rounded once, from the raw deficit: what is listed is taken off before rounding up.
+  const rest = result.threshold && result.counted != null ? round9(result.threshold.quantity - result.counted - listed) : 0;
+  const proposed = result.kind === 'deficit' && unit ? (rest > EPSILON ? proposedAmount(rest, unit) : 0) : result.kind === 'missing' ? result.quantity : null;
+  return { ...result, listed, listedOther, proposed };
 }
 
 export interface FrequentPurchase { productId: string; count: number; lastStoredAt: string; quantity: number | null; unit: string | null }
@@ -241,10 +255,11 @@ export function frequentPurchases({ storings, undone, followed, shopping, now, w
 }
 
 /** What a dismissal keeps: the last storing read on the server then, and the stock counted then. */
-export interface Dismissal { storedAt: string | null; counted: number | null }
+export interface Dismissal { storedAt: string | null; counted: number | null; mark?: number | null }
 export type Dismissals = Record<string, Dismissal>;
 
-const buildDismissalsSchema = () => z.record(z.string().uuid(), z.object({ storedAt: z.string().nullable(), counted: z.number().nullable() }).strict());
+const buildDismissalsSchema = () => z.record(z.string().uuid(),
+  z.object({ storedAt: z.string().nullable(), counted: z.number().nullable(), mark: z.number().nullable().optional() }).strict());
 let dismissalsSchema: ReturnType<typeof buildDismissalsSchema> | null = null;
 /**
  * What the device keeps for dismissals, checked: anything else reads as null (none kept). The schema
@@ -260,12 +275,15 @@ export function parseDismissals(value: unknown): Dismissals | null {
 
 /**
  * A dismissed proposal stays away until a later storing of the product (both dates read on the
- * server, never the device's clock), or until the stock counted grows (stock added without the
- * list). A storing that left the window, or was undone, brings nothing back.
+ * server, never the device's clock), until the stock counted grows (stock added without the list),
+ * or until the product's lots change at all (their versions). A storing that left the window, or was
+ * undone, brings nothing back.
  */
-export function isDismissed(entry: Dismissal | undefined, lastStoredAt: string | null | undefined, counted: number | null): boolean {
+export function isDismissed(entry: Dismissal | undefined, lastStoredAt: string | null | undefined, counted: number | null, mark?: number | null): boolean {
   if (!entry) return false;
   if (lastStoredAt && (!entry.storedAt || time(lastStoredAt) > time(entry.storedAt))) return false;
   if (counted != null && entry.counted != null && counted > entry.counted + EPSILON) return false;
+  // Any change of the product's lots since (refilled and emptied out of the list, say) brings it back.
+  if (mark != null && entry.mark != null && mark > entry.mark) return false;
   return true;
 }

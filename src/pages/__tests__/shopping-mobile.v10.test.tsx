@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { formatMoney, shoppingShareText } from '@smart/shared';
 import SmartShoppingList from '../SmartShoppingList';
@@ -13,7 +13,7 @@ jest.mock('@/hooks/useRoutinePreferences',()=>({ useRoutinePreferences:()=>({ da
   isLoading:mockPreferencesLoading,isError:false,update:mockSaveOrder }) }));
 const RICE='10000000-0000-4000-8000-000000000001';
 const RICE_RESTOCK={ productId:RICE,name:'Riz',kind:'deficit',quantity:0.75,unit:'kg',counted:0.25,threshold:{ quantity:1,unit:'kg' },unverified:false,
-  reason:null,expiredUseBy:0,lastStoredAt:null };
+  reason:null,expiredUseBy:0,mark:1,lastStoredAt:null };
 const mockRefetchSuggestions=jest.fn();
 let mockSuggestions:Record<string,unknown>={},mockSuggestionsInput:Record<string,unknown>={},mockShoppingError:string|null=null;
 const quietSuggestions=()=>({ status:'waiting',restock:[],frequent:[],candidates:new Set(),now:new Date('2026-12-01T10:00:00Z'),available:true,refetch:mockRefetchSuggestions });
@@ -254,7 +254,8 @@ describe('suggestions (V11-05 E7)',()=>{
     render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
     fireEvent.click(screen.getByText(/^Réassort/));
     const add=screen.getByRole('button',{ name:'Ajouter 0,75 kg de Riz aux courses' });
-    fireEvent.click(add);fireEvent.click(add);
+    // Two taps in the same frame: no render between them disables the button, the guards by reference must hold.
+    act(()=>{ add.click();add.click(); });
     expect(mockAdd).toHaveBeenCalledTimes(1);
     settle();
     await waitFor(()=>expect(screen.queryByText('Riz')).not.toBeInTheDocument());

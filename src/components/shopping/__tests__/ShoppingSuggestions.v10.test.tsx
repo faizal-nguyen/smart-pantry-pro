@@ -10,7 +10,7 @@ const MILK = '10000000-0000-4000-8000-000000000003';
 const NOW = new Date('2026-12-01T10:00:00Z');
 const restockItem = (extra: Partial<RestockView> = {}): RestockView => ({
   productId: RICE, name: 'Riz', kind: 'deficit', quantity: 0.75, unit: 'kg', counted: 0.25, threshold: { quantity: 1, unit: 'kg' },
-  unverified: false, reason: null, expiredUseBy: 0, lastStoredAt: null, ...extra,
+  unverified: false, reason: null, expiredUseBy: 0, mark: 1, lastStoredAt: null, ...extra,
 });
 const PASTA_VERIFY = restockItem({ productId: PASTA, name: 'Pâtes', kind: 'verify', quantity: null, unit: 'paquet', counted: 0,
   threshold: { quantity: 2, unit: 'paquet' }, reason: 'unit', lastStoredAt: '2026-11-20T10:00:00Z' });
@@ -18,7 +18,7 @@ const MILK_FREQUENT: FrequentView = { productId: MILK, name: 'Lait', count: 3, l
 const DISMISSED = `v10-routine:${OWNER}:shopping-suggestions-dismissed`;
 
 function setup(extra: Partial<ShoppingSuggestionsProps> = {}) {
-  const onAdd = jest.fn().mockResolvedValue(true);
+  const onAdd = jest.fn().mockResolvedValue(null);
   const props: ShoppingSuggestionsProps = { owner: OWNER, status: 'ready', restock: [restockItem(), PASTA_VERIFY], frequent: [MILK_FREQUENT],
     candidates: new Set([RICE, PASTA, MILK]), busy: false, now: NOW, onAdd, onRetry: jest.fn(), ...extra };
   const view = render(<MemoryRouter><ShoppingSuggestions {...props} /></MemoryRouter>);
@@ -41,7 +41,7 @@ test('two folded blocks with their counts; their reasons in words; the folding i
   expect(restock).not.toHaveAttribute('open');
   open(/^Réassort/);
   expect(restock).toHaveAttribute('open');
-  expect(within(restock).getByText('Il en reste 0,25 kg sur 1.')).toBeInTheDocument();
+  expect(within(restock).getByText('Il en reste 0,25 kg sur 1 kg.')).toBeInTheDocument();
   expect(within(restock).getByText('Quantité à vérifier : ton stock n’est pas compté en paquet.')).toBeInTheDocument();
   open(/^Rachats fréquents/);
   expect(screen.getByText('Rangé 3 fois en 60 jours, la dernière il y a 9 jours.')).toBeInTheDocument();
@@ -62,13 +62,37 @@ test('« Ajouter » adds the proposed amount in one tap with its origin; the pro
   await waitFor(() => expect(onAdd).toHaveBeenLastCalledWith({ productId: MILK, name: 'Lait', quantity: 2, unit: 'l', origin: 'frequent' }));
 });
 
-test('a refused add keeps the proposal shown', async () => {
+test('a refused add keeps the proposal, says why on it, and gives the focus back to its button', async () => {
   const { onAdd } = setup();
-  onAdd.mockResolvedValueOnce(false);
+  onAdd.mockResolvedValueOnce('Action non confirmée.');
   open(/^Réassort/);
   fireEvent.click(screen.getByRole('button', { name: 'Ajouter 0,75 kg de Riz aux courses' }));
-  await waitFor(() => expect(onAdd).toHaveBeenCalled());
-  expect(screen.getByText('Riz')).toBeInTheDocument();
+  const add = await screen.findByRole('button', { name: 'Ajouter 0,75 kg de Riz aux courses' });
+  await waitFor(() => expect(add).toHaveFocus());
+  expect(add).toHaveAccessibleDescription('Action non confirmée.');
+});
+
+test('« Modifier » puts the focus in the quantity; « Annuler » gives it back to the proposal', () => {
+  setup();
+  open(/^Réassort/);
+  fireEvent.click(screen.getByRole('button', { name: 'Modifier la quantité de Riz' }));
+  expect(screen.getByRole('textbox', { name: 'Quantité de Riz' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+  expect(screen.getByRole('button', { name: 'Ajouter 0,75 kg de Riz aux courses' })).toHaveFocus();
+});
+
+test('a dismissed proposal is back once the product lots change at all (their mark), even without a storing', () => {
+  const { rerender } = setup();
+  open(/^Réassort/);
+  fireEvent.click(screen.getByRole('button', { name: 'Écarter Pâtes' }));
+  rerender({ restock: [restockItem(), { ...PASTA_VERIFY, mark: 3 }] });
+  expect(screen.getByText('Pâtes')).toBeInTheDocument();
+});
+
+test('a folding kept in another shape is read as folded', () => {
+  localStorage.setItem(`v10-routine:${OWNER}:shopping-suggestions-open`, 'null');
+  setup();
+  expect(screen.getByText('Réassort (2)').closest('details')).not.toHaveAttribute('open');
 });
 
 test('« Modifier » lets the quantity and the unit be chosen; a quantity that is not one is refused', async () => {
@@ -93,7 +117,7 @@ test('a proposal to verify has no amount to add in one tap: its quantity is aske
   const pasta = screen.getByText('Pâtes').closest('li')!;
   expect(within(pasta).queryByRole('button', { name: /^Ajouter \d/ })).not.toBeInTheDocument();
   expect(within(pasta).getByRole('link', { name: 'Voir le stock' })).toHaveAttribute('href', '/pantry/inventory');
-  fireEvent.click(within(pasta).getByRole('button', { name: 'Ajouter Pâtes…' }));
+  fireEvent.click(within(pasta).getByRole('button', { name: 'Ajouter… Pâtes' }));
   expect(within(pasta).getByRole('textbox', { name: 'Quantité de Pâtes' })).toHaveValue('');
   expect(within(pasta).getByRole('combobox', { name: 'Unité de Pâtes' })).toHaveValue('paquet');
 });
@@ -103,7 +127,7 @@ test('« Écarter » keeps the server date of the last storing: the proposal is 
   open(/^Réassort/);
   fireEvent.click(screen.getByRole('button', { name: 'Écarter Pâtes' }));
   expect(screen.queryByText('Pâtes')).not.toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem(DISMISSED)!)).toEqual({ [PASTA]: { storedAt: '2026-11-20T10:00:00Z', counted: 0 } });
+  expect(JSON.parse(localStorage.getItem(DISMISSED)!)).toEqual({ [PASTA]: { storedAt: '2026-11-20T10:00:00Z', counted: 0, mark: 1 } });
   expect(screen.getByText('Réassort (1)')).toBeInTheDocument();
   rerender({ restock: [restockItem(), { ...PASTA_VERIFY, lastStoredAt: '2026-11-28T10:00:00Z' }] });
   expect(screen.getByText('Pâtes')).toBeInTheDocument();
@@ -135,14 +159,22 @@ test('while an action runs or the stock is read again, nothing can be added nor 
   expect(screen.getByRole('button', { name: 'Écarter Riz' })).toBeDisabled();
   rerender({ busy: false, status: 'refreshing' });
   expect(screen.getByRole('button', { name: 'Ajouter 0,75 kg de Riz aux courses' })).toBeDisabled();
+  // Said without a line inserted above the list: the page does not move.
   expect(screen.getByRole('status')).toHaveTextContent('Mise à jour des suggestions…');
+  expect(screen.getByRole('status')).toHaveClass('sr-only');
+  expect(screen.getByRole('region', { name: 'Suggestions de courses' })).toHaveAttribute('aria-busy', 'true');
 });
 
-test('a read refused is a discreet line that never blocks the list', () => {
-  const { props } = setup({ status: 'error', restock: [], frequent: [] });
+test('a read refused is a discreet line that never blocks the list; it stays while read again', () => {
+  const { props, rerender } = setup({ status: 'error', restock: [], frequent: [] });
   fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
   expect(props.onRetry).toHaveBeenCalled();
   expect(screen.getByText(/Suggestions indisponibles/)).toBeInTheDocument();
+  rerender({ status: 'error', restock: [], frequent: [], retrying: true });
+  const retry = screen.getByRole('button', { name: 'Nouvelle lecture…' });
+  expect(retry).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(retry);
+  expect(props.onRetry).toHaveBeenCalledTimes(1);
 });
 
 test('after an add, the focus goes to the next proposal, else to the other block, else out of the suggestions', async () => {

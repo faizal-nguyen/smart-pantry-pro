@@ -56,7 +56,9 @@ export function useShoppingSuggestions(input: ShoppingSuggestionsInput) {
     // `day` changes the result once an hour at most; `now` itself ticks every 30 s.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query.data, waiting, input.shoppingList, day]);
-  const status: SuggestionsStatus = waiting || (!query.data && query.isLoading) ? 'waiting'
-    : query.isError && !query.data ? 'error' : query.isFetching ? 'refreshing' : 'ready';
-  return { status, ...computed, now, available: query.data?.available ?? true, refetch: query.refetch };
+  // Without data, nothing is ready: a query paused (offline) is neither loading nor failed, and would
+  // otherwise read as « nothing to propose » and clear the dismissals kept on the device.
+  const status: SuggestionsStatus = waiting ? 'waiting' : !query.data ? (query.isError ? 'error' : 'waiting')
+    : query.isFetching ? 'refreshing' : 'ready';
+  return { status, retrying: query.isError && query.isFetching, ...computed, now, available: query.data?.available ?? true, refetch: query.refetch };
 }

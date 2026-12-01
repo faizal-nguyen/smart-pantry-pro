@@ -5,8 +5,11 @@ import { formatShoppingQuantity } from './shoppingChanges';
 /** « 0,75 kg ». */
 export const suggestionAmount = (quantity: number, unit: string | null) => `${formatShoppingQuantity(quantity)} ${unit ?? ''}`.trim();
 
-/** « de Riz », « d’Œufs ». */
-export const ofProduct = (name: string) => (/^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`);
+/** Food words whose « h » is aspirated: no elision before them (« de haricots », « de homard »). */
+const ASPIRATED_H = /^h(aricot|ach|areng|omard|oublon|amburger|ot[- ]dog|addock|alloumi|ampe|ari)/i;
+/** « de Riz », « d’Œufs », « d’Huile », « de Yaourts », « de Haricots ». */
+export const ofProduct = (name: string) =>
+  (/^[aeiouàâäéèêëîïôöùûüœæ]/i.test(name) || (/^h/i.test(name) && !ASPIRATED_H.test(name)) ? `d’${name}` : `de ${name}`);
 
 /** Why a product is proposed to restock (D5), in words. */
 export function restockReason(item: RestockView): string {
@@ -17,7 +20,7 @@ export function restockReason(item: RestockView): string {
       : `Quantité à vérifier : ton stock n’est pas compté en ${unit}.`;
   }
   if (item.kind === 'missing' || !item.threshold) return 'Il n’en reste plus.';
-  return item.counted ? `Il en reste ${suggestionAmount(item.counted, unit)} sur ${formatShoppingQuantity(item.threshold.quantity)}.`
+  return item.counted ? `Il en reste ${suggestionAmount(item.counted, unit)} sur ${suggestionAmount(item.threshold.quantity, unit)}.`
     : `Il n’en reste plus (à garder : ${suggestionAmount(item.threshold.quantity, unit)}).`;
 }
 

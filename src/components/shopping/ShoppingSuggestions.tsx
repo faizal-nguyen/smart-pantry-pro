@@ -20,20 +20,27 @@ export interface ShoppingSuggestionsProps {
   /** An action of the page runs: nothing else is sent meanwhile. */
   busy: boolean;
   now: Date;
-  /** Sends the add; true once confirmed. */
-  onAdd: (item: SuggestionAdd) => Promise<boolean>;
+  /** Sends the add: null once confirmed, else why it was not. */
+  onAdd: (item: SuggestionAdd) => Promise<string | null>;
   onRetry: () => void;
+  /** A refused read is being read again: « Réessayer » stays in place, inactive. */
+  retrying?: boolean;
   /** Where the focus goes when no proposal is left. */
   fallbackFocusId?: string;
 }
 
 type Block = 'restock' | 'frequent';
 interface Proposal { block: Block; productId: string; name: string; quantity: number | null; unit: string | null; lastStoredAt: string | null;
-  counted: number | null; reason: string; notes: string[]; verify: boolean }
+  counted: number | null; mark: number | null; reason: string; notes: string[]; verify: boolean }
 interface Editing { productId: string; quantity: string; unit: string; error: string | null }
 
 const TITLES: Record<Block, string> = { restock: 'Réassort', frequent: 'Rachats fréquents' };
 const FOLDS = { restock: false, frequent: false };
+/** The folding kept on the device, whatever its shape: anything else reads as folded. */
+const foldsOf = (value: unknown): typeof FOLDS => {
+  const kept = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
+  return { restock: kept.restock === true, frequent: kept.frequent === true };
+};
 const DISMISS_REFUSED = 'Ce choix ne peut pas être gardé sur cet appareil : la proposition reste affichée.';
 
 /**
@@ -41,22 +48,25 @@ const DISMISS_REFUSED = 'Ce choix ne peut pas être gardé sur cet appareil : la
  * added in one tap, changed first, or dismissed until the product is put away again. Nothing is
  * written without a gesture; the add is announced with its undo by the page.
  */
-export default function ShoppingSuggestions({ owner, status, restock, frequent, candidates, busy, now, onAdd, onRetry, fallbackFocusId }: ShoppingSuggestionsProps) {
-  const [folds, setFolds] = useOwnedValue(owner, 'shopping-suggestions-open', FOLDS);
+export default function ShoppingSuggestions({ owner, status, restock, frequent, candidates, busy, now, onAdd, onRetry, retrying = false, fallbackFocusId }: ShoppingSuggestionsProps) {
+  const [storedFolds, setFolds] = useOwnedValue<unknown>(owner, 'shopping-suggestions-open', FOLDS);
+  const folds = foldsOf(storedFolds);
   const [stored, setStored] = useOwnedValue<unknown>(owner, 'shopping-suggestions-dismissed', {});
   const dismissals: Dismissals = parseDismissals(stored) ?? {};
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The last refusal of an add, said on its proposal. */
+  const [refused, setRefused] = useState<{ productId: string; message: string } | null>(null);
   const sending = useRef(false), root = useRef<HTMLElement>(null);
   const [focusNext, setFocusNext] = useState<{ productId?: string; block?: Block; fallback?: boolean } | null>(null);
 
   const proposals: Proposal[] = [
     ...restock.map(item => ({ block: 'restock' as const, productId: item.productId, name: item.name, quantity: item.quantity, unit: item.unit,
-      lastStoredAt: item.lastStoredAt, counted: item.counted, reason: restockReason(item), notes: restockNotes(item), verify: item.kind === 'verify' })),
+      lastStoredAt: item.lastStoredAt, counted: item.counted, mark: item.mark, reason: restockReason(item), notes: restockNotes(item), verify: item.kind === 'verify' })),
     ...frequent.map(item => ({ block: 'frequent' as const, productId: item.productId, name: item.name, quantity: item.quantity, unit: item.unit,
-      lastStoredAt: item.lastStoredAt, counted: null, reason: frequentReason(item, now), notes: [], verify: false })),
-  ].filter(item => !added.has(item.productId) && !isDismissed(dismissals[item.productId], item.lastStoredAt, item.counted));
+      lastStoredAt: item.lastStoredAt, counted: null, mark: null, reason: frequentReason(item, now), notes: [], verify: false })),
+  ].filter(item => !added.has(item.productId) && !isDismissed(dismissals[item.productId], item.lastStoredAt, item.counted, item.mark));
   const shown = (block: Block) => proposals.filter(item => item.block === block);
 
   // A product added stays hidden until the list read again holds it (then it is no more a candidate).
@@ -84,8 +94,10 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
   }, [focusNext, fallbackFocusId]);
 
   if (status === 'waiting') return null;
+  // While read again, the line and its button stay in place (inactive): the focus is not lost.
   if (status === 'error') return <p className="kitchen-suggestions-error">Suggestions indisponibles.{' '}
-    <Button variant="link" className="min-h-11 px-1" onClick={onRetry}>Réessayer</Button></p>;
+    <Button variant="link" className="min-h-11 px-1" aria-disabled={retrying || undefined} onClick={() => { if (!retrying) onRetry(); }}>
+      {retrying ? 'Nouvelle lecture…' : 'Réessayer'}</Button></p>;
   if (!proposals.length) return null;
 
   const locked = busy || status === 'refreshing';
@@ -100,12 +112,18 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
   const send = async (item: Proposal, quantity: number, unit: string) => {
     if (sending.current || locked) return;
     sending.current = true;
+    setNotice(null); setRefused(null);
     try {
       const next = after(item);
-      if (await onAdd({ productId: item.productId, name: item.name, quantity, unit, origin: item.block })) {
+      const refusal = await onAdd({ productId: item.productId, name: item.name, quantity, unit, origin: item.block });
+      if (refusal === null) {
         setAdded(previous => new Set([...previous, item.productId]));
         setEditing(null);
         setFocusNext(next);
+      } else {
+        // Said on the proposal, and the focus back on it once its buttons are active again.
+        setRefused({ productId: item.productId, message: refusal });
+        setFocusNext({ productId: item.productId });
       }
     } finally { sending.current = false; }
   };
@@ -117,19 +135,27 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
   };
   const dismiss = (item: Proposal) => {
     const next = after(item);
+    setRefused(null);
     try {
-      setStored({ ...dismissals, [item.productId]: { storedAt: item.lastStoredAt, counted: item.counted } });
+      setStored({ ...dismissals, [item.productId]: { storedAt: item.lastStoredAt, counted: item.counted, mark: item.mark } });
       setNotice(null);
       setFocusNext(next);
     } catch { setNotice(DISMISS_REFUSED); }
   };
   const toggle = (block: Block) => (event: MouseEvent) => {
     event.preventDefault();
-    try { setFolds({ ...FOLDS, ...folds, [block]: !folds[block] }); } catch { setNotice('Ce réglage ne peut pas être gardé sur cet appareil.'); }
+    setNotice(null);
+    try { setFolds({ ...folds, [block]: !folds[block] }); } catch { setNotice('Ce réglage ne peut pas être gardé sur cet appareil.'); }
   };
+  const startEdit = (item: Proposal) => {
+    setNotice(null); setRefused(null);
+    setEditing({ productId: item.productId, quantity: item.quantity !== null ? editableQuantity(item.quantity) : '', unit: item.unit ?? '', error: null });
+  };
+  const cancelEdit = (item: Proposal) => { setEditing(null); setFocusNext({ productId: item.productId }); };
 
-  return <section ref={root} className="kitchen-suggestions" aria-label="Suggestions de courses">
-    {status === 'refreshing' && <p role="status" className="kitchen-suggestions-status">Mise à jour des suggestions…</p>}
+  return <section ref={root} className="kitchen-suggestions" aria-label="Suggestions de courses" aria-busy={status === 'refreshing' || undefined}>
+    {/* Said without a line inserted above the list: the page does not move while the stock is read again. */}
+    <p role="status" className="sr-only">{status === 'refreshing' ? 'Mise à jour des suggestions…' : ''}</p>
     {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
     {(['restock', 'frequent'] as const).map(block => {
       const items = shown(block);
@@ -139,7 +165,8 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
         <div><ul className="kitchen-suggestion-list">{items.map(item => {
           const edit = editing?.productId === item.productId ? editing : null;
           const amount = item.quantity !== null && item.unit ? suggestionAmount(item.quantity, item.unit) : null;
-          const errorId = `suggestion-error-${item.productId}`;
+          const errorId = `suggestion-error-${item.productId}`, refusalId = `suggestion-refusal-${item.productId}`;
+          const refusal = refused?.productId === item.productId ? refused.message : null;
           return <li key={item.productId} className="kitchen-suggestion" data-suggestion={item.productId} data-verify={item.verify || undefined}>
             <div className="kitchen-suggestion-text">
               <p className="kitchen-suggestion-name">{item.name}</p>
@@ -148,8 +175,8 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
             </div>
             {edit ? <div className="kitchen-suggestion-edit">
               <label className="text-sm space-y-1">Quantité
-                <Input className="h-11" inputMode="decimal" aria-label={`Quantité de ${item.name}`} value={edit.quantity} disabled={locked}
-                  aria-invalid={!!edit.error} aria-describedby={edit.error ? errorId : undefined}
+                <Input className="h-11" inputMode="decimal" autoFocus aria-label={`Quantité de ${item.name}`} value={edit.quantity} disabled={locked}
+                  aria-invalid={!!edit.error || !!refusal} aria-describedby={[edit.error ? errorId : '', refusal ? refusalId : ''].filter(Boolean).join(' ') || undefined}
                   onChange={event => setEditing({ ...edit, quantity: event.target.value, error: null })} />
               </label>
               <UnitSelect id={`suggestion-unit-${item.productId}`} label={`Unité de ${item.name}`} value={edit.unit} disabled={locked}
@@ -157,18 +184,19 @@ export default function ShoppingSuggestions({ owner, status, restock, frequent, 
               {edit.error && <p id={errorId} role="alert" className="text-sm text-destructive">{edit.error}</p>}
               <div className="kitchen-suggestion-actions">
                 <Button className="min-h-11" disabled={locked} aria-label={`Ajouter ${item.name} aux courses`} onClick={() => sendEdited(item)}>Ajouter</Button>
-                <Button className="min-h-11" variant="ghost" disabled={locked} onClick={() => setEditing(null)}>Annuler</Button>
+                <Button className="min-h-11" variant="ghost" disabled={locked} onClick={() => cancelEdit(item)}>Annuler</Button>
               </div>
             </div> : <div className="kitchen-suggestion-actions">
               {amount ? <Button className="min-h-11" disabled={locked} aria-label={`Ajouter ${amount} ${ofProduct(item.name)} aux courses`}
-                onClick={() => void send(item, item.quantity!, item.unit!)}>Ajouter {amount}</Button>
-                : <Button className="min-h-11" disabled={locked} aria-label={`Ajouter ${item.name}…`}
-                  onClick={() => setEditing({ productId: item.productId, quantity: '', unit: item.unit ?? '', error: null })}>Ajouter…</Button>}
+                aria-describedby={refusal ? refusalId : undefined} onClick={() => void send(item, item.quantity!, item.unit!)}>Ajouter {amount}</Button>
+                : <Button className="min-h-11" disabled={locked} aria-label={`Ajouter… ${item.name}`}
+                  aria-describedby={refusal ? refusalId : undefined} onClick={() => startEdit(item)}>Ajouter…</Button>}
               {amount && <Button className="min-h-11" variant="outline" disabled={locked} aria-label={`Modifier la quantité de ${item.name}`}
-                onClick={() => setEditing({ productId: item.productId, quantity: editableQuantity(item.quantity!), unit: item.unit!, error: null })}>Modifier</Button>}
+                onClick={() => startEdit(item)}>Modifier</Button>}
               <Button className="min-h-11" variant="ghost" disabled={locked} aria-label={`Écarter ${item.name}`} onClick={() => dismiss(item)}>Écarter</Button>
               {item.verify && <Link className="kitchen-shopping-stock-link" to="/pantry/inventory">Voir le stock</Link>}
             </div>}
+            {refusal && <p id={refusalId} className="text-sm text-destructive">{refusal}</p>}
           </li>;
         })}</ul></div>
       </details>;

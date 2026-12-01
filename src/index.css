@@ -906,7 +906,7 @@
   .kitchen-suggestion-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .kitchen-suggestion-edit { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:start; }
   .kitchen-suggestion-edit > [role="alert"], .kitchen-suggestion-edit > .kitchen-suggestion-actions { grid-column:1 / -1; }
-  .kitchen-suggestions-status, .kitchen-suggestions-error { @apply text-muted-foreground; font-size:.875rem; }
+  .kitchen-suggestions-error { @apply text-muted-foreground; font-size:.875rem; }
   /* V11-01 E2 — Courses de la semaine: the list's surfaces, one tone per kind of line. */
   .kitchen-week-back { @apply text-muted-foreground; display:inline-flex; align-items:center; gap:6px; min-height:44px; font-size:.875rem; text-underline-offset:3px; }
   .kitchen-week-back:hover { @apply text-foreground; text-decoration:underline; }

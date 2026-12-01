@@ -11,6 +11,7 @@ const setting = (id: string, extra: Partial<SuggestionSetting> = {}): Suggestion
 const lot = (product: string, quantity: number, unit: string | null, extra: Partial<SuggestionLot> = {}): SuggestionLot => ({
   product_id: product, quantity, unit, unit_type: extra.unit_type ?? null, expiry_date: extra.expiry_date ?? null,
   date_kind: extra.date_kind ?? 'unknown', quantity_quality: extra.quantity_quality ?? 'measured', created_at: extra.created_at ?? '2026-11-20T10:00:00Z',
+  stock_version: extra.stock_version ?? 0,
 });
 const row = (product: string, quantity: number, unit: string, is_purchased = false): SuggestionShoppingRow => ({ product_id: product, quantity, unit, is_purchased });
 const stored = (command: string, line: string, product: string, created_at: string, quantity: number | null = 1, unit: string | null = 'paquet'): StoringMovement => ({
@@ -103,12 +104,30 @@ describe('restock (D5)', () => {
     expect(restock(settings, []).map(item => item.name)).toEqual(['Riz', 'Sucre']);
   });
 
+  test('review: a blank unit falls back to the product one; an unverified lot is said only when it changes the amount', () => {
+    const [rice] = restock([setting('rice', { min_quantity: 1, min_unit: 'kg', unit_type: 'kg' })], [lot('rice', 0.25, ' ', { unit_type: 'kg' })]);
+    expect(rice).toMatchObject({ kind: 'deficit', quantity: 0.75, counted: 0.25 });
+    const [eggs] = restock([setting('eggs', { min_quantity: 6, min_unit: 'pièce' })], [lot('eggs', 0.4, 'pièce', { quantity_quality: 'estimated' })]);
+    // 5,6 or 6 rounds up to 6: the unverified lot does not change what is proposed.
+    expect(eggs).toMatchObject({ quantity: 6, unverified: false });
+  });
+
+  test('review: a mark of the product lots grows with any change of them (versions), for dismissals', () => {
+    const [coffee] = restock([setting('coffee')], [lot('coffee', 0, 'paquet', { stock_version: 3 }), lot('coffee', 0, 'paquet', { stock_version: 0 })]);
+    expect(coffee.mark).toBe(5);
+  });
+
   test('the need of one product for the stock: what is listed is deducted from the proposal', () => {
     const need = restockNeed({ setting: setting('pasta', { min_quantity: 3, min_unit: 'paquet' }), lots: [lot('pasta', 1, 'paquet')],
       shopping: [row('pasta', 1, 'paquet'), row('pasta', 250, 'g')], now: NOW });
     expect(need).toMatchObject({ kind: 'deficit', quantity: 2, unit: 'paquet', listed: 1, proposed: 1 });
+    expect(need.listedOther).toBe(true);
     const enough = restockNeed({ setting: setting('pasta', { min_quantity: 1, min_unit: 'paquet' }), lots: [lot('pasta', 2, 'paquet')], shopping: [], now: NOW });
-    expect(enough).toMatchObject({ kind: 'enough', proposed: null });
+    expect(enough).toMatchObject({ kind: 'enough', proposed: null, listedOther: false });
+    // Review: rounded once, from the raw deficit (2,5 − 0,5 listed = 2, not 3).
+    const halves = restockNeed({ setting: setting('eggs', { min_quantity: 3, min_unit: 'pièce' }), lots: [lot('eggs', 0.5, 'pièce')],
+      shopping: [row('eggs', 0.5, 'pièce')], now: NOW });
+    expect(halves).toMatchObject({ quantity: 3, listed: 0.5, proposed: 2 });
   });
 });
 
@@ -157,11 +176,15 @@ describe('dismissals', () => {
     expect(isDismissed({ storedAt: null, counted: null }, '2026-11-02T10:00:00Z', null)).toBe(false);
     expect(isDismissed({ storedAt: null, counted: null }, undefined, null)).toBe(true);
     expect(isDismissed(undefined, undefined, null)).toBe(false);
+    // Review: any change of the product's lots (a refill then emptied elsewhere) brings it back too.
+    expect(isDismissed({ storedAt: null, counted: null, mark: 2 }, undefined, null, 2)).toBe(true);
+    expect(isDismissed({ storedAt: null, counted: null, mark: 2 }, undefined, null, 4)).toBe(false);
   });
 
   test('what the device keeps is checked: an unreadable value counts as none', () => {
     expect(parseDismissals({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: 1 } })).toEqual({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: 1 } });
     expect(parseDismissals({ milk: { storedAt: 3 } })).toBeNull();
     expect(parseDismissals('illisible')).toBeNull();
+    expect(parseDismissals({ '11111111-1111-4111-8111-111111111111': { storedAt: null, counted: null, mark: 4 } })).not.toBeNull();
   });
 });

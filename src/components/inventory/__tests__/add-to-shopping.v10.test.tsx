@@ -15,17 +15,17 @@ const listed = (quantity: number, unit: string, is_purchased = false) => ({ id: 
 const threshold = (quantity: number, unit = 'paquet') => ({ isLoading: false, isError: false, available: true,
   setting: { is_staple: true, min_quantity: quantity, min_unit: unit, settings_version: 0 } });
 
-function setup(lots: InventoryItem[], shopping: ShoppingItem[] = []) {
+function setup(lots: InventoryItem[], shopping: ShoppingItem[] = [], listState: 'loading' | 'error' | 'ready' = 'ready') {
   const onAdd = jest.fn().mockResolvedValue(undefined), onOpenChange = jest.fn();
-  render(<AddToShoppingDialog item={lots[0]} lots={lots} shoppingList={shopping} open onOpenChange={onOpenChange} onAdd={onAdd} />);
+  render(<AddToShoppingDialog item={lots[0]} lots={lots} shoppingList={shopping} listState={listState} open onOpenChange={onOpenChange} onAdd={onAdd} />);
   return { onAdd, onOpenChange };
 }
 const quantity = () => screen.getByRole('textbox', { name: 'Quantité à acheter' });
 beforeEach(() => { mockSetting = threshold(3); });
 
 test('with a threshold, the deficit is proposed, what the list already holds deducted', async () => {
-  const { onAdd, onOpenChange } = setup([lot('a', 1, 'paquet')], [listed(1, 'paquet')]);
-  expect(screen.getByText('Il en reste 1 paquet sur 3 ; déjà 1 paquet sur la liste.')).toBeInTheDocument();
+  const { onAdd, onOpenChange } = setup([lot('a', 1, 'paquet')], [listed(1, 'paquet'), listed(250, 'g')]);
+  expect(screen.getByText('Il en reste 1 paquet sur 3 paquet ; déjà 1 paquet sur la liste (une ligne dans une autre unité n’est pas déduite).')).toBeInTheDocument();
   expect(quantity()).toHaveValue('1');
   expect(screen.getByRole('combobox', { name: 'Unité' })).toHaveValue('paquet');
   fireEvent.click(screen.getByRole('button', { name: 'Ajouter aux courses' }));
@@ -42,7 +42,7 @@ test('what the count leaves aside is said: unverified quantities, lots past thei
 
 test('enough in stock, or the deficit already on the list: said, and the quantity is asked', () => {
   setup([lot('a', 4, 'paquet')]);
-  expect(screen.getByText('Il en reste assez : 4 paquet pour 3 à garder.')).toBeInTheDocument();
+  expect(screen.getByText('Il en reste assez : 4 paquet pour 3 paquet à garder.')).toBeInTheDocument();
   expect(quantity()).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'Ajouter aux courses' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Indique une quantité positive.');
@@ -50,7 +50,7 @@ test('enough in stock, or the deficit already on the list: said, and the quantit
 
 test('the deficit fully listed already: nothing proposed', () => {
   setup([lot('a', 1, 'paquet')], [listed(2, 'paquet', true)]);
-  expect(screen.getByText('Il en reste 1 paquet sur 3 ; déjà 2 paquet sur la liste.')).toBeInTheDocument();
+  expect(screen.getByText('Il en reste 1 paquet sur 3 paquet ; déjà 2 paquet sur la liste.')).toBeInTheDocument();
   expect(quantity()).toHaveValue('');
 });
 
@@ -73,8 +73,23 @@ test('without a threshold, the quantity is asked in the unit of the lot; a setti
 
 test('a refused add stays in the dialog, with its reason', async () => {
   const onAdd = jest.fn().mockRejectedValue(new Error('Action non confirmée.')), onOpenChange = jest.fn();
-  render(<AddToShoppingDialog item={lot('a', 1, 'paquet')} lots={[lot('a', 1, 'paquet')]} shoppingList={[]} open onOpenChange={onOpenChange} onAdd={onAdd} />);
+  render(<AddToShoppingDialog item={lot('a', 1, 'paquet')} lots={[lot('a', 1, 'paquet')]} shoppingList={[]} listState="ready" open onOpenChange={onOpenChange} onAdd={onAdd} />);
   fireEvent.click(screen.getByRole('button', { name: 'Ajouter aux courses' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Action non confirmée.');
   expect(onOpenChange).not.toHaveBeenCalled();
+  // Review: the refusal is tied to the field it is about.
+  expect(quantity()).toHaveAttribute('aria-invalid', 'true');
+  expect(quantity()).toHaveAccessibleDescription(expect.stringContaining('Action non confirmée.'));
+});
+
+test('review: nothing is proposed until the list is read, nor when it cannot be', () => {
+  setup([lot('a', 1, 'paquet')], [], 'loading');
+  expect(screen.getByText('Lecture de ta liste de courses…')).toBeInTheDocument();
+  expect(quantity()).toHaveValue('');
+});
+
+test('review: a list that cannot be read: the quantity is asked, and that is said', () => {
+  setup([lot('a', 1, 'paquet')], [], 'error');
+  expect(screen.getByText('Ta liste n’a pas pu être lue : indique la quantité à acheter.')).toBeInTheDocument();
+  expect(quantity()).toHaveValue('');
 });
