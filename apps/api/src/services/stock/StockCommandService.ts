@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   allocateRecipeStock, allocateCookingStock, canAddToShoppingList, needsPurchase, StockCommandSchema,
   SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY, LINE_PRICE_CAPABILITY,
+  REVIEW_INVENTORY_CAPABILITY,
   type RecipeReference, type RecipeStockPreview, type ResolvedStockRecipe,
   type StockCommand, type StockCommandResult, type StockLot,
 } from '@smart/shared';
@@ -92,11 +93,20 @@ export class StockCommandService {
     if (profile.version !== proposal.profile_version) throw new StockCommandError('PROFILE_CHANGED', 409);
   }
 
+  /**
+   * The receipt of a command, and the undo that took it back since if any (V11-05 E8): a result read
+   * again (a lost reply, a resumed inventory) is never taken as standing when it was undone.
+   */
   private async receipt(userId: string, commandId: string): Promise<Receipt | null> {
     const { data, error } = await this.client.from('stock_commands')
       .select('command_type,payload,result').eq('user_id', userId).eq('command_id', commandId).maybeSingle();
     if (error) databaseError(error);
-    return data as Receipt | null;
+    if (!data) return null;
+    const { data: undo, error: undoError } = await this.client.from('stock_commands')
+      .select('command_id').eq('user_id', userId).eq('reverses_command_id', commandId).maybeSingle();
+    if (undoError) databaseError(undoError);
+    const receipt = data as Receipt;
+    return undo ? { ...receipt, result: { ...receipt.result, reversed_by_command_id: (undo as { command_id: string }).command_id } } : receipt;
   }
 
   async preview(userId: string, recipe: RecipeReference, requestedServings?: number): Promise<RecipeStockPreview> {
@@ -141,8 +151,10 @@ export class StockCommandService {
     const requiresReceipt = command.command_type==='reconcile_receipt';
     // V11-05 E6: a line price, which an older database would ignore without a word.
     const requiresLinePrice = command.command_type==='shopping_update' && command.payload.items.some(item => item.estimated_line_price !== undefined);
-    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice) {
-      const required = requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
+    // V11-05 E8: the inventory review, and a loss written with its stock.
+    const requiresReview = command.command_type==='review_inventory';
+    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview) {
+      const required = requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
         : requiresShopping ? SHOPPING_COMMANDS_CAPABILITY : requiresMetadata ? 3 : 2;
       const capabilities = await this.client.rpc('stock_routine_capabilities');
       if (capabilities.error || typeof capabilities.data!=='number' || capabilities.data<required) throw new StockCommandError('MIGRATION_REQUIRED',503);
