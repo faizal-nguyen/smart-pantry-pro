@@ -1,6 +1,6 @@
 # PRP V11-05 — Stock facile à tenir et courses efficaces en magasin
 
-> Statut : en réalisation. E0 à E8 et D15 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026 ; [E6](../../docs/implementations/V11-05-E6.md), [E7](../../docs/implementations/V11-05-E7.md), [E8](../../docs/implementations/V11-05-E8.md), [E4](../../docs/implementations/V11-05-E4.md), 1er décembre 2026). Reste E9. D1 à D10 et D12 à D17 sont validées ; D11 reste proposée.
+> Statut : réalisée. E0 à E9 et D15 sont faites ([E3](../../docs/implementations/V11-05-E3.md), [E5](../../docs/implementations/V11-05-E5.md), 30 novembre 2026 ; [E6](../../docs/implementations/V11-05-E6.md), [E7](../../docs/implementations/V11-05-E7.md), [E8](../../docs/implementations/V11-05-E8.md), [E4](../../docs/implementations/V11-05-E4.md), 1er décembre 2026 ; [E9](../../docs/implementations/V11-05-E9.md), 2 décembre 2026). D1 à D17 sont validées.
 > Date : 2026-11-22.
 > Relecture : Codex, 22 novembre 2026 ; constats vérifiés dans le code et intégrés.
 > Priorité : P0 pour E0 (nettoyage nocturne) ; P1 pour le contrat des écritures de la liste, les dates, les seuils et l'ergonomie du stock ; P1 pour le regroupement par rayon et l'agrégation ; P2 pour les équivalences d'unités, précédées d'une instruction.
@@ -104,7 +104,7 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 | D8 | Ordre des rayons | **Validée le 30 novembre 2026.** Liste partagée de douze rayons, sans « Entrée » ni « Caisses » ; rayon déduit de la catégorie à défaut, sinon « Autres » ; un ordre par compte, réglé par « Monter » et « Descendre », et par glisser-déposer sur ordinateur ([compte rendu E6](../../docs/implementations/V11-05-E6.md)) | Plans par magasin (`store_layouts`) | E6 |
 | D9 | Prix | **Validée le 30 novembre 2026.** Nouvelle colonne nullable `estimated_line_price` (prix de la ligne entière, vide = inconnu) ; `estimated_price` historique conservé, non réinterprété ; prix de ligne effacé et marqué « à revoir » si une fusion ou une réduction change la quantité ; total des seuls prix connus des achats restants, suivi de « n articles sans prix » ([compte rendu E6](../../docs/implementations/V11-05-E6.md)) | Réinterpréter `estimated_price`, documenté comme prix unitaire | E6 |
 | D10 | Rachats fréquents | **Validée le 1er décembre 2026.** Dérivés des rangements effectifs : commandes `transfer_shopping` non annulées, une ligne d'achat comptée une fois même rangée de nouveau après annulation. Règle par défaut, à revoir après usage : au moins 2 rangements en 60 jours ([compte rendu E7](../../docs/implementations/V11-05-E7.md)) | Réutiliser `shopping_patterns` ; compter chaque `source_shopping` | E7 |
-| D11 | Équivalences d'unités | Conditionnement confirmé pour le produit exact seulement ; poids par pièce différé | Poids moyen, même saisi par l'utilisateur | Fin E9 |
+| D11 | Équivalences d'unités | **Validée le 2 décembre 2026**, sur l'instruction en production (section 13). Conditionnement saisi par le compte pour le produit exact (« 1 bouteille = 75 cl »), dans la fiche produit ou sur place en cuisine, jamais deviné ; étiquette non lue, aucun produit concerné n'en ayant ; utilisé par la cuisine et les idées de repas ; poids par pièce différé ([compte rendu E9](../../docs/implementations/V11-05-E9.md)) | Poids moyen, même saisi par l'utilisateur | Fin E9 |
 | D12 | Tables et fonctions orphelines | **Validée le 22 novembre 2026.** Suppression exécutée par V11-06 E8, après l'inventaire de V11-06 E0, une sauvegarde vérifiée et une liste arrêtée table par table par l'utilisateur ; dépendances SQL traitées avant (section 12) | Réutilisation partielle | E1 |
 | D13 | Nettoyage nocturne | **Validée le 22 novembre 2026.** Retrait de la fonction et de la tâche | Authentifier l'appelant et garder la purge | E0 |
 | D14 | Purge des conversations | **Validée le 22 novembre 2026.** Non remplacée | La réécrire ailleurs | E0 |
@@ -116,7 +116,7 @@ Aucune de ces décisions n'est validée. Chacune est à trancher avant l'étape 
 
 Les noms ci-dessous sont proposés ; aucune migration n'est créée par cette PRP.
 
-**Réglages par produit et par compte** — `pantry_product_settings`, clé `(user_id, product_id)` : `is_staple`, `min_quantity` et `min_unit` (présents ensemble ou absents ensemble), `opened_shelf_life_days` (provenance `user`), conditionnement facultatif (`equivalence_count_unit`, `equivalence_quantity`, `equivalence_unit`, `equivalence_source` = `label_confirmed`), `settings_version` incrémentée à chaque modification.
+**Réglages par produit et par compte** — `pantry_product_settings`, clé `(user_id, product_id)` : `is_staple`, `min_quantity` et `min_unit` (présents ensemble ou absents ensemble), `opened_shelf_life_days` (provenance `user`), conditionnement facultatif (`equivalence_count_unit`, `equivalence_quantity`, `equivalence_unit` ; sans `equivalence_source`, la saisie étant toujours celle du compte, décision du 2 décembre 2026), `settings_version` incrémentée à chaque modification.
 
 **Emplacements** — `storage_locations` : `id`, `user_id`, `name`, `name_key` générée par `stock_normalize_name(name)`, `kind` (`fridge`, `freezer`, `pantry`, `other`), `sort_order` ; unicité `(user_id, name_key)`. `inventory.location_id` nullable, clé étrangère composée `(user_id, location_id)` → `storage_locations(user_id, id)`, `ON DELETE RESTRICT`. Règle unique de cohérence (D6) : toutes les écritures continuent de porter le texte `location` (anciens clients en insertion directe, commandes, inverse de `undo_stock` qui restaure le texte de l'instantané) ; un déclencheur `BEFORE INSERT OR UPDATE OF location` en dérive `location_id`, en créant si besoin un emplacement `other`. Le remplissage initial ne modifie ni `stock_version` ni `updated_at` (déclencheurs qui ignorent une modification limitée à `location_id`, ou suspendus dans la transaction de migration : choix en E3, testé), sinon il invaliderait les versions attendues des corrections en cours et rajeunirait les rappels de la revue des produits frais. Le périmètre d'un emplacement suit celui du lot ; son passage au foyer est un prérequis du stock partagé de V11-02.
 
@@ -252,6 +252,13 @@ Risques pour le rapprochement recette ↔ stock :
 - L'aperçu actuel ne transporte que la version des lots : il doit aussi porter `settings_version`, revérifiée dans la transaction, pour qu'une équivalence modifiée entre aperçu et confirmation l'invalide.
 
 La sortie est une décision écrite : réaliser le conditionnement, ou rien. « Rien » est recevable si les cas réels du stock ne le justifient pas.
+
+**Instruction du 2 décembre 2026.** En production, 80 lots sur 151 sont comptés en conditionnement (contenant 40, bouteille 17, boîte 5…). 50 de leurs produits croisent une recette en masse ou en volume. Aucun n'a d'étiquette. **Décision (D11) : réaliser**, avec deux écarts. L'étiquette n'est pas lue, faute de produit qui en ait. Le conditionnement se saisit aussi sur place, quand la cuisine bute sur un lot qui n'en a pas. Les trois risques ci-dessus sont traités :
+- **Conversion commune** : une table de cas lue par le test TypeScript et le test de base.
+- **Conversion visible** : sur chaque lot pris en cuisine et dans le récapitulatif.
+- **Version vérifiée** : l'aperçu porte les conditionnements utilisés avec leur `settings_version`, revérifiée dans la transaction (capacité 11).
+
+Voir le [compte rendu E9](../../docs/implementations/V11-05-E9.md).
 
 ## 14. Cas limites
 
