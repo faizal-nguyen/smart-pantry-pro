@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CookingAdjustmentsSchema, RecipeReferenceSchema, StockCommandSchema, type RecipeStockPreview, type StockCommandResult } from '@smart/shared';
+import { CookingAdjustmentsSchema, RecipeReferenceSchema, StockCommandSchema, cookingEquivalences, type RecipeStockPreview, type StockCommandResult } from '@smart/shared';
 import { readOwnedValue, writeOwnedValue } from '@/lib/ownedStorage';
 import { executeStockCommand, getStockCommandResult, previewRecipeStock, pendingIntent, finishIntent } from './stockCommands';
 import { isRolledBackRefusal } from './stockCommandRefusal';
@@ -113,9 +113,12 @@ export async function confirmCookingSession(owner:string,id:string,preview?:Reci
     catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }
   } else {
     if (!preview || preview.recipe.version !== session.recipe_version || preview.servings !== session.servings) throw new Error('La recette a changé. Relisez les ingrédients avant de confirmer.');
+    // V11-05 E9: the packagings this cooking goes through, on the version the preview read.
+    const equivalences = cookingEquivalences(preview.recipe.ingredients,preview.lots,preview.recipe.servings,session.servings,session);
     const command = StockCommandSchema.parse({ command_id:crypto.randomUUID(),command_type:'consume_recipe',payload_version:1,
       payload:{ recipe:session.recipe,servings:session.servings,recipe_version:session.recipe_version,outside_inventory:session.outside_inventory,adjustments:session.adjustments,
-        ...(session.meal ? { meal_plan_entry_id:session.meal.id,entry_version:session.meal.version } : {}) } });
+        ...(session.meal ? { meal_plan_entry_id:session.meal.id,entry_version:session.meal.version } : {}),
+        ...(equivalences.length ? { equivalences } : {}) } });
     session = saveCookingSession(owner,{ ...session,state:'pending',command,error:null });
   }
   try {

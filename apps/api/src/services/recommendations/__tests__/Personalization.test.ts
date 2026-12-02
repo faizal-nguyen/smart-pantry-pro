@@ -159,6 +159,19 @@ describe('V10-03 one server pipeline, changes and contextual feedback',()=>{
     expect((await suggest({ recipes:[{ ...r,rest_time:10 }],inventory:[lot('r')] },{ timeLimitMinutes:20 })).cookable_now).toHaveLength(0);
     expect((await suggest({ nutrition_profiles:stored(profile({ allergies:['lait'] }),2),recipes:[recipe('r','Plat','Beurre')],inventory:[lot('r')] })).excluded_suggestions).toHaveLength(1);
   });
+  test('V11-05 E9: a lot in boîtes covers a recipe in grams once its product has a packaging; ideas read none on an older database',async()=>{
+    const r=recipe('r','Sauce','Tomates concassées');
+    const boxes={ ...lot('r',{ quantity:2,unit:'boîte' }),products:{ name:'Tomates concassées',unit_type:'boîte' } };
+    const setting={ product_id:'r',settings_version:1,equivalence_count_unit:'boîte',equivalence_quantity:400,equivalence_unit:'g' };
+    const plain=await suggest({ recipes:[r],inventory:[boxes] });
+    expect(plain.cookable_now[0].availability.uncertainties.join(' ')).toContain('En stock, quantité à vérifier : Tomates concassées.');
+    const covered=await suggest({ recipes:[r],inventory:[boxes],pantry_product_settings:[setting] });
+    expect(covered.cookable_now[0].availability.allocations).toEqual([expect.objectContaining({ quantity:.5,unit:'boîte',via_packaging:true })]);
+    expect(covered.cookable_now[0].availability.uncertainties.join(' ')).not.toContain('quantité à vérifier');
+    const older=new RecommendationEngine().suggestForUser({ userId:USER,now:NOW,userClient:clientFor({ nutrition_profiles:stored(),recipes:[r],inventory:[boxes] },
+      { pantry_product_settings:{ message:'column does not exist',code:'42703' } }) as unknown as SupabaseClient },{});
+    expect((await older).cookable_now[0].availability.uncertainties.join(' ')).toContain('quantité à vérifier');
+  });
   test('declared tastes, vegetables and craving affect real ranking without changing durable settings',async()=>{
     const rice=recipe('r','Riz','Riz'),carrot={ ...recipe('c','Carottes','Carotte'),meal_style:'warm' };
     const tables={ recipes:[rice,carrot],inventory:[lot('r'),lot('c')] };

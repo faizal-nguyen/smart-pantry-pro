@@ -165,3 +165,18 @@ test('an unrelated refusal keeps its own message',async()=>{
   await expect(confirmCookingSession(A,linked.id,preview)).rejects.toThrow();
   expect(readCookingSessions(A)[0]).toMatchObject({ error:'Stock modifié' });
 });
+test('V11-05 E9: the packagings the preview goes through are declared with the cooking, on their version',async()=>{
+  const boxed={ ...preview,recipe:{ ...preview.recipe,id:'30000000-0000-4000-8000-000000000002',ingredients:[{ ingredient_name:'Tomates',quantity:200,unit:'g',inventory_product_id:PRODUCT }] },
+    lots:[{ id:LOT,product_id:PRODUCT,product_name:'Tomates',quantity:2,unit:'boîte',stock_version:0,packaging:{ count_unit:'boîte',quantity:400,unit:'g',settings_version:3 } }] };
+  jest.mocked(previewRecipeStock).mockResolvedValue(boxed);
+  Object.defineProperty(crypto,'randomUUID',{ configurable:true,value:()=>'40000000-0000-4000-8000-000000000002' });
+  const started=await startCookingSession(A,{ id:boxed.recipe.id,source:'recipes' },['Mélanger']);
+  jest.mocked(executeStockCommand).mockResolvedValueOnce(confirmed);
+  await confirmCookingSession(A,started.id,boxed);
+  expect(jest.mocked(executeStockCommand).mock.calls[0][0].payload).toMatchObject({ equivalences:[{ product_id:PRODUCT,settings_version:3 }] });
+});
+test('V11-05 E9: a cooking that goes through no packaging declares none',async()=>{
+  jest.mocked(executeStockCommand).mockResolvedValueOnce(confirmed);
+  await confirmCookingSession(A,session.id,preview);
+  expect(jest.mocked(executeStockCommand).mock.calls[0][0].payload).not.toHaveProperty('equivalences');
+});
