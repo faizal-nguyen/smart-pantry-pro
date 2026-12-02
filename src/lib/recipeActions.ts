@@ -5,7 +5,7 @@
  */
 import { commandForIntent, executeStockCommand, finishIntent, getStockCommandResult, pendingIntent, previewRecipeStock } from '@/services/stockCommands';
 import { ApiError } from '@/lib/apiError';
-import { formatDate, calendarDate, calendarWeekStart, canAddToShoppingList, describeCookPlan, needsPurchase, planCookFromStock, type RecipeReference } from '@smart/shared';
+import { formatDate, calendarDate, calendarWeekStart, canAddToShoppingList, cookingEquivalences, describeCookPlan, needsPurchase, planCookFromStock, type RecipeReference } from '@smart/shared';
 import { supabase } from '@/integrations/supabase/client';
 
 export type RecipeAction = 'add_missing' | 'plan' | 'cooked';
@@ -92,9 +92,12 @@ export async function cookRecipeWithStock(recipe: ActionableRecipe, meal?: Plann
     const preview = await previewRecipeStock(reference,recipe.servings ?? undefined);
     const plan = planCookFromStock(preview.recipe.ingredients,preview.lots,preview.recipe.servings,preview.servings);
     details = describeCookPlan(plan,'done');
+    // V11-05 E9: the packagings this cooking goes through, on the version the preview read.
+    const equivalences = cookingEquivalences(preview.recipe.ingredients,preview.lots,preview.recipe.servings,preview.servings,plan);
     command = await commandForIntent('consume_recipe', intent, {
       recipe: reference, servings: preview.servings, recipe_version: preview.recipe.version, outside_inventory: plan.outside_inventory,
       ...(plan.adjustments.length ? { adjustments: plan.adjustments } : {}),
+      ...(equivalences.length ? { equivalences } : {}),
       ...(meal ? { meal_plan_entry_id: meal.id, entry_version: meal.version } : {}),
     });
   }

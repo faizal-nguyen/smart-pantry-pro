@@ -7,6 +7,8 @@ const A='00000000-0000-4000-8000-000000000001',ID='40000000-0000-4000-8000-00000
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:A }) }));
 jest.mock('@/integrations/supabase/client',()=>({ supabase:{ auth:{ getSession:async()=>({ data:{ session:{ user:{ id:A } } } }) } } }));
 jest.mock('@/lib/api',()=>({ ApiError:class extends Error { status=0; } }));
+const mockSaveSetting=jest.fn();
+jest.mock('@/hooks/useProductSetting',()=>({ useProductSetting:()=>({ isLoading:false,isError:false,available:true,setting:null,save:mockSaveSetting,refetch:jest.fn() }) }));
 jest.mock('@/services/stockCommands',()=>({ previewRecipeStock:jest.fn(),executeStockCommand:jest.fn(),getStockCommandResult:jest.fn(),pendingIntent:async()=>null,finishIntent:jest.fn(),undoStockCommand:jest.fn() }));
 const preview={ recipe:{ id:R,canonicalId:R,source:'recipes' as const,name:'Pain',servings:4,version:'v1',ingredients:[{ ingredient_name:'Farine',quantity:200,unit:'g' }] },servings:4,lots:[{ id:LOT,product_id:LOT,product_name:'Farine',quantity:1,unit:'kg',stock_version:0 }],allocations:[],missing:[] };
 beforeEach(async()=>{
@@ -32,3 +34,63 @@ test('actual quantity enters one typed confirmation, then reopening the complete
   expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ payload:expect.objectContaining({ adjustments:[{ ingredient_index:0,quantity:125,unit:'g' }] }) }),A);
   page.unmount();show();expect(executeStockCommand).toHaveBeenCalledTimes(1);
 });
+
+// V11-05 E9: a lot in boîtes against a recipe in grams goes through the packaging of its product.
+describe('packaging',()=>{
+  const PRODUCT='10000000-0000-4000-8000-000000000001';
+  const boxed=(packaging:boolean)=>({ ...preview,recipe:{ ...preview.recipe,name:'Sauce',ingredients:[{ ingredient_name:'Tomates concassées',quantity:200,unit:'g' }] },
+    lots:[{ id:LOT,product_id:PRODUCT,product_name:'Tomates concassées',quantity:2,unit:'boîte',stock_version:0,
+      ...(packaging ? { packaging:{ count_unit:'boîte',quantity:400,unit:'g',settings_version:3 } } : {}) }] });
+  async function review(packaging:boolean) {
+    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(boxed(packaging));
+    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+  }
+  test('the line says the conversion it uses, and the confirmation declares the packaging on its version',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue({ command_id:ID,command_type:'consume_recipe',status:'confirmed',journal_id:ID,affected_tables:['inventory','cooking_journal'] });
+    await review(true);
+    expect(await screen.findByText(/retirer 0,5 boîte .* 1 boîte = 400 g, ton conditionnement/)).toBeTruthy();
+    await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ payload:expect.objectContaining({
+      equivalences:[{ product_id:PRODUCT,settings_version:3 }] }) }),A));
+  });
+  // Review 2026-12-02: the lot chosen as a substitute is the one asked about; a packaging in another unit is replaced, said so.
+  test('the prompt asks about the lot chosen in « Lot ou substitution », and names a packaging it would replace',async()=>{
+    const OTHER='20000000-0000-4000-8000-000000000009',PEELED='10000000-0000-4000-8000-000000000009';
+    const both={ ...boxed(true),lots:[...boxed(true).lots,{ id:OTHER,product_id:PEELED,product_name:'Tomates pelées',quantity:3,unit:'boîte',stock_version:0,
+      packaging:{ count_unit:'bocal',quantity:0.75,unit:'l',settings_version:1 } }] };
+    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(both);
+    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    await screen.findByText(/1 boîte = 400 g, ton conditionnement/);
+    expect(screen.queryByRole('form',{ name:/Conditionnement de/ })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox',{ name:'Lot pour Tomates concassées' }),{ target:{ value:OTHER } });
+    const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates pelées' });
+    expect(prompt.textContent).toContain('Il remplace « 1 bocal = 0,75 l », enregistré pour ce produit.');
+  });
+  test('without a packaging, it is asked on the spot, saved for the product, and the stock is checked again',async()=>{
+    mockSaveSetting.mockResolvedValue({ is_staple:false,min_quantity:null,min_unit:null,settings_version:0,equivalence_count_unit:'boîte',equivalence_quantity:400,equivalence_unit:'g' });
+    await review(false);
+    const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates concassées' });
+    expect(prompt.textContent).toContain('Ton stock compte Tomates concassées en boîte : combien contient 1 boîte ?');
+    // The prompt says what is to settle: the generic warning is not repeated above it.
+    expect(screen.queryByText('Stock insuffisant ou quantité/unité à vérifier.')).toBeNull();
+    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
+    expect(await screen.findByText('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.')).toBeTruthy();
+    expect(mockSaveSetting).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox',{ name:'Contenu de 1 boîte' }),{ target:{ value:'400' } });
+    const calls=jest.mocked(previewRecipeStock).mock.calls.length;
+    fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
+    await waitFor(()=>expect(mockSaveSetting).toHaveBeenCalledWith({ isStaple:false,minimum:null,packaging:{ countUnit:'boîte',quantity:400,unit:'g' } }));
+    await waitFor(()=>expect(jest.mocked(previewRecipeStock).mock.calls.length).toBeGreaterThan(calls));
+    // Said, and the focus lands on it: the form it replaces is gone.
+    const notice=await screen.findByText('Conditionnement enregistré : 1 boîte de Tomates concassées = 400 g.');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice).toHaveFocus();
+  });
+});
+

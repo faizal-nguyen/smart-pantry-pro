@@ -76,7 +76,8 @@ def undo(original: dict) -> None:
     stock.execute(stock.command("undo_stock", {"original_command_id": original["command_id"]}))
 
 
-def tests() -> None:
+def tests(capability: int = 10) -> None:
+    """The dates of a lot; replayed by later steps with their own capability."""
     def every_lot_enters_on_its_day():
         direct = review.lot("Riz E4", 1, "kg", "Placard")
         equal(dates(direct), "- " + today())
@@ -121,7 +122,7 @@ def tests() -> None:
     check("only a change of kind of location dates a lot again; a rename, a step or « J'en ai encore » do not", only_a_change_of_kind_dates_a_lot)
 
     def opened_never_in_the_future():
-        equal(run("SELECT stock_routine_capabilities();", owner=A), "10")
+        equal(run("SELECT stock_routine_capabilities();", owner=A), str(capability))
         item = review.lot("Yaourt E4", 4, "pièce", "Frigo", product_unit="pièce")
         stock.execute(adjust(item, 4, "pièce", opened_at="2026-11-28"))
         equal(dates(item), "2026-11-28 " + today())

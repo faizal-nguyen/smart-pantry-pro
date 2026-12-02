@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { formatNumber } from './format.js';
-import { allocateRecipeStock, normalizeIngredientName, type StockIngredient, type StockLot, type StockMissing } from './quantities.js';
+import { allocateRecipeStock, normalizeIngredientName, packagingsUsed, type StockIngredient, type StockLot, type StockMissing, type StockPackagingUse } from './quantities.js';
 export const CookingAdjustmentSchema = z.object({
   ingredient_index: z.number().int().nonnegative(),
   // Actual quantity for the whole meal, not per original serving.
@@ -31,6 +31,18 @@ export function allocateCookingStock(ingredients: StockIngredient[], lots: Stock
   return allocateRecipeStock(actual,lots,1,1,{ skip: [...outside,...adjustments.filter(item => item.quantity === 0).map(item => item.ingredient_index)], selectedLots });
 }
 
+/**
+ * V11-05 E9: the packagings a cooking goes through, to declare with consume_recipe on the version
+ * its lots were read with; the server refuses one taken but not declared (EQUIVALENCE_CHANGED).
+ */
+export function cookingEquivalences(ingredients: StockIngredient[], lots: StockLot[], base: number, servings: number,
+  plan: { adjustments?: CookingAdjustment[]; outside_inventory?: number[] }): Array<{ product_id: string; settings_version: number }> {
+  const outside = plan.outside_inventory ?? [];
+  const { allocations } = allocateCookingStock(ingredients, lots, base, servings, plan.adjustments ?? [], outside);
+  return packagingsUsed(lots, allocations.filter(allocation => !outside.includes(allocation.ingredient_index)))
+    .map(({ product_id, settings_version }) => ({ product_id, settings_version }));
+}
+
 export interface CookStockPlan {
   adjustments: CookingAdjustment[];
   outside_inventory: number[];
@@ -40,6 +52,8 @@ export interface CookStockPlan {
   partial: Array<{ ingredient_index: number; ingredient_name: string; quantity: number; needed: number; unit: string }>;
   /** Left untouched; no reason when it was declared outside the stock. */
   outside: Array<{ ingredient_index: number; ingredient_name: string; reason?: StockMissing['reason'] }>;
+  /** V11-05 E9: the packagings the cooking goes through, each product once; absent when none. */
+  packagings?: StockPackagingUse[];
 }
 
 const exact = (value: number) => Math.round(value * 1e9) / 1e9;
@@ -72,8 +86,11 @@ export function planCookFromStock(ingredients: StockIngredient[], lots: StockLot
       }
     }
   }
-  const allocated = new Set(allocateCookingStock(ingredients, lots, base, servings, adjustments, [...outside]).allocations.map(item => item.ingredient_index));
+  const final = allocateCookingStock(ingredients, lots, base, servings, adjustments, [...outside]);
+  const allocated = new Set(final.allocations.map(item => item.ingredient_index));
   const plan: CookStockPlan = { adjustments, outside_inventory: [...outside].sort((a, b) => a - b), taken: [], partial: [], outside: [] };
+  const packagings = packagingsUsed(lots, final.allocations);
+  if (packagings.length) plan.packagings = packagings;
   ingredients.forEach((ingredient, index) => {
     if (!allocated.has(index)) return;
     const change = adjustments.find(item => item.ingredient_index === index);
@@ -117,6 +134,9 @@ export function describeCookPlan(plan: CookStockPlan, tense: 'planned' | 'done')
   if (plan.partial.length) lines.push(`${tense === 'planned' ? 'Je prends tout ce que tu as' : 'Tout ce que tu avais'} : ${plan.partial
     .map(item => `${item.ingredient_name} ${amount(item.quantity, item.unit)} (la recette en demande ${amount(item.needed, item.unit)})`).join(', ')}.`);
   if (!plan.taken.length && !plan.partial.length) lines.push('Rien à retirer de ton stock.');
+  // V11-05 E9: the conversion used is always shown, never applied silently.
+  if (plan.packagings?.length) lines.push(`D’après ton conditionnement : ${plan.packagings
+    .map(item => `1 ${item.count_unit} de ${item.product_name} = ${amount(item.quantity, item.unit)}`).join(', ')}.`);
   const absent = plan.outside.filter(item => item.reason === 'NOT_IN_STOCK');
   const unclear = plan.outside.filter(item => item.reason && item.reason !== 'NOT_IN_STOCK');
   const declared = plan.outside.filter(item => !item.reason);

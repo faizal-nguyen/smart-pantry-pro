@@ -143,6 +143,47 @@ export function convertQuantityOrNull(quantity: number, from: string | null | un
   try { return convertQuantity(quantity, from, to); } catch { return null; }
 }
 
+/** V11-05 E9: what one packaging of a product holds for an account (« 1 boîte = 400 g »), entered by the user. */
+export interface PackagingEquivalence {
+  /** A unit without conversion of its own: the lot's (boîte, bouteille, contenant…). */
+  count_unit: string;
+  /** What one count_unit holds, in unit, a mass or a volume. */
+  quantity: number;
+  unit: string;
+}
+
+/** A packaging as a product setting: on the version the database guards (pantry_product_settings). */
+export interface StockPackaging extends PackagingEquivalence {
+  settings_version: number;
+}
+
+/** A unit that can hold a packaging: none of its own conversion (not a mass, a volume or a piece). */
+export function isPackagingUnit(value: string | null | undefined): boolean {
+  return !describeUnit(value) && !!unitKey(value);
+}
+
+/** Two packaging units that count the same thing (« boîtes » and « boîte(s) » are « boîte »). */
+export function samePackagingUnit(a: string | null | undefined, b: string | null | undefined): boolean {
+  return isPackagingUnit(a) && unitKey(a) === unitKey(b);
+}
+
+/**
+ * convertQuantity, then, when the units do not convert, through the packaging of the product both
+ * ways (boîte to grams, grams to boîte); never a chain of packagings. Same rules, cases and codes as
+ * private.stock_quantity_for (packages/shared/src/__fixtures__/unit-conversion-cases.json).
+ */
+export function convertQuantityFor(
+  quantity: number, from: string | null | undefined, to: string | null | undefined, equivalence?: PackagingEquivalence | null,
+): number {
+  try { return convertQuantity(quantity, from, to); } catch (error) {
+    if (!(error instanceof QuantityError) || error.code === 'INVALID_QUANTITY' || !equivalence) throw error;
+    const key = unitKey(equivalence.count_unit);
+    if (!describeUnit(from) && unitKey(from) === key) return convertQuantity(quantity * equivalence.quantity, equivalence.unit, to);
+    if (!describeUnit(to) && unitKey(to) === key) return Math.round(convertQuantity(quantity, from, equivalence.unit) / equivalence.quantity * 1e9) / 1e9;
+    throw error;
+  }
+}
+
 export interface StockIngredient {
   ingredient_name: string;
   quantity?: number | null;
@@ -159,6 +200,26 @@ export interface StockLot {
   unit: string | null;
   stock_version: number;
   expiry_date?: string | null;
+  /** V11-05 E9: the packaging of this lot's product for the account, if entered. */
+  packaging?: StockPackaging | null;
+}
+
+/** V11-05 E9: a packaging a cooking preview used, shown with it and declared by the confirmation. */
+export interface StockPackagingUse extends StockPackaging {
+  product_id: string;
+  product_name: string;
+}
+/** V11-05 E9: the packagings of the lots that allocations take through them, each product once. */
+export function packagingsUsed(lots: readonly StockLot[], allocations: readonly StockAllocation[]): StockPackagingUse[] {
+  const byId = new Map(lots.map(lot => [lot.id, lot]));
+  const used = new Map<string, StockPackagingUse>();
+  for (const allocation of allocations) {
+    const lot = allocation.via_packaging ? byId.get(allocation.inventory_id) : undefined;
+    if (!lot?.packaging || used.has(lot.product_id)) continue;
+    const { count_unit, quantity, unit, settings_version } = lot.packaging;
+    used.set(lot.product_id, { product_id: lot.product_id, product_name: lot.product_name, count_unit, quantity, unit, settings_version });
+  }
+  return [...used.values()];
 }
 
 export interface TopUpLot {
@@ -200,6 +261,8 @@ export interface StockAllocation {
   quantity: number;
   unit: string;
   expected_version: number;
+  /** V11-05 E9: taken through the packaging of the lot's product (the units alone do not convert). */
+  via_packaging?: true;
 }
 
 export interface StockMissing {
@@ -263,11 +326,14 @@ export function allocateRecipeStock(
       const have = remaining.get(lot.id) ?? 0;
       if (have <= 0 || needed <= 1e-9) continue;
       try {
-        const available = convertQuantity(have, lot.unit, ingredient.unit);
+        // V11-05 E9: a lot in a packaging meets a measured ingredient through its own product's packaging.
+        const available = convertQuantityFor(have, lot.unit, ingredient.unit, lot.packaging);
         const taking = Math.min(needed, available);
         if (taking <= 0) continue;
+        const viaPackaging = convertQuantityOrNull(have, lot.unit, ingredient.unit) === null;
         proposed.push({ ingredient_index: index, inventory_id: lot.id,
-          quantity: convertQuantity(taking, ingredient.unit, lot.unit), unit: lot.unit!, expected_version: lot.stock_version });
+          quantity: convertQuantityFor(taking, ingredient.unit, lot.unit, lot.packaging), unit: lot.unit!, expected_version: lot.stock_version,
+          ...(viaPackaging ? { via_packaging: true as const } : {}) });
         needed = Math.max(0, Math.round((needed - taking) * 1e9) / 1e9);
       } catch (error) {
         if (!(error instanceof QuantityError)) throw error;

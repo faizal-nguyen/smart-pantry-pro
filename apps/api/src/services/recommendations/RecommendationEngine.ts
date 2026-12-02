@@ -6,6 +6,7 @@ import type { MemoryService } from '../assistant/MemoryService.js';
 import type { RecommendationEventWriter } from './RecommendationEventWriter.js';
 import { extractRecipeFacets } from '../recipes/RecipeFacetExtractor.js';
 import { NutritionProfileService,ProfileError } from './NutritionProfileService.js';
+import { readPackagings } from '../stock/packagings.js';
 import { evaluateConstraints,namesIngredient,qualifyLots,evaluateAvailability,scoreExplicitTaste,scoreNutritionGoal,vegetableCriterion,normalizeEquipment,UNCLEAR_REASONS,type IngredientProduct,type QualifiedLot } from './PersonalizationScoring.js';
 import { evaluateRecipe } from './RecipeEvaluation.js';
 import { requestConstraints,resolveExclusions } from './RequestConstraints.js';
@@ -310,9 +311,13 @@ export class RecommendationEngine {
     });
   }
   private async loadInventory(ctx:RecommendationExecutionContext):Promise<QualifiedLot[]> {
-    const { data,error }=await ctx.userClient.from('inventory').select('id,product_id,quantity,unit,stock_version,expiry_date,date_kind,quantity_quality,location,notes,products(name,unit_type)').eq('user_id',ctx.userId);
+    // V11-05 E9: each lot carries the packaging of its product, if the account entered one.
+    const [{ data,error },packagings]=await Promise.all([
+      ctx.userClient.from('inventory').select('id,product_id,quantity,unit,stock_version,expiry_date,date_kind,quantity_quality,location,notes,products(name,unit_type)').eq('user_id',ctx.userId),
+      readPackagings(ctx.userClient,ctx.userId).catch(()=>{ throw new Error('STOCK_DATA_UNAVAILABLE'); }),
+    ]);
     if (error) throw new Error('STOCK_DATA_UNAVAILABLE');
-    return (data ?? []).map(row=>{ const product=Array.isArray(row.products) ? row.products[0] : row.products;return { ...row,quantity:Number(row.quantity),stock_version:Number(row.stock_version),unit:row.unit ?? product?.unit_type ?? null,product_name:product?.name ?? '' }; });
+    return (data ?? []).map(row=>{ const product=Array.isArray(row.products) ? row.products[0] : row.products;return { ...row,quantity:Number(row.quantity),stock_version:Number(row.stock_version),unit:row.unit ?? product?.unit_type ?? null,product_name:product?.name ?? '',packaging:packagings.get(row.product_id) ?? null }; });
   }
   private async loadProducts(ctx:RecommendationExecutionContext,ids:string[]):Promise<Map<string,IngredientProduct>> {
     if (!ids.length) return new Map();
