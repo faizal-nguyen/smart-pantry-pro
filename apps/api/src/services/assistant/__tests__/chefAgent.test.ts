@@ -21,6 +21,7 @@ import {
   emptyRecipeDiscovery,
   isRecipeTool,
   isStockMealRequest,
+  isPantryRecipeRequest,
   stockMealTimeLimit,
   postcheckChefOutput,
   type AssistantStreamEvent,
@@ -98,6 +99,23 @@ describe('chefAgent — chefSystemPrompt', () => {
 
   it('CHEF_ROUND2_INSTRUCTION asks for no further tool calls', () => {
     expect(CHEF_ROUND2_INSTRUCTION).toMatch(/n'invoque aucun outil/);
+  });
+});
+
+describe('recipe suggestions using the pantry', () => {
+  it('uses the meal in the conversation for an ingredient-only reply', () => {
+    expect(isPantryRecipeRequest('Avec les nouilles et les pilons', 'J’ai envie de cuisiner coréen')).toBe(true);
+    expect(isPantryRecipeRequest('Avec les nouilles et les pilons')).toBe(false);
+  });
+
+  it.each([
+    'Ajoute des pilons dans mon stock pour faire une recette thaïe',
+    'Quel lien pour une recette thaïe avec des pilons ?',
+    'Je veux la recette de curry rouge avec mes pilons',
+    'Planifie une recette thaïe avec les pilons au menu de demain',
+    'Que cuisiner parmi mes recettes avec mon stock ?',
+  ])('keeps specialised handling for %s', text => {
+    expect(isPantryRecipeRequest(text)).toBe(false);
   });
 });
 

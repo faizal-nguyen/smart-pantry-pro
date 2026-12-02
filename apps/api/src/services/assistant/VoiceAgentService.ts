@@ -32,11 +32,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/supabase.js';
 import { calendarDate, calendarWeekStart, formatDate, PANTRY_TIME_ZONE, memoryHistoryFloor, MemoryWriteResultSchema, withinMemoryHistory, type MemoryPolicy, type MemoryWriteResult, type AssistantSessionMessage } from '@smart/shared';
 import { recipeWordsMatched } from './handlers/read.js';
+import { checkedWebRecipeSources } from './handlers/webRecipes.js';
 import { StockCommandError } from '../stock/StockCommandService.js';
 import { sameMemoryPolicy } from './MemoryPolicy.js';
 import { memoryModelToolResult } from './MemoryModelOutput.js';
 import { ConversationSummaryService, type SummaryResult } from './ConversationSummaryService.js';
-import { recommendationModelContext,recommendationProfileChanged } from '../recommendations/RecommendationModelContext.js';
+import { recommendationModelContext,recommendationProfileChanged,recommendationUsesCardPortions } from '../recommendations/RecommendationModelContext.js';
 
 import type {
   AICompletionClient,
@@ -74,6 +75,7 @@ import { providerErrorSummary } from '../ai/OpenAITransport.js';
 import {
   isRecipeTool,
   isStockMealRequest,
+  isPantryRecipeRequest,
   stockMealTimeLimit,
   emptyRecipeDiscovery,
   chefSystemPrompt,
@@ -117,7 +119,7 @@ FOOD BENEFITS, HERBS AND SEASONS:
 - Use season_months/seasonal_calendar for other seasons (1=January), with France métropolitaine reference. Distinguish stock from purchases; no unrequested writes.
 
 RECIPE SUGGESTIONS — VERY IMPORTANT:
-- A request for websites, links, verified external recipes or Web sources → search_web_recipes with only the dish or cuisine. Cite its exact source URLs as clickable Markdown links. Never invent URLs. Only ingredients_verified=true establishes that a page's ingredients were read. External originals can require adaptation to zero pork/zero alcohol; label that adaptation. Never import or change stock without a request.
+- A request for websites, links, verified external recipes or Web sources → search_web_recipes with only the dish or cuisine. Cite only the exact URLs returned after ingredient and policy checks. If no source passed, say so and provide a home version where appropriate. Never import or change stock without a request.
 - Pick the RIGHT tool based on what the user actually asked:
     A. OPEN suggestions ("qu'est-ce que je peux faire", "propose-moi", "que cuisiner ce soir", "j'ai envie de quelque chose de léger"):
        → call suggest_recipes_for_context. It returns cookable_now, almost_cookable, verify_suggestions and excluded_suggestions, with structured evidence. Suggest at most 3 candidates; never recommend excluded_suggestions as compatible and never certify verify_suggestions. Explain only actual reason_codes and nutrition coverage; a missing criterion is unavailable.
@@ -476,11 +478,11 @@ export class VoiceAgentService {
     // receives recognized labels, never the files. Gate dispatch too, including
     // provider continuations, so a fabricated call cannot bypass the catalog.
     const groceryReviewPending = input.groceryReviewPending === true || transcript.includes('📷 Sur mes photos (pas encore dans mon stock)');
-    const tools = this.toolRegistry.toOpenAITools(input.allowedTools)
+    const scopedTools = this.toolRegistry.toOpenAITools(input.allowedTools)
       .filter(tool => !groceryReviewPending || tool.function.name !== 'add_inventory_items');
     // A scope of reads only (the « Aide » window) can change nothing: the model
     // must say so and point to the conversations page, never offer the change.
-    const readOnly = tools.every(tool => tool.function.name === 'ask_clarification' || this.toolRegistry.get(tool.function.name).defaultRiskTier === 'read');
+    const readOnly = scopedTools.every(tool => tool.function.name === 'ask_clarification' || this.toolRegistry.get(tool.function.name).defaultRiskTier === 'read');
     // Without today's date the model invents a week for « demain soir » (audit 2026-11-07).
     const basePrompt = `${readOnly ? `${this.systemPrompt}\n\n${READ_ONLY_SCOPE}` : this.systemPrompt}\n\n${todayContext(this.now())}${groceryReviewPending ? '\n\nThe photographed groceries await review on this device. Do not add them via chat or claim they entered the stock. For an inventory addition, tell the user to tap « Ajouter au stock » on the photo card and validate the list; that single action keeps both quantities and private photos. Recipe questions and shopping-list requests remain available.' : ''}`;
 
@@ -536,8 +538,21 @@ export class VoiceAgentService {
     ];
 
     const chosen = input.choice && input.choice.tool in RECIPE_WRITES ? input.choice : null;
-    const stockMealMode = !chosen && isStockMealRequest(transcript) &&
-      tools.some(tool=>tool.function.name==='read_inventory') && this.handlerRegistry.has('read_inventory');
+    const canReadStock = scopedTools.some(tool => tool.function.name === 'read_inventory') && this.handlerRegistry.has('read_inventory');
+    const stockMealMode = !chosen && canReadStock && isStockMealRequest(transcript);
+    const previousUserMessage = [
+      ...[...recentMessagesText.matchAll(/^user: (.+)$/gm)].map(match => match[1]),
+      ...sessionTurns.filter(turn => turn.role === 'user').map(turn => turn.content),
+    ].filter((message): message is string => typeof message === 'string' && !transcript.startsWith(message)).slice(-1)[0];
+    const pantryRecipes = !chosen && canReadStock && !stockMealMode && !groceryReviewPending &&
+      !RECIPE_ACTION.test(transcript) && !answersRecipeQuestion(sessionTurns, recentMessagesText) &&
+      isPantryRecipeRequest(transcript, previousUserMessage);
+    const mealStock = stockMealMode || pantryRecipes;
+    const tools = pantryRecipes
+      ? scopedTools.filter(tool => ['read_inventory', 'suggest_recipes_for_context'].includes(tool.function.name) &&
+          this.handlerRegistry.has(tool.function.name))
+      : scopedTools;
+    const mealTimeLimit = mealStock ? stockMealTimeLimit(transcript) : null;
     let ai1: AICompletionResponse;
     // A tapped choice already names its tool and recipe: the loop below prepares it as if
     // the model had called it, with the same checks, log, preview and confirmation.
@@ -549,9 +564,8 @@ export class VoiceAgentService {
       ai1 = { content: '', model: '', usage: { prompt_tokens: 0, completion_tokens: 0 },
         tool_calls: [{ id: CHOICE_CALL_ID, name: chosen.tool, arguments: JSON.stringify(chosen.args ?? {}) }] };
     }
-    else if (stockMealMode) {
-      // This request needs the pantry, even when a saved recipe search would find Rasam.
-      // Use the normal scoped, validated and logged executor; the model only synthesizes.
+    else if (mealStock) {
+      // Run the scoped stock read before the model looks up recipes or proposes a dish.
       await providerGuard?.(aiMessages);
       ai1 = { content: '', model: '', usage: { prompt_tokens: 0, completion_tokens: 0 },
         tool_calls: [{ id: 'meal-stock', name: 'read_inventory', arguments: '{}' }] };
@@ -614,8 +628,14 @@ export class VoiceAgentService {
     for (let i = 0; i < toolCalls.length; i++) {
       try { invocation.checkWork(); } catch { toolIssue=true; break; }
       let tc = toolCalls[i];
+      const pantryLibraryLookup = pantryRecipes && tc.name === 'suggest_recipes_for_context';
       if (groceryReviewPending && tc.name === 'add_inventory_items') { outcomes.set(tc.id,{status:'forbidden_scope'}); toolIssue=true; continue; }
       if (input.allowedTools && !input.allowedTools.includes(tc.name as ToolName)) { outcomes.set(tc.id,{status:'forbidden_scope'}); toolIssue=true; continue; }
+      if (pantryRecipes && i > 0 && (tc.name !== 'suggest_recipes_for_context' || executed.some(action => action.tool === tc.name))) {
+        outcomes.set(tc.id, { status: 'forbidden_scope' });
+        toolIssue = true;
+        continue;
+      }
       try { this.toolRegistry.get(tc.name); } catch { outcomes.set(tc.id,{status:'unknown_tool'}); toolIssue=true; continue; }
       if (tc.id === CHOICE_CALL_ID) {
         // A tapped choice names its recipe: it only has to be one of the user's.
@@ -729,9 +749,12 @@ export class VoiceAgentService {
           continue;
         }
         if (planned.status === 'executed') {
-          outcomes.set(tc.id,{status:'executed',action_id:planned.id,result:planned.result,replayed:true});
+          // A receipt saved before the source check has no usable web links.
+          const sources = tc.name === 'search_web_recipes' ? checkedWebRecipeSources(planned.result) : null;
+          const result = sources ? { status: sources.length ? 'found' : 'empty', sources } : planned.result;
+          outcomes.set(tc.id,{status:'executed',action_id:planned.id,result,replayed:true});
           executed.push({action_id:planned.id,step_seq:stepSeq,tool:planned.tool,args:parsedArgs as Record<string,unknown>,
-            result:planned.result,reversible:Boolean(planned.reversible_action),undo_expires_at:planned.undo_expires_at,risk_tier:planned.risk_tier});
+            result,reversible:Boolean(planned.reversible_action),undo_expires_at:planned.undo_expires_at,risk_tier:planned.risk_tier});
         } else if (planned.status === 'planned' && ['medium','high'].includes(planned.risk_tier)) {
           outcomes.set(tc.id,{status:'awaiting_confirmation',action_id:planned.id});
           const details = await this.previewPending(planned.tool,parsedArgs,ctx);
@@ -792,7 +815,7 @@ export class VoiceAgentService {
           if (err instanceof ToolHandlerNotFoundError) {
             await this.writer.markFailed(planned.id,'NO_TOOL_HANDLER','Handler indisponible.').catch(()=>undefined);
             outcomes.set(tc.id,{status:'not_executed',reason:'handler_unavailable'});
-            toolIssue=true;
+            if (!pantryLibraryLookup) toolIssue=true;
             continue;
           }
 
@@ -803,7 +826,7 @@ export class VoiceAgentService {
           await this.writer.markFailed(planned.id,'EXECUTION_FAILED','Résultat à vérifier.').catch(()=>undefined);
           outcomes.set(tc.id,{status:risk.tier==='read' ? 'failed' : 'verification_required',action_id:planned.id});
           if (risk.tier !== 'read') unverified.push({action_id:planned.id,tool:tc.name});
-          else toolIssue=true;
+          else if (!pantryLibraryLookup) toolIssue=true;
           // Other distinct commands may complete; this command is never replayed blindly.
         }
       } else {
@@ -838,19 +861,22 @@ export class VoiceAgentService {
       const chatTransport=this.modelConfig.roles.dialogue.transport!=='responses';
       // « J'ai cuisiné les carbonara » needs the recipe id read here to call cook_recipe; so does
       // « le Lamb Biryani » answering our « Laquelle as-tu cuisinée ? » (live repro 2026-11-08).
-      if (i===toolCalls.length-1 && !stockMealMode && !followupUsed && (!chatTransport || !executed.some(action=>isRecipeTool(action.tool)) || executed.some(action=>action.tool==='read_inventory') || RECIPE_ACTION.test(transcript)
+      if (i===toolCalls.length-1 && !stockMealMode && (!pantryRecipes || tools.some(tool => tool.function.name === 'suggest_recipes_for_context')) &&
+          !followupUsed && (!chatTransport || !executed.some(action=>isRecipeTool(action.tool)) || executed.some(action=>action.tool==='read_inventory') || RECIPE_ACTION.test(transcript)
           || answersRecipeQuestion(sessionTurns, recentMessagesText)) &&
           executed.length>0 && executed.every(action=>action.risk_tier==='read') && !pending.length && !unverified.length && !toolIssue &&
           toolCalls.length<this.maxToolCalls && invocation.calls.length<this.modelConfig.limits.maxCalls-1) {
         followupUsed=true;
         const policy=this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
-        const continuation=continuationFor(activeResponse,'dialogue',policy);
+        const continuation=pantryRecipes ? [] : continuationFor(activeResponse,'dialogue',policy);
         const receipts=toolCalls.filter(call=>outcomes.has(call.id)).map(call=>'• '+call.name+' → '+serializeToolReceipt(call.name,modelOutcome(call,policy)));
         const messages:AICompletionRequest['messages']=[
-          {role:'system',content:systemContent},...aiMessages.slice(1),
+          {role:'system',content:pantryRecipes ? `${systemContent}\n\n${chefSystemPrompt(false, mealTimeLimit, true)}` : systemContent},...aiMessages.slice(1),
           // Include the synthetic stock read as text too: it has no provider call_id.
           {role:'assistant',content:`J'ai déjà exécuté ces outils :\n${receipts.join('\n')}`},
-          {role:'user',content:'Les résultats des outils sont fournis. Appelle les outils distincts encore nécessaires pour terminer toutes les parties de cette demande (recettes, liens Web, bienfaits et plantes inclus), sinon réponds en utilisant ces reçus. Ne répète aucune action.'},
+          {role:'user',content:pantryRecipes
+            ? 'Le stock de ce tour est fourni. Consulte la bibliothèque avec suggest_recipes_for_context pour la cuisine, les ingrédients et les contraintes de ce repas établis dans le fil. Une seule recherche suffit.'
+            : 'Les résultats des outils sont fournis. Appelle les outils distincts encore nécessaires pour terminer toutes les parties de cette demande (recettes, liens Web, bienfaits et plantes inclus), sinon réponds en utilisant ces reçus. Ne répète aucune action.'},
         ];
         // The hop exists to act on what was read: offer writes, clarification
         // and the recipe engine (inventory → recommendation), never a tool that
@@ -863,14 +889,14 @@ export class VoiceAgentService {
           return this.toolRegistry.get(name).defaultRiskTier!=='read' || isRecipeTool(name) || name==='read_food_guidance';
         });
         try {
-          const next=await this.callLLMSafe(invocation,'dialogue',messages,followupTools,providerGuard,'tool_followup',continuation);
+          const next=await this.callLLMSafe(invocation,'dialogue',messages,followupTools,providerGuard,'tool_followup',continuation,pantryRecipes);
           if(this.memoryService&&!sameMemoryPolicy(lastProviderPolicy,await this.memoryService.readPolicySafe(input.userId))) {toolIssue=true;break;}
           replayPrefix=continuation;
           activeResponse=next;
           const nextCalls=keepUnambiguousRecipeWrites(next.tool_calls ?? [],recipeNames(executed),transcript);
           ambiguousRecipes=nextCalls.ambiguous ?? ambiguousRecipes;
           toolCalls.push(...nextCalls.kept.slice(0,this.maxToolCalls-toolCalls.length));
-        } catch {toolIssue=true;}
+        } catch { if (!pantryRecipes) toolIssue=true; }
       }
     }
 
@@ -892,7 +918,7 @@ export class VoiceAgentService {
     // QA suite (recipe.002) revealed that a round-1-with-content path
     // could leak "porc" from a recipe description without ever entering
     // the chef branch.
-    const chefMode = executed.some((a) => isRecipeTool(a.tool)) || (stockMealMode && executed.some(a=>a.tool==='read_inventory'));
+    const chefMode = executed.some((a) => isRecipeTool(a.tool)) || (mealStock && executed.some(a=>a.tool==='read_inventory'));
 
     // PRP-224 follow-up — LLM Round 2 synthesis. The Round 1 call often
     // returns only tool_calls and an empty `content`. Without a second
@@ -906,7 +932,9 @@ export class VoiceAgentService {
       !chosen &&
       executed.length > 0 &&
       pending.length === 0 &&
-      (!activeResponse.content || activeResponse.content.trim().length === 0 || executed.some(action=>action.tool==='search_web_recipes' || emptyRecipeDiscovery(action.tool,action.result) || recommendationModelContext(action.result,allowedProfileVersion)!==null))
+      (!activeResponse.content || activeResponse.content.trim().length === 0 ||
+        (pantryRecipes && (activeResponse.tool_calls?.length ?? 0) > 0) ||
+        executed.some(action=>action.tool==='search_web_recipes' || emptyRecipeDiscovery(action.tool,action.result) || recommendationModelContext(action.result,allowedProfileVersion)!==null))
     ) {
       try {
         const currentPolicy = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
@@ -932,7 +960,7 @@ export class VoiceAgentService {
         const continuation = stockMealMode ? [] : continuationFor(activeResponse,synthesisRole,currentPolicy);
         const currentSystem=executed.some(action=>recommendationProfileChanged(action.result,profileSnapshotVersion)) ? basePrompt : systemContent;
         const synthesisSystem = chefMode
-          ? `${currentSystem}\n\n${chefSystemPrompt(stockMealMode, stockMealMode ? stockMealTimeLimit(transcript) : null)}`
+          ? `${currentSystem}\n\n${chefSystemPrompt(stockMealMode, mealTimeLimit, pantryRecipes)}`
           : currentSystem;
         const synthesisInstruction = chefMode
           ? CHEF_ROUND2_INSTRUCTION
@@ -999,11 +1027,27 @@ export class VoiceAgentService {
     // fires when round-1 already produced content (QA suite caught a
     // `Kimchi Jjigae … et du porc.` leak coming straight from a recipe
     // description echoed by the LLM without the chef synthesis).
-    if (chefMode && activeResponse.content) {
-      const guard = postcheckChefOutput(activeResponse.content);
+    if (!pending.length && !toolIssue && executed.every(action => ['read_inventory', 'suggest_recipes_for_context'].includes(action.tool)) &&
+        executed.some(action => recommendationUsesCardPortions(action.result, allowedProfileVersion))) {
+      // The private portion figures are already computed for the cards.
+      // Render facts from those cards after the provider call.
+      const cardReply = replyFromRecipeCards(executed, activeResponse.content);
+      if (cardReply) activeResponse = { ...activeResponse, content: cardReply };
+    }
+    const webSearches = executed.filter(action => action.tool === 'search_web_recipes');
+    const webSources = webSearches.flatMap(action => checkedWebRecipeSources(action.result))
+      .filter((source, index, sources) => sources.findIndex(candidate => candidate.url === source.url) === index);
+    const unsafeLink = webSearches.length > 0 && !executed.some(action => action.tool === 'read_food_guidance') &&
+      [...(activeResponse.content ?? '').matchAll(/https?:\/\/[^\s<>)]+/gi)].some(([url]) => !webSources.some(source => source.url === url));
+    const guard = chefMode ? postcheckChefOutput(activeResponse.content) : null;
+    if (guard || unsafeLink || (webSearches.length && !activeResponse.content?.trim())) {
+      const source = webSources[0];
+      const minutes = source?.duration_minutes;
+      const content = source
+        ? `Je te propose **${source.title}**.${Number.isFinite(minutes) && minutes > 0 ? ` La fiche indique ${minutes} min au total.` : ''} Ouvre la recette pour les quantités et la préparation.`
+        : webSearches.length ? 'Je n’ai trouvé aucune fiche Web vérifiable pour ce plat.' : guard?.redacted ?? '';
+      activeResponse = { ...activeResponse, content };
       if (guard) {
-        activeResponse = { ...activeResponse, content: guard.redacted };
-
         console.warn(
           '[assistant.chef.policy_postcheck_blocked]',
           guard.violations.map((v) => v.ruleId),
@@ -1022,11 +1066,6 @@ export class VoiceAgentService {
       activeResponse.content && activeResponse.content.trim().length > 0
         ? activeResponse.content.trim()
         : synthesizeMessage(executed, pending);
-    // Exact URLs come from verified tool receipts, not from generated prose.
-    const webSources=executed.filter(a=>a.tool==='search_web_recipes').flatMap(a=>{
-      const sources=(a.result as {sources?:Array<{url:string;title?:string}>}|null)?.sources;
-      return Array.isArray(sources) ? sources.filter(s=>/^https:\/\//i.test(s.url)) : [];
-    }).filter((s,i,all)=>all.findIndex(other=>other.url===s.url)===i);
     const uncited=webSources.filter(s=>!message.includes(s.url));
     if(uncited.length) message+='\n\nSources :\n'+uncited.map(s=>`- [${(s.title ?? 'Recette source').replace(/[[\]\n]/g,' ')}](${s.url})`).join('\n');
 
@@ -1053,7 +1092,7 @@ export class VoiceAgentService {
         // Worded so the change-claim guard below does not read « a été modifié ».
         + (changed ? '. ' + synthesizeMessage(executed, pending)
           : unavailable ? ' : je n’ai rien changé.' : ' : je n’ai rien changé. Précise le produit et redis-le-moi.');
-      if (stockMealMode && !executed.some(action=>action.tool==='read_inventory'))
+      if (mealStock && !executed.some(action=>action.tool==='read_inventory'))
         message = 'Je n’ai pas pu lire ton stock pour ce repas. Réessaie dans un instant pour que je te propose des idées avec tes ingrédients.';
     }
     if (unverified.length) message = 'Une action n’a pas pu être confirmée. Vérifie son résultat avant de la répéter. ' + synthesizeMessage(executed,pending);
@@ -1418,11 +1457,12 @@ export class VoiceAgentService {
     invocation: ModelInvocation, role: AssistantRole,
     messages: AICompletionRequest['messages'], tools: AICompletionRequest['tools'],
     guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>,
-    purpose = 'synthesis', continuation: Array<Record<string,unknown>> = [],
+    purpose = 'synthesis', continuation: Array<Record<string,unknown>> = [], requireTool = false,
   ): Promise<AICompletionResponse> {
     const safe = guard ? await guard(messages) : messages;
     try {
-      return await invocation.complete(role,{messages:safe,temperature:0.2,tools,tool_choice:tools?.length ? 'auto' : 'none',
+      const toolChoice = tools?.length ? (requireTool ? 'required' : 'auto') : 'none';
+      return await invocation.complete(role,{messages:safe,temperature:0.2,tools,tool_choice:toolChoice,
         ...(safe === messages && invocation.config.roles[role].transport === 'responses' ? {continuation} : {})},purpose);
     } catch (error) {
       console.warn('[assistant.llm] call failed:', { role, purpose, model: invocation.config.roles[role].model, ...providerErrorSummary(error) });
@@ -1841,6 +1881,18 @@ export function extractRecipeProposalsFromExecuted(
     return null;
   }
   return buckets;
+}
+
+function replyFromRecipeCards(executed: ExecutedActionDescriptor[], text: string): string | null {
+  const cards = extractRecipeProposalsFromExecuted(executed);
+  const recipe = (cards?.cookable_now[0] ?? cards?.almost_cookable[0]) as { name: string } | undefined;
+  if (!recipe) return null;
+  const homeIdeas = /(?:^|\n)[ \t]*[*#-]*[ \t]*Idées chef hors bibliothèque[ \t*:.]*\n[\s\S]+/iu.exec(text)?.[0].trim();
+  if (homeIdeas && !cards?.cookable_now.length) return homeIdeas;
+  const lead = cards?.cookable_now.length
+    ? `Dans ta bibliothèque, je te propose **${recipe.name}**. Ouvre la fiche pour les quantités adaptées.`
+    : `**${recipe.name}** est la piste la plus proche dans ta bibliothèque. Sa carte indique les portions et les ingrédients à prévoir.`;
+  return homeIdeas ? `${lead}\n\n${homeIdeas}` : lead;
 }
 
 function memoryCommandId(value: string): string {

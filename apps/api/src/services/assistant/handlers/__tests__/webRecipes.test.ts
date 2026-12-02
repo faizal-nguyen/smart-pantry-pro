@@ -52,3 +52,38 @@ test('one requested ojja link is selected after reading the candidates, not befo
   expect((await handler.execute(ctx,{query:'recette tunisienne d’ojja aux crevettes'})).result).toMatchObject({sources:[{url:slow}]});
   expect(fetchContext).toHaveBeenCalledTimes(8);
 });
+
+test('rejects a beer variant before ranking while retaining a checked beef recipe', async () => {
+  const allowed = 'https://www.marmiton.org/recettes/recette_boeuf-effiloche-a-la-mexicaine_537207.aspx';
+  const rejected = 'https://www.ricardocuisine.com/recettes/4777-effiloche-de-boeuf-barbecue';
+  const complete = jest.fn().mockResolvedValue({webSearch:{searchCalls:1,citations:[
+    {url:rejected,title:'Effiloché barbecue'},{url:allowed,title:'Bœuf effiloché'},
+  ]}});
+  const fetchContext = jest.fn(async (url: string) => url === rejected ? {
+    metadata:{title:'Effiloché barbecue'},recipeDetails:{totalTime:'PT1H'},
+    recipeIngredients:[...Array(24).fill('Épice'), '250 ml de bière blonde'],
+  } : {
+    metadata:{title:'Bœuf effiloché à la mexicaine'},recipeDetails:{totalTime:'PT2H50M'},
+    recipeIngredients:['Bœuf','Bouillon de bœuf','Tomate'],
+    rawText:'Instructions:\nFaire mijoter le bœuf dans le bouillon et la tomate.',
+  });
+  const ctx = {modelInvocation:{config:benchmarkConfig('luna'),complete,checkWork:jest.fn()}} as unknown as ToolExecutionContext;
+  const result = (await new SearchWebRecipesHandler({fetchContext} as unknown as WebAdapter)
+    .execute(ctx,{query:'Bœuf effiloché',limit:1})).result;
+  expect(result).toMatchObject({status:'found',sources:[{url:allowed,ingredients_verified:true,policy_checked:true,duration_minutes:170}]});
+  expect(JSON.stringify(result)).not.toMatch(/ricardocuisine|bière/);
+  expect(fetchContext).toHaveBeenCalledTimes(2);
+});
+
+test('supplies no link for an unreadable page or a violation in the preparation', async () => {
+  const complete = jest.fn().mockResolvedValue({webSearch:{searchCalls:1,citations:[
+    {url:'https://marmiton.org/read',title:'Bœuf'}, {url:'https://marmiton.org/unread',title:'Bœuf'},
+  ]}});
+  const fetchContext = jest.fn().mockResolvedValueOnce({
+    metadata:{title:'Bœuf braisé sans alcool'},recipeIngredients:['Bœuf'],
+    rawText:'Recette sans alcool. Instructions:\nAjouter la bière à la cocotte.',
+  }).mockResolvedValueOnce({metadata:{title:'Titre seul'}});
+  const ctx = {modelInvocation:{config:benchmarkConfig('luna'),complete,checkWork:jest.fn()}} as unknown as ToolExecutionContext;
+  expect((await new SearchWebRecipesHandler({fetchContext} as unknown as WebAdapter)
+    .execute(ctx,{query:'Bœuf braisé'})).result).toMatchObject({status:'empty',sources:[]});
+});
