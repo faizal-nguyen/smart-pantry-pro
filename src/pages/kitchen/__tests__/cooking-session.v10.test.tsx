@@ -56,6 +56,21 @@ describe('packaging',()=>{
     await waitFor(()=>expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ payload:expect.objectContaining({
       equivalences:[{ product_id:PRODUCT,settings_version:3 }] }) }),A));
   });
+  // Review 2026-12-02: the lot chosen as a substitute is the one asked about; a packaging in another unit is replaced, said so.
+  test('the prompt asks about the lot chosen in « Lot ou substitution », and names a packaging it would replace',async()=>{
+    const OTHER='20000000-0000-4000-8000-000000000009',PEELED='10000000-0000-4000-8000-000000000009';
+    const both={ ...boxed(true),lots:[...boxed(true).lots,{ id:OTHER,product_id:PEELED,product_name:'Tomates pelées',quantity:3,unit:'boîte',stock_version:0,
+      packaging:{ count_unit:'bocal',quantity:0.75,unit:'l',settings_version:1 } }] };
+    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(both);
+    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    await screen.findByText(/1 boîte = 400 g, ton conditionnement/);
+    expect(screen.queryByRole('form',{ name:/Conditionnement de/ })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox',{ name:'Lot pour Tomates concassées' }),{ target:{ value:OTHER } });
+    const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates pelées' });
+    expect(prompt.textContent).toContain('Il remplace « 1 bocal = 0,75 l », enregistré pour ce produit.');
+  });
   test('without a packaging, it is asked on the spot, saved for the product, and the stock is checked again',async()=>{
     mockSaveSetting.mockResolvedValue({ is_staple:false,min_quantity:null,min_unit:null,settings_version:0,equivalence_count_unit:'boîte',equivalence_quantity:400,equivalence_unit:'g' });
     await review(false);
@@ -72,6 +87,10 @@ describe('packaging',()=>{
     fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
     await waitFor(()=>expect(mockSaveSetting).toHaveBeenCalledWith({ isStaple:false,minimum:null,packaging:{ countUnit:'boîte',quantity:400,unit:'g' } }));
     await waitFor(()=>expect(jest.mocked(previewRecipeStock).mock.calls.length).toBeGreaterThan(calls));
+    // Said, and the focus lands on it: the form it replaces is gone.
+    const notice=await screen.findByText('Conditionnement enregistré : 1 boîte de Tomates concassées = 400 g.');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice).toHaveFocus();
   });
 });
 

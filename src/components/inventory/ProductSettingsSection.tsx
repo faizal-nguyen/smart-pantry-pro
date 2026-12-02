@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { isPackagingUnit } from '@smart/shared';
+import { formatNumber, isPackagingUnit, samePackagingUnit } from '@smart/shared';
+import { parseDecimalInput } from '@/lib/decimalInput';
 import { useProductSetting } from '@/hooks/useProductSetting';
 import type { ProductSetting } from '@/services/pantryProductSettings';
 import UnitSelect from '@/components/shopping/UnitSelect';
@@ -16,12 +17,20 @@ const formOf = (setting: ProductSetting | null, defaultUnit: string): Form => ({
   unit: setting?.min_unit ?? defaultUnit,
   openedDays: setting?.opened_shelf_life_days != null ? String(setting.opened_shelf_life_days) : '',
   hidden: setting?.conservation_hidden === true,
-  content: setting?.equivalence_quantity != null ? String(setting.equivalence_quantity) : '',
-  contentUnit: setting?.equivalence_unit ?? 'g',
+  ...packagingFields(setting, defaultUnit),
 });
-/** The unit a packaging counts in: the saved one, else the lot's when it has no conversion of its own. */
-const packagingUnitOf = (setting: ProductSetting | null, defaultUnit: string): string | null =>
-  setting?.equivalence_count_unit ?? (isPackagingUnit(defaultUnit) ? defaultUnit.trim() : null);
+/** A packaging saved in another unit than the lot's is not this field's: it starts empty, in grams. */
+function packagingFields(setting: ProductSetting | null, defaultUnit: string): Pick<Form, 'content' | 'contentUnit'> {
+  const own = setting?.equivalence_quantity != null && samePackagingUnit(setting.equivalence_count_unit, packagingUnitOf(setting, defaultUnit));
+  return own ? { content: String(setting!.equivalence_quantity).replace('.', ','), contentUnit: setting!.equivalence_unit ?? 'g' } : { content: '', contentUnit: 'g' };
+}
+/**
+ * The unit a packaging counts in: the lot's when it has no conversion of its own (review 2026-12-02:
+ * a lot in boîtes must be able to replace a packaging saved in bouteilles), else the saved one.
+ */
+function packagingUnitOf(setting: ProductSetting | null, defaultUnit: string): string | null {
+  return isPackagingUnit(defaultUnit) ? defaultUnit.trim() : setting?.equivalence_count_unit ?? null;
+}
 
 /**
  * V11-05 E3 (D4) — in the product sheet: a staple (always have some), and an optional minimum
@@ -35,6 +44,11 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState<string | null>(null);
   const [daysError, setDaysError] = useState<string | null>(null), [contentError, setContentError] = useState<string | null>(null);
   const countUnit = packagingUnitOf(setting.setting, defaultUnit);
+  // One packaging per product: one saved in another unit is named, kept unless this one is entered.
+  const saved = setting.setting;
+  const savedElsewhere = countUnit && saved?.equivalence_count_unit && saved.equivalence_quantity != null && saved.equivalence_unit
+    && !samePackagingUnit(saved.equivalence_count_unit, countUnit)
+    ? `1 ${saved.equivalence_count_unit} = ${formatNumber(Number(saved.equivalence_quantity), { maximumFractionDigits: 3 })} ${saved.equivalence_unit}` : null;
   // What was typed is kept; a setting read again (after a conflict or elsewhere) is shown once nothing is typed.
   useEffect(() => { if (!dirty) setForm(formOf(setting.setting, defaultUnit)); }, [setting.setting, defaultUnit, dirty]);
   const patch = (value: Partial<Form>) => { setForm(current => ({ ...current, ...value })); setDirty(true); setMessage(''); if ('openedDays' in value) setDaysError(null); if ('content' in value) setContentError(null); };
@@ -49,7 +63,7 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
       return;
     }
     // V11-05 E9: what one packaging holds, said beside its field too; empty, there is none.
-    const content = form.content.trim(), contentAmount = Number(content.replace(',', '.'));
+    const content = form.content.trim(), contentAmount = parseDecimalInput(content) ?? Number.NaN;
     if (countUnit && content && !(Number.isFinite(contentAmount) && contentAmount > 0 && contentAmount <= MAX_CONTENT)) {
       setContentError('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.');
       return;
@@ -62,7 +76,8 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
         // V11-05 E4 (D3): the account's own duration after opening, and the marker hidden.
         openedDays: days ? Number(days) : null,
         hidden: form.hidden,
-        ...(countUnit ? { packaging: content ? { countUnit, quantity: contentAmount, unit: form.contentUnit } : null } : {}),
+        // Empty, the field removes this unit's packaging; one saved in another unit is kept.
+        ...(countUnit && (content || !savedElsewhere) ? { packaging: content ? { countUnit, quantity: contentAmount, unit: form.contentUnit } : null } : {}),
       });
       setDirty(false);
       setMessage(saved ? 'Réglage enregistré.' : 'Réglage retiré.');
@@ -99,7 +114,7 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
                   aria-describedby={`opened-days-help-${productId}${daysError ? ` opened-days-error-${productId}` : ''}`}
                   onChange={event => patch({ openedDays: event.target.value })} />
               </label>
-              {daysError && <p id={`opened-days-error-${productId}`} className="text-sm text-destructive">{daysError}</p>}
+              {daysError && <p id={`opened-days-error-${productId}`} role="alert" className="text-sm text-destructive">{daysError}</p>}
               <p id={`opened-days-help-${productId}`} className="text-xs text-muted-foreground">Pour un lot ouvert, ta durée remplace celle du référentiel.</p>
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="h-5 w-5" checked={form.hidden} disabled={busy} onChange={event => patch({ hidden: event.target.checked })} />
@@ -122,7 +137,8 @@ export default function ProductSettingsSection({ productId, defaultUnit }: { pro
                     </select>
                   </label>
                 </div>
-                {contentError && <p id={`packaging-error-${productId}`} className="text-sm text-destructive">{contentError}</p>}
+                {contentError && <p id={`packaging-error-${productId}`} role="alert" className="text-sm text-destructive">{contentError}</p>}
+                {savedElsewhere && <p className="text-xs">Enregistré pour ce produit : {savedElsewhere}. Une valeur pour 1 {countUnit} le remplace.</p>}
                 <p id={`packaging-help-${productId}`} className="text-xs text-muted-foreground">
                   Ce que contient un emballage, lu sur l’étiquette. Il sert à cuisiner une recette en grammes ou en litres ; laisse vide pour ne pas en avoir.
                 </p>

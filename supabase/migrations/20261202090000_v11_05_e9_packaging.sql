@@ -11,9 +11,10 @@
 --   packaging both ways (boîte to grams, grams to boîte). Pure. Mirrors convertQuantityFor in
 --   packages/shared/src/quantities.ts; both read packages/shared/src/__fixtures__/unit-conversion-cases.json.
 -- * consume_recipe takes equivalences: [{product_id, settings_version}], the packagings its preview
---   used. Each is locked and checked on its version; a lot of another product never uses it; one
---   set since the preview, or changed, is EQUIVALENCE_CHANGED. Without packaging, nothing changes.
--- * A change of a product setting refreshes the stock caches of its account (meal ideas).
+--   used. Each is locked and checked on its version, used or not; a lot of another product never
+--   uses it; one that would apply but was set since the preview, or changed, is EQUIVALENCE_CHANGED.
+--   Without packaging, nothing changes.
+-- * A packaging set, changed or removed refreshes the stock caches of its account (meal ideas).
 -- * stock_routine_capabilities() becomes 11: the API sends equivalences to a database that reads them.
 -- No setting or lot is written by this migration. execute_stock_command is the body of its last
 -- definition (20261201150000) with only these additions. Idempotent.
@@ -52,10 +53,20 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.pantry_product_settings_write() FROM PUBLIC, anon, authenticated;
 
--- A product setting feeds what the stock covers (meal ideas): its account's caches are refreshed.
+-- A packaging feeds what the stock covers (meal ideas): its account's caches are refreshed when one
+-- is set, changed or removed, never for another setting (a staple, a minimum, a marker).
 DROP TRIGGER IF EXISTS v11_pantry_settings_cache ON public.pantry_product_settings;
-CREATE TRIGGER v11_pantry_settings_cache AFTER INSERT OR UPDATE OR DELETE ON public.pantry_product_settings
-  FOR EACH ROW EXECUTE FUNCTION private.invalidate_stock_caches();
+DROP TRIGGER IF EXISTS v11_pantry_packaging_cache_insert ON public.pantry_product_settings;
+DROP TRIGGER IF EXISTS v11_pantry_packaging_cache_update ON public.pantry_product_settings;
+DROP TRIGGER IF EXISTS v11_pantry_packaging_cache_delete ON public.pantry_product_settings;
+CREATE TRIGGER v11_pantry_packaging_cache_insert AFTER INSERT ON public.pantry_product_settings
+  FOR EACH ROW WHEN (NEW.equivalence_count_unit IS NOT NULL) EXECUTE FUNCTION private.invalidate_stock_caches();
+CREATE TRIGGER v11_pantry_packaging_cache_update AFTER UPDATE ON public.pantry_product_settings
+  FOR EACH ROW WHEN ((OLD.equivalence_count_unit,OLD.equivalence_quantity,OLD.equivalence_unit)
+    IS DISTINCT FROM (NEW.equivalence_count_unit,NEW.equivalence_quantity,NEW.equivalence_unit))
+  EXECUTE FUNCTION private.invalidate_stock_caches();
+CREATE TRIGGER v11_pantry_packaging_cache_delete AFTER DELETE ON public.pantry_product_settings
+  FOR EACH ROW WHEN (OLD.equivalence_count_unit IS NOT NULL) EXECUTE FUNCTION private.invalidate_stock_caches();
 
 -- A quantity in another unit: the units' own conversion, else the packaging {count_unit, quantity,
 -- unit} of the product, both ways. Same codes as stock_quantity_in_unit; no chain of packagings.
@@ -214,7 +225,8 @@ BEGIN
       v_equivalence:=v_equivalences->(v_inventory.product_id::text);
       IF v_equivalence IS NULL AND private.stock_quantity_in_unit_or_null(v_quantity,v_unit,v_ing->>'unit') IS NULL
         AND EXISTS (SELECT 1 FROM public.pantry_product_settings s WHERE s.user_id=v_user AND s.product_id=v_inventory.product_id
-          AND s.equivalence_count_unit IS NOT NULL) THEN RAISE EXCEPTION 'EQUIVALENCE_CHANGED'; END IF;
+          AND public.stock_unit_key(s.equivalence_count_unit) IN (public.stock_unit_key(v_unit),public.stock_unit_key(v_ing->>'unit')))
+        THEN RAISE EXCEPTION 'EQUIVALENCE_CHANGED'; END IF;
       PERFORM private.stock_quantity_for(v_quantity,v_unit,v_ing->>'unit',v_equivalence);
       v_allocations:=v_allocations||jsonb_build_array(v_item||jsonb_build_object('equivalence',v_equivalence));
     END LOOP;

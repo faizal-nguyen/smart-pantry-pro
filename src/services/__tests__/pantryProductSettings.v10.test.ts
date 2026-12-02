@@ -167,3 +167,19 @@ test.each([
   await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null, packaging }, null)).rejects.toThrow(message);
   expect(mockCalls).toEqual([]);
 });
+
+// Review 2026-12-02: a database without the E9 columns still saves the other settings; a packaging waits for it.
+test('a database without the E9 columns saves a setting without packaging, and says a packaging is not available yet', async () => {
+  mockResults = [{ error: { code: 'PGRST204', message: 'column not found' } }, { data: [{ ...SAVED, settings_version: 4 }], error: null }];
+  await saveProductSetting(OWNER, RICE, { isStaple: true, minimum: { quantity: 2, unit: 'paquet' } }, SAVED);
+  expect(mockCalls.filter(call => call[0] === 'update').map(call => call[1])).toEqual([
+    { is_staple: true, min_quantity: 2, min_unit: 'paquet', opened_shelf_life_days: null, conservation_hidden: false, ...NO_PACKAGING },
+    { is_staple: true, min_quantity: 2, min_unit: 'paquet', opened_shelf_life_days: null, conservation_hidden: false }]);
+  expect(mockCalls.filter(call => call[0] === 'select').map(call => call[1])).toEqual([COLUMNS, E4_COLUMNS]);
+  mockCalls.length = 0;
+  mockResults = [{ error: { code: '42703', message: 'column does not exist' } }];
+  await expect(saveProductSetting(OWNER, RICE, { isStaple: false, minimum: null, packaging: { countUnit: 'boîte', quantity: 400, unit: 'g' } }, null))
+    .rejects.toThrow('Le conditionnement n’est pas encore disponible : réessaie un peu plus tard.');
+  expect(mockCalls.filter(call => call[0] === 'insert')).toHaveLength(1);
+});
+

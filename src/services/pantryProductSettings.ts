@@ -154,18 +154,31 @@ export async function saveProductSetting(owner: string, productId: string, draft
     if (!data?.length) throw new SettingConflictError();
     return null;
   }
-  const values = { is_staple: draft.isStaple, min_quantity: minimum?.quantity ?? null, min_unit: minimum?.unit ?? null,
-    opened_shelf_life_days: openedDays, conservation_hidden: hidden,
+  const settings = { is_staple: draft.isStaple, min_quantity: minimum?.quantity ?? null, min_unit: minimum?.unit ?? null,
+    opened_shelf_life_days: openedDays, conservation_hidden: hidden };
+  const values = { ...settings,
     equivalence_count_unit: packaging?.countUnit ?? null, equivalence_quantity: packaging?.quantity ?? null, equivalence_unit: packaging?.unit ?? null };
+  const insert = (row: typeof settings, columns: string) => table().insert({ user_id: owner, product_id: productId, ...row }).select(columns).single();
+  const update = (row: typeof settings, columns: string) => table().update(row).eq('user_id', owner).eq('product_id', productId)
+    .eq('settings_version', current!.settings_version).select(columns);
+  // Review 2026-12-02: a database without the E9 columns still saves the other settings; a packaging waits for it.
+  const older = (error: { code?: string } | null) => !!error && MISSING_COLUMN.has(error.code ?? '');
   if (!current) {
-    const { data, error } = await table().insert({ user_id: owner, product_id: productId, ...values }).select(COLUMNS).single();
+    let { data, error } = await insert(values, COLUMNS);
+    if (older(error)) {
+      if (packaging) throw new Error('Le conditionnement n’est pas encore disponible : réessaie un peu plus tard.');
+      ({ data, error } = await insert(settings, E4_COLUMNS));
+    }
     if (error?.code === '23505') throw new SettingConflictError();
     if (error || !data) throw refusal(error ?? {});
-    return data as ProductSetting;
+    return data as unknown as ProductSetting;
   }
-  const { data, error } = await table().update(values).eq('user_id', owner).eq('product_id', productId)
-    .eq('settings_version', current.settings_version).select(COLUMNS);
+  let { data, error } = await update(values, COLUMNS);
+  if (older(error)) {
+    if (packaging) throw new Error('Le conditionnement n’est pas encore disponible : réessaie un peu plus tard.');
+    ({ data, error } = await update(settings, E4_COLUMNS));
+  }
   if (error) throw refusal(error);
   if (!data?.length) throw new SettingConflictError();
-  return data[0] as ProductSetting;
+  return data[0] as unknown as ProductSetting;
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { describeUnit, type StockLot } from '@smart/shared';
+import { describeUnit, formatNumber, type StockLot } from '@smart/shared';
+import { parseDecimalInput } from '@/lib/decimalInput';
 import { useProductSetting } from '@/hooks/useProductSetting';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ const MAX_CONTENT = 100000;
  * ingredient in grams or litres. What one packaging holds is saved as the product's setting, with
  * what it already holds, then the stock is checked again. Never guessed.
  */
-export default function PackagingPrompt({ lot, ingredientUnit, onSaved }: { lot: StockLot; ingredientUnit: string; onSaved: () => void }) {
+export default function PackagingPrompt({ lot, ingredientUnit, onSaved }: { lot: StockLot; ingredientUnit: string; onSaved: (notice: string) => void }) {
   const setting = useProductSetting(lot.product_id);
   const countUnit = (lot.unit ?? '').trim();
   const [content, setContent] = useState('');
@@ -23,8 +24,8 @@ export default function PackagingPrompt({ lot, ingredientUnit, onSaved }: { lot:
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const amount = Number(content.trim().replace(',', '.'));
-    if (!content.trim() || !Number.isFinite(amount) || amount <= 0 || amount > MAX_CONTENT) {
+    const amount = parseDecimalInput(content) ?? Number.NaN;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_CONTENT) {
       setError('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.');
       return;
     }
@@ -36,14 +37,17 @@ export default function PackagingPrompt({ lot, ingredientUnit, onSaved }: { lot:
         minimum: saved?.min_quantity != null && saved.min_unit ? { quantity: Number(saved.min_quantity), unit: saved.min_unit } : null,
         packaging: { countUnit, quantity: amount, unit },
       });
-      onSaved();
+      onSaved(`Conditionnement enregistré : 1 ${countUnit} de ${lot.product_name} = ${formatNumber(amount, { maximumFractionDigits: 3 })} ${unit}.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Le conditionnement n’a pas pu être enregistré. Réessaie.');
     } finally { setBusy(false); }
   };
   return (
     <form aria-label={`Conditionnement de ${lot.product_name}`} className="space-y-2 rounded-lg border border-dashed p-3 text-sm" onSubmit={event => void save(event)}>
-      <p>Ton stock compte {lot.product_name} en {countUnit} : combien contient 1 {countUnit} ?</p>
+      <p role="status">Ton stock compte {lot.product_name} en {countUnit} : combien contient 1 {countUnit} ?
+        {/* Review 2026-12-02: one packaging per product; the one it replaces is named. */}
+        {lot.packaging && <> Il remplace « 1 {lot.packaging.count_unit} = {formatNumber(lot.packaging.quantity, { maximumFractionDigits: 3 })} {lot.packaging.unit} », enregistré pour ce produit.</>}
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block space-y-1">Contenu de 1 {countUnit}
           <Input className="h-11 w-28" inputMode="decimal" value={content} disabled={busy || setting.isLoading}

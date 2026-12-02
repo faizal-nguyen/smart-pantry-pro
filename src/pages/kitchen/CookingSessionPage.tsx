@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { allocateCookingStock, describeUnit, formatNumber, ingredientMatchRank, isPackagingUnit, type CookingAdjustment, type RecipeStockPreview, type StockLot } from '@smart/shared';
+import { allocateCookingStock, describeUnit, formatNumber, ingredientMatchRank, isPackagingUnit, samePackagingUnit, type CookingAdjustment, type RecipeStockPreview, type StockLot } from '@smart/shared';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { CookingSessionSchema, patchCookingSession, confirmCookingSession, recoverCookingConfirmation, timerRemaining, type CookingSession } from '@/services/cookingSessions';
@@ -24,6 +24,10 @@ export default function CookingSessionPage() {
   const [error,setError] = useState<string|null>(null), [busy,setBusy] = useState(false), [preview,setPreview] = useState<RecipeStockPreview|null>(null);
   const [now,setNow] = useState(Date.now()), [minutes,setMinutes] = useState('5'), [abandon,setAbandon] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  // V11-05 E9: only the last stock check asked is shown; a packaging saved is said, and focused.
+  const previewRequest = useRef(0), packagingNotice = useRef<HTMLParagraphElement>(null);
+  const [notice,setNotice] = useState<string|null>(null);
+  useEffect(() => { if (notice) packagingNotice.current?.focus(); },[notice]);
   useEffect(() => { if (session?.state==='in_progress') stepHeading.current?.focus(); },[session?.state,session?.step]);
   useEffect(() => { if (session?.state==='done') setError(null); },[session?.state]);
   const fail = (value:unknown) => setError(value instanceof Error ? value.message : 'Action non confirmée.');
@@ -32,7 +36,9 @@ export default function CookingSessionPage() {
   useEffect(() => {
     if (!session || !['review','error'].includes(session.state)) return;
     let active = true; setPreview(null);
-    void previewRecipeStock(session.recipe,session.servings).then(value => { if (active) setPreview(value); }).catch(value => { if (active) fail(value); });
+    const request = ++previewRequest.current;
+    void previewRecipeStock(session.recipe,session.servings).then(value => { if (active && request === previewRequest.current) setPreview(value); })
+      .catch(value => { if (active && request === previewRequest.current) fail(value); });
     return () => { active=false; };
     // Identity/scalars intentionally avoid re-fetching on each review-field edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,15 +70,23 @@ export default function CookingSessionPage() {
     });
   } catch (value) { reviewError = (value as Error).message; }
   const allocation = preview && !reviewError ? allocateCookingStock(session.ingredients,preview.lots,session.base_servings,session.servings,adjustments,outside) : null;
-  // V11-05 E9: a lot in a packaging, without one entered, met by an ingredient in grams or litres.
-  const packagingLot = (index:number,unit:string):StockLot|undefined => {
+  // V11-05 E9: a lot in a packaging that has none in its unit, met by an ingredient in grams or litres:
+  // the lot chosen in « Lot ou substitution », else the first one of the ingredient (review 2026-12-02).
+  const packagingLot = (index:number,unit:string,chosen:string):StockLot|undefined => {
     const ingredient = session.ingredients[index], dimension = describeUnit(unit)?.dimension;
     if (dimension !== 'mass' && dimension !== 'volume') return undefined;
-    return preview?.lots.find(lot => lot.quantity>0 && !lot.packaging && isPackagingUnit(lot.unit)
-      && (ingredient.inventory_product_id === lot.product_id || ingredientMatchRank(ingredient.ingredient_name,lot.product_name)>0));
+    const open = (lot:StockLot) => lot.quantity>0 && isPackagingUnit(lot.unit) && !samePackagingUnit(lot.packaging?.count_unit,lot.unit);
+    if (chosen) { const lot = preview?.lots.find(row => row.id === chosen); return lot && open(lot) ? lot : undefined; }
+    return preview?.lots.find(lot => open(lot) && (ingredient.inventory_product_id === lot.product_id || ingredientMatchRank(ingredient.ingredient_name,lot.product_name)>0));
   };
-  const refreshPreview = () => { void previewRecipeStock(session.recipe,session.servings).then(setPreview).catch(fail); };
-  const conversion = (lot:StockLot|undefined) => lot?.packaging ? ` · 1 ${lot.packaging.count_unit} = ${lot.packaging.quantity} ${lot.packaging.unit}, ton conditionnement` : '';
+  const refreshPreview = (saved:string) => {
+    setNotice(saved);
+    const request = ++previewRequest.current;
+    void previewRecipeStock(session.recipe,session.servings).then(value => { if (request === previewRequest.current) setPreview(value); })
+      .catch(value => { if (request === previewRequest.current) fail(value); });
+  };
+  const number = (value:number) => formatNumber(value,{ maximumFractionDigits:3 });
+  const conversion = (lot:StockLot|undefined) => lot?.packaging ? ` · 1 ${lot.packaging.count_unit} = ${number(lot.packaging.quantity)} ${lot.packaging.unit}, ton conditionnement` : '';
   const confirm = async () => {
     if (busy) return; setBusy(true); setError(null);
     try {
@@ -97,17 +111,18 @@ export default function CookingSessionPage() {
         {session.timers.map(timer => { const left = timerRemaining(timer,now); return <div key={timer.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3"><span>Étape {timer.step+1} · {left === 0 ? 'Terminé' : `${Math.floor(left/60000)} min ${String(Math.floor(left/1000)%60).padStart(2,'0')} s`}</span><Button className="min-h-11" variant="outline" onClick={() => change({ timers:session.timers.map(item => item.id === timer.id ? { ...item,remaining_ms:left,ends_at:timer.ends_at == null ? Date.now()+left : null } : item) })}>{timer.ends_at == null ? 'Reprendre' : 'Pause'}</Button><Button className="min-h-11" variant="ghost" onClick={() => change({ timers:session.timers.filter(item => item.id !== timer.id) })}>Retirer le minuteur</Button></div>; })}
       </section>
     </>}
-    {['review','error'].includes(session.state) && <section className="space-y-4" aria-label="Ingrédients réellement utilisés"><h2 className="text-xl font-semibold">Ce que tu as utilisé</h2><p className="text-sm text-muted-foreground">Les quantités concernent le repas entier. Choisis un autre lot pour déclarer une substitution, 0 pour un ingrédient non utilisé, ou « hors stock ».</p>
+    {['review','error'].includes(session.state) && <section className="space-y-4" aria-label="Ingrédients réellement utilisés"><h2 className="text-xl font-semibold">Ce que tu as utilisé</h2>
+      {notice && <p ref={packagingNotice} tabIndex={-1} role="status" className="rounded-lg border p-3 text-sm">{notice}</p>}<p className="text-sm text-muted-foreground">Les quantités concernent le repas entier. Choisis un autre lot pour déclarer une substitution, 0 pour un ingrédient non utilisé, ou « hors stock ».</p>
       {session.ingredients.map((ingredient,index) => { const item = field(index), missing = allocation?.missing.find(row => row.ingredient_index === index); return <fieldset key={index} className="rounded-xl border p-3 space-y-3"><legend className="px-1 font-medium">{ingredient.ingredient_name}</legend>
         <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="h-5 w-5" checked={item.outside} onChange={e => updateField(index,{ outside:e.target.checked })} />Utilisé hors de mon stock suivi</label>
         {!item.outside && <><div className="grid grid-cols-2 gap-2"><label className="text-sm">Quantité utilisée<Input inputMode="decimal" aria-label={`Quantité utilisée de ${ingredient.ingredient_name}`} value={item.quantity} onChange={e => updateField(index,{ quantity:e.target.value })} /></label><label className="text-sm">Unité<Input aria-label={`Unité utilisée de ${ingredient.ingredient_name}`} value={item.unit} onChange={e => updateField(index,{ unit:e.target.value })} /></label></div>
         <label className="block text-sm">Lot ou substitution<select className="mt-1 w-full h-11 rounded-md border bg-background px-2" aria-label={`Lot pour ${ingredient.ingredient_name}`} value={item.lot} onChange={e => updateField(index,{ lot:e.target.value })}><option value="">Lots correspondants, dates les plus proches en premier</option>{preview?.lots.filter(lot => lot.quantity>0).map(lot => <option key={lot.id} value={lot.id}>{lot.product_name} · {lot.quantity} {lot.unit} · {pantryDateLabel(lot.expiry_date)}</option>)}</select></label>
-        {missing ? (() => { const lot = ['UNIT_UNKNOWN','UNIT_INCOMPATIBLE'].includes(missing.reason) ? packagingLot(index,item.unit) : undefined;
+        {missing ? (() => { const lot = ['UNIT_UNKNOWN','UNIT_INCOMPATIBLE'].includes(missing.reason) ? packagingLot(index,item.unit,item.lot) : undefined;
             // V11-05 E9: the prompt says what is to settle; the generic warning is not repeated above it.
-            return lot ? <PackagingPrompt key={lot.id} lot={lot} ingredientUnit={item.unit} onSaved={refreshPreview} />
+            return lot ? <PackagingPrompt key={`${lot.id}:${describeUnit(item.unit)?.dimension}`} lot={lot} ingredientUnit={item.unit} onSaved={refreshPreview} />
               : <p role="status" className="text-destructive">Stock insuffisant ou quantité/unité à vérifier.</p>; })()
           : allocation?.allocations.filter(row => row.ingredient_index === index).map(row => { const lot = preview?.lots.find(entry => entry.id===row.inventory_id);
-            return <p className="text-sm text-muted-foreground" key={row.inventory_id}>Lot {lot?.product_name} : retirer {formatNumber(row.quantity,{ maximumFractionDigits:3 })} {row.unit} · {pantryDateLabel(lot?.expiry_date)}{row.via_packaging ? conversion(lot) : ''}</p>; })}</>}
+            return <p className="text-sm text-muted-foreground" key={row.inventory_id}>Lot {lot?.product_name} : retirer {number(row.quantity)} {row.unit} · {pantryDateLabel(lot?.expiry_date)}{row.via_packaging ? conversion(lot) : ''}</p>; })}</>}
       </fieldset>; })}
       {reviewError && <p role="alert" className="text-destructive">{reviewError}</p>}
       {preview && preview.recipe.version !== session.recipe_version && <><p role="alert">La recette a changé depuis le début de cette cuisine.</p><Button variant="outline" onClick={() => { try { setFields({}); change({ recipe_version:preview.recipe.version,ingredients:preview.recipe.ingredients,base_servings:preview.recipe.servings,adjustments:[],outside_inventory:[] }); } catch (failure) { fail(failure); } }}>Relire les ingrédients actuels</Button></>}

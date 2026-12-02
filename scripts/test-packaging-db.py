@@ -127,6 +127,10 @@ def tests() -> None:
         run("INSERT INTO stock_context_versions(user_id,revision) VALUES(" + literal(A) + ",0),(" + literal(B) + ",0) ON CONFLICT DO NOTHING;")
         before = run("SELECT coalesce(max(revision) FILTER (WHERE user_id=" + literal(A) + "),0)||':'||coalesce(max(revision) FILTER (WHERE user_id="
                      + literal(B) + "),0) FROM stock_context_versions;")
+        # Review 2026-12-02: a staple ticked is not a packaging: no refresh.
+        run("UPDATE pantry_product_settings SET is_staple=true WHERE product_id=" + literal(tomatoes) + ";", owner=A)
+        equal(run("SELECT coalesce(max(revision) FILTER (WHERE user_id=" + literal(A) + "),0)||':'||coalesce(max(revision) FILTER (WHERE user_id="
+                  + literal(B) + "),0) FROM stock_context_versions;"), before)
         packaging(tomatoes, "boîte", 400, "g")
         after = run("SELECT coalesce(max(revision) FILTER (WHERE user_id=" + literal(A) + "),0)||':'||coalesce(max(revision) FILTER (WHERE user_id="
                     + literal(B) + "),0) FROM stock_context_versions;")
@@ -188,6 +192,9 @@ def tests() -> None:
         packaging(product_of(other), "sachet", 250, "g")
         command, allocations = cook(chili, other, 1, "boîte", [{"product_id": product_of(other), "settings_version": setting_version(product_of(other))}])
         stock.execute(command, allocations, error="UNIT_UNKNOWN")
+        # Review 2026-12-02: undeclared, a packaging that would not apply is not called a change.
+        command, allocations = cook(chili, other, 1, "boîte", None)
+        stock.execute(command, allocations, error="UNIT_UNKNOWN")
         command, allocations = cook(chili, own, 1, "boîte", declared)
         stock.execute(command, allocations)
         equal(review.state(own), "1 boîte @Placard")
@@ -204,9 +211,28 @@ def tests() -> None:
                              [good, dict(good, product_id=product.upper())], [good] * 101):
             command, allocations = cook(corn, lot, 0.5, "boîte", equivalences)
             stock.execute(command, allocations, error="INVALID_COMMAND")
+        # Review 2026-12-02: nothing written, not even the command.
+        equal(review.state(lot), "1 boîte @Placard")
+        equal(run("SELECT count(*) FROM stock_commands WHERE command_id=" + literal(command["command_id"]) + ";"), "0")
+        # A declared packaging is checked on its version even when no lot of the recipe uses it.
+        unused = shop.product("Bocal inutilisé E9", "bocal")
+        packaging(unused, "bocal", 300, "g")
+        stale = {"product_id": unused, "settings_version": setting_version(unused) + 1}
+        command, allocations = cook(corn, lot, 0.5, "boîte", [good, stale])
+        stock.execute(command, allocations, error="EQUIVALENCE_CHANGED")
         command, allocations = cook(corn, lot, 0.5, "boîte", [good])
         stock.execute(command, allocations)
     check("a malformed declaration of packagings is refused as a command, before any write", malformed_declarations_are_refused)
+
+    def a_lot_in_grams_for_a_recipe_in_boites():
+        # Review 2026-12-02: the other way, a lot in grams of a product counted in boîtes.
+        lot = review.lot("Concentré de tomate E9", 280, "g", "Placard", product_unit="boîte")
+        packaging(product_of(lot), "boîte", 140, "g")
+        stew = recipe("Ragoût E9", "concentré de tomate", 1, "boîte")
+        command, allocations = cook(stew, lot, 140, "g", [{"product_id": product_of(lot), "settings_version": setting_version(product_of(lot))}])
+        stock.execute(command, allocations)
+        equal(review.state(lot), "140 g @Placard")
+    check("a recipe in boîtes takes grams from a lot in grams through the packaging, the other way", a_lot_in_grams_for_a_recipe_in_boites)
 
     def nothing_moves_on_existing_settings():
         before = run("SELECT md5(string_agg(user_id||':'||product_id||':'||settings_version||':'||updated_at,',' ORDER BY user_id,product_id))"
