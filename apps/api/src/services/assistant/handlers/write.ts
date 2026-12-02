@@ -1,5 +1,5 @@
 import { StockCommandError, StockCommandService } from '../../stock/StockCommandService.js';
-import { describeCookPlan, findTopUpLot, planCookFromStock, productNameWithBrand, type StockCommandResult } from '@smart/shared';
+import { cookingEquivalences, describeCookPlan, findTopUpLot, planCookFromStock, productNameWithBrand, type StockCommandResult } from '@smart/shared';
 /**
  * PRP-221 J5b — Write handlers (LOW + MEDIUM tiers).
  *
@@ -478,11 +478,14 @@ export class CookRecipeHandler implements ToolHandler<CookRecipeArgs,StockComman
     let result: StockCommandResult & { summary?: string[] } | null = await service.getResult(ctx.userId,ctx.commandId);
     if (!result) {
       const { preview, plan } = await this.plan(service,ctx,args);
+      // V11-05 E9: the packagings this plan goes through, declared on the version just read.
+      const equivalences = cookingEquivalences(preview.recipe.ingredients,preview.lots,preview.recipe.servings,preview.servings,plan);
       result = { ...await service.execute(ctx.userId,{
         command_id: ctx.commandId, command_type: 'consume_recipe', payload_version: 1,
         payload: { recipe: { id: args.recipe_id, source: preview.recipe.source }, servings: preview.servings,
           recipe_version: preview.recipe.version, outside_inventory: plan.outside_inventory,
-          ...(plan.adjustments.length ? { adjustments: plan.adjustments } : {}) },
+          ...(plan.adjustments.length ? { adjustments: plan.adjustments } : {}),
+          ...(equivalences.length ? { equivalences } : {}) },
       }), summary: describeCookPlan(plan,'done') };
     }
     return { result, reversibleAction: { tool: '_undo_stock_command', args: { original_command_id: result.command_id } } };

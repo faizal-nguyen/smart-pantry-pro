@@ -133,3 +133,14 @@ test('only amounts the list cannot hold: they are named, nothing is sent', async
     .resolves.toBe('Rien à ajouter automatiquement · à ajouter à la main : coriandre');
   expect(executeStockCommand).not.toHaveBeenCalled();
 });
+
+// V11-05 E9: a lot in boîtes is taken through its packaging, declared with the cooking.
+test('« Cuisinée » declares the packagings it goes through, on their version', async () => {
+  const product = '10000000-0000-4000-8000-000000000001';
+  jest.mocked(previewRecipeStock).mockResolvedValue({ servings: 4, lots: [{ id: '20000000-0000-4000-8000-000000000001', product_id: product,
+    product_name: 'Tomates concassées', quantity: 2, unit: 'boîte', stock_version: 1, packaging: { count_unit: 'boîte', quantity: 400, unit: 'g', settings_version: 3 } }],
+    recipe: { version: 'v', servings: 4, ingredients: [{ ingredient_name: 'Tomates concassées', quantity: 200, unit: 'g' }] }, allocations: [], missing: [] } as never);
+  await cookRecipeWithStock({ id: '30000000-0000-4000-8000-000000000001', name: 'Sauce' });
+  expect(commandForIntent).toHaveBeenLastCalledWith('consume_recipe', 'recipe:30000000-0000-4000-8000-000000000001:cooked', expect.objectContaining({
+    outside_inventory: [], equivalences: [{ product_id: product, settings_version: 3 }] }));
+});

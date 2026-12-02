@@ -2,11 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   allocateRecipeStock, allocateCookingStock, canAddToShoppingList, needsPurchase, StockCommandSchema,
   SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY, LINE_PRICE_CAPABILITY,
-  REVIEW_INVENTORY_CAPABILITY, LOT_DATES_CAPABILITY,
+  REVIEW_INVENTORY_CAPABILITY, LOT_DATES_CAPABILITY, PACKAGING_CAPABILITY, packagingsUsed,
   type RecipeReference, type RecipeStockPreview, type ResolvedStockRecipe,
   type StockCommand, type StockCommandResult, type StockLot,
 } from '@smart/shared';
 import { NutritionProfileService, ProfileError } from '../recommendations/NutritionProfileService.js';
+import { readPackagings } from './packagings.js';
 
 const MESSAGES: Record<string, string> = {
   UNAUTHORIZED: 'Reconnecte-toi pour reprendre cette action.',
@@ -26,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_QUANTITY: 'Vérifie les quantités et les portions.',
   // V11-05 E4: an opening in the future, refused by the database.
   INVALID_DATE: 'Vérifie la date : un lot ne peut pas être ouvert dans le futur.',
+  // V11-05 E9: a packaging set, changed or removed between the preview and the confirmation.
+  EQUIVALENCE_CHANGED: 'Le conditionnement d’un produit a changé : vérifie l’aperçu avant de confirmer.',
   COMMAND_NOT_FOUND: 'Cette opération n’est plus accessible.',
   MIGRATION_REQUIRED: 'Cette action n’est pas encore disponible. Tes données et ta demande sont conservées.',
   INVALID_COMMAND: 'Les données de cette action sont invalides. Vérifie les champs avant de réessayer.',
@@ -56,7 +59,7 @@ export class StockCommandError extends Error {
 export function databaseError(error: { message: string; code?: string }): never {
   const code = Object.keys(MESSAGES).find(key => error.message === key || error.message.startsWith(`${key}:`));
   if (code) throw new StockCommandError(code, code === 'UNAUTHORIZED' ? 401 : ['CONFLICT','RECIPE_CHANGED','UNDO_CONFLICT','MENU_CHANGED','IDEMPOTENCY_CONFLICT','ALREADY_UNDONE',
-    'STOCK_CHANGED','ALREADY_COOKED','MEAL_COOKED','LEFTOVER_CAPACITY','LEFTOVER_ORDER','RECEIPT_ALREADY_APPLIED'].includes(code) ? 409 : 400);
+    'STOCK_CHANGED','ALREADY_COOKED','MEAL_COOKED','LEFTOVER_CAPACITY','LEFTOVER_ORDER','RECEIPT_ALREADY_APPLIED','EQUIVALENCE_CHANGED'].includes(code) ? 409 : 400);
   if (error.code === 'PGRST202' || error.code === '42P01' || error.code === '42703') throw new StockCommandError('MIGRATION_REQUIRED', 503);
   throw new StockCommandError('STOCK_WRITE_FAILED', 500);
 }
@@ -117,18 +120,22 @@ export class StockCommandService {
     if (!data) throw new StockCommandError('RECIPE_NOT_FOUND', 404);
     const resolved = data as ResolvedStockRecipe;
     const servings = requestedServings ?? resolved.servings;
-    const { data: rows, error: stockError } = await this.client.from('inventory')
-      .select('id,product_id,quantity,unit,stock_version,expiry_date,product:products(name,unit_type)')
-      .eq('user_id', userId).order('id');
+    const [{ data: rows, error: stockError }, packagings] = await Promise.all([
+      this.client.from('inventory').select('id,product_id,quantity,unit,stock_version,expiry_date,product:products(name,unit_type)')
+        .eq('user_id', userId).order('id'),
+      // V11-05 E9: the packagings of the account; none on a database without them.
+      readPackagings(this.client, userId).catch((error: { message: string; code?: string }) => databaseError(error)),
+    ]);
     if (stockError) databaseError(stockError);
     const lots: StockLot[] = ((rows ?? []) as InventoryRow[]).map(row => {
       const product = Array.isArray(row.product) ? row.product[0] : row.product;
       return {
       id: row.id, product_id: row.product_id, quantity: Number(row.quantity),
       unit: row.unit ?? product?.unit_type ?? null, stock_version: Number(row.stock_version),
-      product_name: product?.name ?? '', expiry_date: row.expiry_date,
+      product_name: product?.name ?? '', expiry_date: row.expiry_date, packaging: packagings.get(row.product_id) ?? null,
     }; });
-    return { recipe: resolved, servings, lots, ...allocateRecipeStock(resolved.ingredients, lots, resolved.servings, servings) };
+    const allocated = allocateRecipeStock(resolved.ingredients, lots, resolved.servings, servings);
+    return { recipe: resolved, servings, lots, ...allocated, equivalences: packagingsUsed(lots, allocated.allocations) };
   }
 
   async execute(userId: string, input: unknown): Promise<StockCommandResult> {
@@ -157,8 +164,11 @@ export class StockCommandService {
     const requiresReview = command.command_type==='review_inventory';
     // V11-05 E4: the day a lot was opened, which an older database would ignore without a word.
     const requiresLotDates = command.command_type==='adjust_inventory' && command.payload.items.some(item => item.opened_at !== undefined);
-    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview || requiresLotDates) {
-      const required = requiresLotDates ? LOT_DATES_CAPABILITY : requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
+    // V11-05 E9: the packagings a cooking preview used, which an older database would not check.
+    const requiresPackaging = command.command_type==='consume_recipe' && (command.payload.equivalences?.length ?? 0)>0;
+    if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview || requiresLotDates
+      || requiresPackaging) {
+      const required = requiresPackaging ? PACKAGING_CAPABILITY : requiresLotDates ? LOT_DATES_CAPABILITY : requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
         : requiresShopping ? SHOPPING_COMMANDS_CAPABILITY : requiresMetadata ? 3 : 2;
       const capabilities = await this.client.rpc('stock_routine_capabilities');
       if (capabilities.error || typeof capabilities.data!=='number' || capabilities.data<required) throw new StockCommandError('MIGRATION_REQUIRED',503);
@@ -178,6 +188,10 @@ export class StockCommandService {
         catch { throw new StockCommandError('INVALID_ALLOCATION'); }
         if (actual.missing.some(missing => !outside.has(missing.ingredient_index))) throw new StockCommandError('INSUFFICIENT_QUANTITY',409);
         allocations = actual.allocations.filter(allocation => !outside.has(allocation.ingredient_index));
+        // V11-05 E9: every packaging taken now must be the one the preview showed, on its version.
+        const declared = new Map((command.payload.equivalences ?? []).map(item => [item.product_id.toLowerCase(), item.settings_version]));
+        if (packagingsUsed(preview.lots, actual.allocations.filter(allocation => !outside.has(allocation.ingredient_index)))
+          .some(used => declared.get(used.product_id.toLowerCase()) !== used.settings_version)) throw new StockCommandError('EQUIVALENCE_CHANGED',409);
       } else {
         // Products in stock with an amount to verify are not bought again; unmeasured
         // amounts are left to the user (the client names them) unless nothing else can be added.

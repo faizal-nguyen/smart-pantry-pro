@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CookingAdjustmentsSchema } from './cooking-adjustments.js';
 import { LotDateKindSchema,LotQuantityQualitySchema } from './personalization.js';
 import { RECEIPT_MAX_LINES, RECEIPT_PRICE_MAX } from './receipts.js';
-import type { StockAllocation, StockIngredient, StockLot, StockMissing } from './quantities.js';
+import type { StockAllocation, StockIngredient, StockLot, StockMissing, StockPackagingUse } from './quantities.js';
 
 export const RecipeReferenceSchema = z.object({
   id: z.string().uuid(),
@@ -46,6 +46,8 @@ export const REVIEW_INVENTORY_CAPABILITY = 9;
 export const REVIEW_INVENTORY_MAX = 100;
 /** V11-05 E4: the day a lot was opened (opened_at of adjust_inventory); an older database would ignore the key. */
 export const LOT_DATES_CAPABILITY = 10;
+/** V11-05 E9: the packagings a cooking preview used (equivalences of consume_recipe), checked on their version. */
+export const PACKAGING_CAPABILITY = 11;
 /** The reasons of a loss, as food_waste_events checks them. */
 export const WasteReasonSchema = z.enum(['expired', 'spoiled', 'leftover', 'other']);
 export type WasteReason = z.infer<typeof WasteReasonSchema>;
@@ -130,6 +132,9 @@ export const StockCommandSchema = z.discriminatedUnion('command_type', [
     /** V11-01 E1: the planned meal cooked, at the version shown; it is then cooked once. */
     meal_plan_entry_id: z.string().uuid().optional(),
     entry_version: version.optional(),
+    /** V11-05 E9: the packagings the preview used, each product once, on the settings version shown. */
+    equivalences: z.array(z.object({ product_id: z.string().uuid(), settings_version: version }).strict()).max(100)
+      .refine(items => new Set(items.map(item => item.product_id.toLowerCase())).size === items.length, { message: 'each product once' }).optional(),
   }).strict().refine(payload => (payload.meal_plan_entry_id === undefined) === (payload.entry_version === undefined), { message: 'meal and version together' })),
   command('consume_inventory', z.object({ items: boundedItems(inventoryItem) }).strict()),
   command('adjust_inventory', z.object({ items: boundedItems(inventoryItem.extend({
@@ -201,7 +206,10 @@ export interface ResolvedStockRecipe {
 export interface RecipeStockPreview {
   recipe: ResolvedStockRecipe; servings: number; lots: StockLot[];
   allocations: StockAllocation[]; missing: StockMissing[];
+  /** V11-05 E9: the packagings its allocations go through (via_packaging), each product once; absent from an older API. */
+  equivalences?: StockPackagingUse[];
 }
+
 export type ShoppingChangeOutcome = 'created' | 'merged' | 'checked' | 'unchecked' | 'unchanged' | 'updated' | 'removed' | 'restored' | 'reduced';
 /** One shopping row touched by a command, as the database confirmed it. */
 export interface ShoppingChange {
