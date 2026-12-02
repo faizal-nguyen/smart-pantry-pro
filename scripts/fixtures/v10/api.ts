@@ -1,6 +1,6 @@
 import {RecipeLifecycleWriteSchema,foldRecipeLifecycle,type RecipeLifecycleEvent} from '@smart/shared';
 import { discoveryFixtureRequest, isDiscoveryFixturePath } from './discovery';
-import { classifyMemoryFact,MemoryCommandSchema,type MemoryWriteResult,emptyNutritionProfile,mapLibraryRecipe,recipeDurationMinutes,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type NutritionProfile,type ProfileWrite,allocateRecipeStock, allocateCookingStock, convertQuantity, type RecipeStockPreview, type StockCommand, type StockCommandResult, type StockIngredient, type StockLot } from '@smart/shared';
+import { classifyMemoryFact,MemoryCommandSchema,type MemoryWriteResult,emptyNutritionProfile,mapLibraryRecipe,recipeDurationMinutes,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type NutritionProfile,type ProfileWrite,allocateRecipeStock, allocateCookingStock, convertQuantity, packagingsUsed, type RecipeStockPreview, type StockCommand, type StockCommandResult, type StockIngredient, type StockLot } from '@smart/shared';
 import { data, failures, OWNER,persistFixtureData } from './supabase';
 import {modelCatalog,modelReceipt,MODEL_CONVERSATION} from './models';
 import { applyMenuAddMissing, weekShoppingPreview } from './weekShopping';
@@ -38,14 +38,21 @@ function preview(id: string, requested?: number,source='auto'): RecipeStockPrevi
     unit: ingredient.unit == null ? null : String(ingredient.unit), inventory_product_id: ingredient.inventory_product_id == null ? null : String(ingredient.inventory_product_id),
     is_essential: ingredient.is_essential !== false,
   }));
+  // V11-05 E9: each lot with the packaging of its product, as the API reads it.
+  const packaging = (productId: unknown) => {
+    const row = (data.pantry_product_settings ?? []).find(setting => setting.product_id === productId && setting.equivalence_count_unit);
+    return row ? { count_unit: String(row.equivalence_count_unit), quantity: Number(row.equivalence_quantity), unit: String(row.equivalence_unit),
+      settings_version: Number(row.settings_version) } : null;
+  };
   const lots: StockLot[] = data.inventory.map(lot => ({ id: String(lot.id), product_id: String(lot.product_id), quantity: Number(lot.quantity),
     unit: String(lot.unit), stock_version: Number(lot.stock_version), expiry_date: lot.expiry_date == null ? null : String(lot.expiry_date),
-    product_name: String(data.products.find(product => product.id === lot.product_id)?.name ?? ''),
+    product_name: String(data.products.find(product => product.id === lot.product_id)?.name ?? ''), packaging: packaging(lot.product_id),
   }));
   if (!Number.isFinite(row.servings) || !(Number(row.servings)>0)) throw new ApiError('Portions de base inconnues dans le test.',{ status:409 });
   const recipe = { id, source: row.source, canonicalId: row.canonicalId ?? id, name: row.name, servings: row.servings, version: 'local-fixture', ingredients } as RecipeStockPreview['recipe'];
   const servings = requested ?? Number(row.servings);
-  return { recipe, servings, lots, ...allocateRecipeStock(ingredients,lots,Number(row.servings),servings) } as RecipeStockPreview;
+  const allocated = allocateRecipeStock(ingredients,lots,Number(row.servings),servings);
+  return { recipe, servings, lots, ...allocated, equivalences: packagingsUsed(lots,allocated.allocations) } as RecipeStockPreview;
 }
 function fixtureProfile():NutritionProfile { return (data.nutrition_profiles?.[0] ?? { user_id:OWNER,version:0,schema_version:1,settings:emptyNutritionProfile(),origin:'empty',updated_at:null }) as unknown as NutritionProfile; }
 const results = new Map<string,StockCommandResult>(JSON.parse(localStorage.getItem('v10-fixture-results') ?? '[]'));

@@ -81,3 +81,20 @@ describe('cooking with what the stock holds', () => {
     ]);
   });
 });
+
+// V11-05 E9: the summary shows the packaging a cooking went through.
+test('a cooking through a packaging says which, once, before and after', () => {
+  const boxes: StockLot = { ...lot('tomates', 'Tomates concassées', 2, 'boîte'), packaging: { count_unit: 'boîte', quantity: 400, unit: 'g', settings_version: 1 } };
+  const oil: StockLot = { ...lot('huile', "Huile d'olive", 1, 'bouteille'), packaging: { count_unit: 'bouteille', quantity: 75, unit: 'cl', settings_version: 2 } };
+  const sauce = [ingredient('Tomates concassées', 200, 'g'), ingredient("Huile d'olive", 2, 'c. à soupe'), ingredient('Tomates concassées', 100, 'g')];
+  const plan = planCookFromStock(sauce, [boxes, oil], 4, 4);
+  expect(plan.outside_inventory).toEqual([]);
+  expect(plan.packagings?.map(item => [item.product_name, item.count_unit, item.quantity, item.unit])).toEqual([
+    ['Tomates concassées', 'boîte', 400, 'g'], ["Huile d'olive", 'bouteille', 75, 'cl']]);
+  expect(describeCookPlan(plan, 'planned')).toEqual([
+    "Je retire de ton stock : Tomates concassées 300 g, Huile d'olive 2 c. à soupe.",
+    "D’après ton conditionnement : 1 boîte de Tomates concassées = 400 g, 1 bouteille de Huile d'olive = 75 cl."]);
+  expect(describeCookPlan(planCookFromStock(sauce.slice(0, 1), [lot('tomates', 'Tomates concassées', 2, 'boîte')], 4, 4), 'done')).toEqual([
+    'Rien à retirer de ton stock.', 'Quantité ou unité à préciser, je n’y touche pas : Tomates concassées.']);
+});
+

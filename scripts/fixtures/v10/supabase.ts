@@ -34,6 +34,25 @@ function seedSuggestions() {
   data.stock_movements = [stored(1,1,10,'2026-11-01T10:00:00+00:00',2,'pièce'),stored(2,2,10,'2026-11-15T10:00:00+00:00',4,'pièce'),
     stored(3,3,11,'2026-11-20T10:00:00+00:00',8,'pièce'),stored(4,5,11,'2026-11-08T10:00:00+00:00',8,'pièce'),stored(5,1,9,'2026-11-01T10:00:00+00:00',2,'paquet')];
 }
+/**
+ * V11-05 E9: a recipe in grams over lots counted in a packaging: « Tomates concassées » in boîtes with
+ * its packaging (1 boîte = 400 g), « Huile d'olive » in a bouteille without one (asked when cooking).
+ */
+function seedPackaging() {
+  const product = (n: number, name: string, unit: string) => ({ id: uuid('1',n), name, normalized_name: name.toLowerCase(), category: 'Épicerie', unit_type: unit });
+  data.products.push(product(12,'Tomates concassées','boîte'),product(13,"Huile d'olive",'bouteille'));
+  data.pantry_product_settings.push({ user_id: OWNER, product_id: uuid('1',12), is_staple: false, min_quantity: null, min_unit: null, settings_version: 2,
+    equivalence_count_unit: 'boîte', equivalence_quantity: 400, equivalence_unit: 'g' });
+  const lot = (n: number, product: number, quantity: number, unit: string) => ({ id: uuid('2',n), user_id: OWNER, product_id: uuid('1',product),
+    quantity, unit, stock_version: 0, location: 'Placard', date_kind: 'unknown', quantity_quality: 'measured', expiry_date: null, created_at: '2026-11-20T10:00:00Z' });
+  data.inventory.push(lot(12,12,2,'boîte'),lot(13,13,1,'bouteille'));
+  const sauce = uuid('3',2);
+  data.recipes.push({ id: sauce, user_id: OWNER, name: 'Sauce tomate', instructions: 'Chauffer l’huile.\nAjouter les tomates et mijoter.',
+    servings: 4, prep_time: 5, cook_time: 20, difficulty: 1, tags: ['Maison'], is_public: false, created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z' });
+  data.recipe_ingredients.push({ id: uuid('4',12), recipe_id: sauce, ingredient_name: 'Tomates concassées', quantity: 200, unit: 'g',
+    inventory_product_id: uuid('1',12), is_essential: true, order_index: 0 },
+  { id: uuid('4',13), recipe_id: sauce, ingredient_name: "Huile d'olive", quantity: 2, unit: 'c. à soupe', inventory_product_id: uuid('1',13), is_essential: true, order_index: 1 });
+}
 export const data: Record<string, Row[]> = {
   user_profiles: [{ id: OWNER, user_id: OWNER, onboarding_completed: true, display_name: 'Test local' }],
   profiles: [{ id: OWNER, user_id: OWNER, onboarding_completed: true, display_name: 'Test local' }],
@@ -59,6 +78,7 @@ export const data: Record<string, Row[]> = {
   food_waste_events: [],
 };
 seedSuggestions();
+seedPackaging();
 if (carnetScene) seedCarnetScene(data,OWNER,RECIPE);
 seedRecipeLifeScene(data,OWNER);
 try { Object.assign(data,JSON.parse(localStorage.getItem(fixtureStorageKey) ?? '{}')); } catch { /* New fixture. */ }
