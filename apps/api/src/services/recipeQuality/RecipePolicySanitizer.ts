@@ -138,15 +138,13 @@ export class RecipePolicySanitizer {
     const violations: PolicyViolation[] = [];
     if (!text) return { violations };
 
-    const normalized = normalizePolicyText(text);
-    if (isWhitelisted(normalized)) return { violations };
-
-    for (const rule of PORK_RULES) {
-      // Skip if the only match is inside a whitelisted phrase ("beef
-      // bacon" contains "bacon"). We handle that by stripping whitelisted
-      // phrases first when collecting violations.
-      const m = rule.match.exec(text);
-      if (m && !this.isMatchInsideWhitelist(text, m.index, m[0].length)) {
+    const hasAllowedPhrase = isWhitelisted(normalizePolicyText(text));
+    for (const rule of [...PORK_RULES, ...ALCOHOL_RULES]) {
+      const matches = new RegExp(rule.match.source, rule.match.flags + 'g');
+      for (let m = matches.exec(text); m; m = matches.exec(text)) {
+        // A permitted mention may share its trailing separator with the next match.
+        matches.lastIndex -= m[2]?.length ?? 0;
+        if (hasAllowedPhrase && this.isMatchInsideWhitelist(text, m.index, m[0].length)) continue;
         violations.push({
           ruleId: rule.ruleId,
           field: 'instructions',
@@ -154,18 +152,7 @@ export class RecipePolicySanitizer {
           value: this.snippetAround(text, m.index, m[0].length),
           reason: rule.reason,
         });
-      }
-    }
-    for (const rule of ALCOHOL_RULES) {
-      const m = rule.match.exec(text);
-      if (m && !this.isMatchInsideWhitelist(text, m.index, m[0].length)) {
-        violations.push({
-          ruleId: rule.ruleId,
-          field: 'instructions',
-          location: 'text',
-          value: this.snippetAround(text, m.index, m[0].length),
-          reason: rule.reason,
-        });
+        break;
       }
     }
 
@@ -275,7 +262,7 @@ export class RecipePolicySanitizer {
     // We re-compile whitelist patterns as accent-tolerant on raw text
     // here so the position check works directly.
     const matchEnd = matchIndex + matchLength;
-    // Find any whitelist phrase in raw text that overlaps the match.
+    // Find a whitelist phrase in raw text that covers the whole match.
     const whitelistTokens = [
       'beef bacon',
       'former en saucisse',
@@ -284,13 +271,12 @@ export class RecipePolicySanitizer {
       'chorizo de boeuf',
     ];
     for (const phrase of whitelistTokens) {
-      const rgx = buildAccentTolerantRegex(phrase);
-      const wm = rgx.exec(text);
-      if (!wm) continue;
-      const wStart = wm.index;
-      const wEnd = wm.index + wm[0].length;
-      // Overlap test: match interval ∩ whitelist interval ≠ ∅
-      if (matchIndex < wEnd && matchEnd > wStart) return true;
+      const pattern = buildAccentTolerantRegex(phrase);
+      const rgx = new RegExp(pattern.source, pattern.flags + 'g');
+      for (let wm = rgx.exec(text); wm && wm.index <= matchIndex; wm = rgx.exec(text)) {
+        if (matchEnd <= wm.index + wm[0].length) return true;
+        rgx.lastIndex -= wm[2]?.length ?? 0;
+      }
     }
     return false;
   }

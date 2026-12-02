@@ -1282,7 +1282,7 @@ describe('Chat Completions tool follow-up after reads (baseline)',()=>{
   it.each([
     ['Je veux faire une soupe aux oignons, qu’est-ce qui nous manque ?','search_recipes','{"query":"soupe aux oignons"}'],
     ['Un bon chocolat chaud','search_recipes','{"query":"chocolat chaud"}'],
-    ['Une recette tunisienne avec les ingrédients qu’on a ?','suggest_recipes_for_context','{"cuisine":"tunisienne"}'],
+    ['Une recette tunisienne pour ce soir ?','suggest_recipes_for_context','{"cuisine":"tunisienne"}'],
   ])('an empty discovery reads real stock before answering: %s',async(text,tool,args)=>{
     const {ai,requests}=scripted([{content:'Importe une recette avant de continuer.',call:{name:tool,arguments:args}},
       {content:'Je vais proposer une version.'},
@@ -1317,7 +1317,7 @@ describe('Chat Completions tool follow-up after reads (baseline)',()=>{
       suggest_recipes_for_context:{execute:async()=>({result:{recipes:[]}})},
       read_inventory:{execute:async()=>({result:{complete:true,items:[{product_name:'Radis noir',quantity:4,expired:false}]}})},
       read_food_guidance:{execute:async()=>({result:{facts:[{name:'Pollen d’abeilles',precautions:['Risque allergique.']}]}})},
-      search_web_recipes:{execute:async()=>({result:{sources:[{title:'Recette radis noir',url:'https://www.marmiton.org/recette-radis-noir',ingredients_verified:false}]}})},
+      search_web_recipes:{execute:async()=>({result:{sources:[{title:'Recette radis noir',url:'https://www.marmiton.org/recette-radis-noir',ingredients_verified:true,policy_checked:true}]}})},
     }});
     const response=await service.handleRequest({...input,text:'Recettes avec mon radis noir et bienfaits de mes tisanes ?',allowedTools:['suggest_recipes_for_context','read_inventory','read_food_guidance','search_web_recipes']},makeCtx());
     expect(response.actions_executed.map(a=>a.tool)).toEqual(['suggest_recipes_for_context','read_inventory','read_food_guidance','search_web_recipes']);
@@ -1417,6 +1417,134 @@ describe('stock-first meals (hungry-user report 2026-11-12)',()=>{
     expect(response.message).toContain('Je n’ai pas pu lire ton stock');
     expect(response.message).not.toContain('Précise le produit');
   });
+});
+
+describe('meals with the pantry and the recipe library', () => {
+  const korean = 'J’ai envie de cuisiner coréen avec les ingrédients que j’ai acheté - tu proposes quoi ? Des idées parmi notre bibliothèque ou autres ?';
+  const input = { userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text' as const };
+  const stock = { complete:true,items:[
+    {product_name:'Vermicelles coréens',quantity_quality:'unknown'},
+    {product_name:'Pilons de poulet',quantity:4,location:'freezer'},
+    {product_name:'Riz jasmin',quantity:500,unit_type:'g'},
+    {product_name:'Lait de coco',quantity:400,unit_type:'ml'},
+    {product_name:'Pâte de curry rouge'},
+  ] };
+  const gap = { ingredient_name:'Poulet entier',quantity:0.75,unit:'kg',reason:'NOT_IN_STOCK' };
+  const candidate = {
+    id:'nurungji',name:'Nurungji Baeksuk',servings:2,meal_type:'main',profile_version:1,
+    availability:{status:'missing',missing:[gap]},
+    recipe_facts:{servings:4,availability:{status:'missing',missing:[{...gap,quantity:1.5}]}},
+  };
+  const result = {
+    pipeline_version:3,profile_version:1,cookable_now:[],almost_cookable:[candidate],
+    recent_suggestions:[],verify_suggestions:[],excluded_suggestions:[],
+  };
+
+  it.each([
+    [korean, '', 'coréenne', 'Nouilles sautées au poulet'],
+    ['Avec les nouilles que j’ai en stock et j’ai du Pillon de poulet', korean, 'coréenne', 'Nouilles sautées au poulet'],
+    ['Une recette thaï ? Avec Pillon de poulet ? Riz Jasmin ? Coco ?', '', 'thaïe', 'Curry rouge coco et riz jasmin'],
+  ])('uses the stock before library lookup even when there are saved matches (%s)', async (text, previous, cuisine, dish) => {
+    const stockRead = jest.fn(async () => ({result:stock}));
+    const recipes = jest.fn(async () => ({result}));
+    const requests: AICompletionRequest[] = [];
+    const ai: AICompletionClient = { complete:async request => {
+      expect(stockRead).toHaveBeenCalledTimes(1);
+      requests.push(request);
+      const answer = `Nurungji Baeksuk pour 4 personnes, acheter 1,5 kg de poulet entier.\n\nIdées chef hors bibliothèque\n**${dish}**\nPour 2, compte 45 min avec des pilons déjà décongelés.`;
+      return {
+        model:request.model,usage:{prompt_tokens:100,completion_tokens:50},
+        ...(requests.length===1 ? {
+          content:'',tool_calls:[{id:'library',name:'suggest_recipes_for_context',arguments:JSON.stringify({cuisine})}],
+        } : {content:answer}),
+      };
+    } };
+    const contextBuilder = { build:async () => ({
+      combinedText: previous ? `Échanges autorisés :\nuser: ${previous}` : '',
+      recentMessagesText: previous ? `user: ${previous}\nuser: ${text}` : '',
+    }) } as unknown as ContextBuilder;
+    const {service} = makeService({
+      ai,contextBuilder,modelConfig:benchmarkConfig('luna'),
+      handlers:{read_inventory:{execute:stockRead},suggest_recipes_for_context:{execute:recipes}},
+    });
+    const response = await service.handleRequest({...input,text},makeCtx());
+    expect(response.actions_executed.map(action=>action.tool)).toEqual(['read_inventory','suggest_recipes_for_context']);
+    expect(recipes).toHaveBeenCalledTimes(1);
+    expect(requests[0].tools?.map(tool=>tool.function.name)).toEqual(['suggest_recipes_for_context']);
+    expect(requests[0].tool_choice).toBe('required');
+    if (previous) expect(JSON.stringify(requests[0].messages)).toContain(previous);
+    const synthesis = JSON.stringify(requests[1].messages);
+    expect(synthesis).toContain('Pilons de poulet');
+    expect(synthesis).toContain('freezer');
+    expect(synthesis).toContain('details_on_card');
+    expect(synthesis).toContain('durée réaliste');
+    expect(synthesis).not.toContain('Poulet entier');
+    expect(response.message).toMatch(/^Idées chef hors bibliothèque/);
+    expect(response.message).toContain(dish);
+    expect(response.message).not.toMatch(/4 personnes|1,5 kg/);
+    expect(extractRecipeProposalsFromExecuted(response.actions_executed)?.almost_cookable[0])
+      .toMatchObject({name:'Nurungji Baeksuk',servings:2,availability:{missing:[gap]}});
+  });
+
+  it('uses the recipe card when the model repeats the original portions for a private profile', async () => {
+    const ai = makeAiSequence([
+      {tool_calls:[{name:'suggest_recipes_for_context',arguments:{cuisine:'coréenne'}}]},
+      {content:'Nurungji Baeksuk pour 4 personnes avec 1,5 kg de poulet entier.'},
+    ]);
+    const {service} = makeService({ai,handlers:{suggest_recipes_for_context:{execute:async () => ({result})}}});
+    const response = await service.handleRequest({...input,text:'Des recettes coréennes dans ma bibliothèque ?'},makeCtx());
+    expect(response.message).toContain('Sa carte indique les portions');
+    expect(response.message).not.toMatch(/4 personnes|1,5 kg|2 personnes/);
+    expect(extractRecipeProposalsFromExecuted(response.actions_executed)?.almost_cookable[0]).toMatchObject({servings:2});
+  });
+
+  it('can suggest a home recipe from the stock when the library read fails', async () => {
+    const ai = makeAiSequence([
+      {content:'Je consulte la bibliothèque.',tool_calls:[{name:'suggest_recipes_for_context',arguments:{cuisine:'coréenne'}}]},
+      {content:'La bibliothèque est indisponible. Avec tes vermicelles et tes pilons, je te propose des nouilles sautées.'},
+    ]);
+    const recipes = jest.fn().mockRejectedValue(new Error('library unavailable'));
+    const {service} = makeService({
+      ai,handlers:{read_inventory:{execute:async () => ({result:stock})},suggest_recipes_for_context:{execute:recipes}},
+    });
+    const response = await service.handleRequest({...input,text:korean},makeCtx());
+    expect(recipes).toHaveBeenCalledTimes(1);
+    expect(response.actions_executed.map(action=>action.tool)).toEqual(['read_inventory']);
+    expect(response.message).toMatch(/bibliothèque est indisponible.*nouilles sautées/);
+  });
+
+  it('cannot dispatch a write supplied by the model during the meal lookup', async () => {
+    const write = jest.fn(async () => ({result:{}}));
+    const ai = makeAiSequence([{tool_calls:[{name:'add_inventory_items', arguments:{items:[{name:'Lait',quantity:1}]}}]}]);
+    const {service} = makeService({
+      ai,handlers:{read_inventory:{execute:async () => ({result:stock})},suggest_recipes_for_context:{execute:async () => ({result})},
+        add_inventory_items:{execute:write}},
+    });
+    const response = await service.handleRequest({...input,text:korean},makeCtx());
+    expect(response.actions_executed.map(action=>action.tool)).toEqual(['read_inventory']);
+    expect(response.actions_pending).toEqual([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+it.each([
+  'Je laisse de côté la variante à la bière.',
+  'Je te propose [la variante barbecue](https://www.ricardocuisine.com/recettes/4777-effiloche-de-boeuf-barbecue).',
+])('keeps only checked beef recipe links when the model output names a rejected variant', async content => {
+  const allowed = 'https://www.marmiton.org/recettes/recette_boeuf-effiloche-a-la-mexicaine_537207.aspx';
+  const rejected = 'https://www.ricardocuisine.com/recettes/4777-effiloche-de-boeuf-barbecue';
+  const ai = makeAiSequence([
+    {tool_calls:[{name:'search_web_recipes',arguments:{query:'Bœuf effiloché'}}]},
+    {content},
+  ]);
+  const {service} = makeService({ai,handlers:{search_web_recipes:{execute:async () => ({result:{sources:[
+    {url:allowed,title:'Bœuf effiloché à la mexicaine',ingredients_verified:true,policy_checked:true,duration_minutes:170},
+    {url:rejected,title:'Effiloché barbecue',ingredients_verified:true},
+  ]}})}}});
+  const response = await service.handleRequest({userId:USER,clientRequestId:randomUUID(),source:'text',text:'Bœuf effiloché'},makeCtx());
+  expect(response.message).toContain('Bœuf effiloché à la mexicaine');
+  expect(response.message).toContain(allowed);
+  expect(response.message).not.toMatch(/Détection automatique|ricardocuisine|bière|variante barbecue/);
 });
 
 describe('a command on an existing row reads its id first (prod case 2026-11-06 11:46)',()=>{

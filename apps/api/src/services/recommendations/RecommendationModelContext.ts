@@ -7,6 +7,22 @@ const object = (value: unknown): Record<string, unknown> | null =>
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const text = (value: unknown, max = 160) => typeof value === 'string' ? value.slice(0, max) : null;
 
+function mayShareProfile(recipe: Record<string, unknown> | null, allowedProfileVersion?: number): boolean {
+  return allowedProfileVersion !== undefined && recipe?.profile_version === allowedProfileVersion;
+}
+
+function portionsBelongOnCard(recipe: Record<string, unknown> | null, allowedProfileVersion?: number): boolean {
+  const facts = object(recipe?.recipe_facts);
+  return facts !== null && !mayShareProfile(recipe, allowedProfileVersion) &&
+    (recipe?.servings ?? null) !== (facts.servings ?? null);
+}
+
+export function recommendationUsesCardPortions(value: unknown, allowedProfileVersion?: number): boolean {
+  const result = object(value);
+  return ['cookable_now', 'almost_cookable', 'verify_suggestions', 'recipes'].some(bucket =>
+    list(result?.[bucket]).some(recipe => portionsBelongOnCard(object(recipe), allowedProfileVersion)));
+}
+
 export function recommendationProfileChanged(value: unknown, expectedVersion?: number): boolean {
   if (expectedVersion===undefined) return false;
   const result=object(value);
@@ -24,13 +40,11 @@ export function recommendationModelContext(value: unknown, allowedProfileVersion
     return recipe?.profile_version !== undefined && !!recipe.constraints;
   }))) return null;
 
-  const mayShare = (item: unknown) => {
-    const recipe = object(item);
-    return allowedProfileVersion !== undefined && recipe?.profile_version === allowedProfileVersion;
-  };
+  const mayShare = (item: unknown) => mayShareProfile(object(item), allowedProfileVersion);
   const candidate = (item: unknown) => {
     const recipe = object(item) ?? {};
     const share = mayShare(item);
+    const cardPortions = portionsBelongOnCard(recipe, allowedProfileVersion);
     const facts = share ? recipe : object(recipe.recipe_facts);
     const stock = object(facts?.availability), constraints = object(recipe.constraints), nutrition = object(facts?.nutrition);
     const reasons = list(recipe.reason_codes).map(object).filter(reason => reason &&
@@ -45,20 +59,24 @@ export function recommendationModelContext(value: unknown, allowedProfileVersion
       meal_type: text(recipe.meal_type, 40),
       duration_minutes: recipe.duration_minutes,
       ...(object(recipe.goal_evidence) ? {goal_evidence:recipe.goal_evidence} : {}),
-      availability: { status: stock?.status ?? object(recipe.availability)?.status }, reason_codes: reasons,
-      ...(facts ? {
+      ...(cardPortions ? { details_on_card: true } : {
+        availability: { status: stock?.status ?? object(recipe.availability)?.status }, reason_codes: reasons,
+      }),
+      ...(facts && !cardPortions ? {
         servings: facts.servings,
         missing_total:list(stock?.missing).length,missing_complete:list(stock?.missing).length<=20,
         missing: list(stock?.missing).slice(0, 20).map(item => {
           const gap = object(item);
           return { ingredient_name: text(gap?.ingredient_name, 80), quantity: gap?.quantity, unit: text(gap?.unit, 30),reason:text(gap?.reason,50),is_essential:gap?.is_essential!==false,needs_purchase:needsPurchase({reason:gap?.reason as StockMissing['reason']}) };
         }),
+      } : {}),
+      ...(facts ? {
         nutrition: { status: nutrition?.status, coverage: nutrition?.coverage,
           per_serving:Object.fromEntries(NUTRIENTS.map(({key})=>[key,object(nutrition?.per_serving)?.[key] ?? null])),
           upper_bounds:list(nutrition?.upper_bounds).filter(key=>NUTRIENTS.some(field=>field.key===key)),
           sources: list(nutrition?.sources).slice(0, 3).map(item => ({ source: text(object(item)?.source, 40), base: text(object(item)?.base, 30), updated_at: text(object(item)?.updated_at, 40) })),
         },
-        limitations: [...list(stock?.uncertainties), ...list(nutrition?.limitations),...(share ? list(constraints?.limitations) : [])].slice(0, 6).map(value => text(value)),
+        limitations: [...(cardPortions ? [] : list(stock?.uncertainties)), ...list(nutrition?.limitations),...(share ? list(constraints?.limitations) : [])].slice(0, 6).map(value => text(value)),
       } : {}),
       ...(share ? {
         constraints: { status: constraints?.status, findings: list(constraints?.findings).slice(0, 2).map(item => {

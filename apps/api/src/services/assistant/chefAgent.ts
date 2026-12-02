@@ -43,10 +43,14 @@ export function isRecipeTool(toolName: string): boolean {
   return RECIPE_TOOL_NAMES.has(toolName);
 }
 
+function culinaryText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** A meal to improvise now is not a request to browse saved recipe cards. */
 export function isStockMealRequest(text: string): boolean {
-  const value = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[’']/g, ' ').replace(/\s+/g, ' ');
+  const value = culinaryText(text);
   // Named-dish instructions, requested links, and stock/recipe writes keep their normal tools.
   if (/\b(ajout|achete|supprim|retir|planifi|enregistr|consomm|jete|cuisine hier|ai cuisine|ai mange|manqu|lien|https?|bienfait|tisane|saison)/u.test(value) ||
       /(?:la recette (?:de|du)|comment (?:faire|preparer)|parmi (?:mes|les|nos) recettes)/u.test(value)) return false;
@@ -55,6 +59,25 @@ export function isStockMealRequest(text: string): boolean {
   const stock = /stock|frigo|placard|ce qu[ei] (?:j ai|on a)|ce que je possede/u.test(value);
   const improvise = /sans (?:(?:penser|suivre|chercher).{0,20})?(?:recette|bibliotheque)|ne te base pas (?:force|uniquement|seulement)|pas (?:force|uniquement|seulement).{0,20}recette/u.test(value);
   return (meal || (stock && improvise)) && (hungry || stock || improvise);
+}
+
+/** A meal question can use pantry evidence and still look for a saved recipe. */
+export function isPantryRecipeRequest(text: string, previousUserMessage = ''): boolean {
+  const value = culinaryText(text);
+  if (/\b(?:ajout(?:e|er|es|ez)|achete(?:r|z)|supprim(?:e|er|ez)|retir(?:e|er|ez)|planifi(?:e|er|ez)|enregistr(?:e|er|ez)|consomm(?:e|er|ez)|jet(?:e|er|ez)|marqu(?:e|er|ez)|coch(?:e|er|ez))\b/u.test(value) ||
+      /(?:^|[,.!?]|\bet\b)\s*achete\b/u.test(value) ||
+      /\b(?:au menu|sur (?:ma|la) liste|ai (?:cuisine|mange|utilise|jete)|manque(?:nt|rait)?|liens?|internet|web|en ligne|https?|bienfaits?|tisanes?|saisons?)\b/u.test(value) ||
+      /(?:\bla recette (?:de|du|des)\b|\bla recette d |\bcomment (?:faire|preparer)\b)/u.test(value)) return false;
+  const libraryOnly = /\bparmi (?:mes|nos|les) recettes\b|\b(?:dans|parmi) (?:ma|notre|la) bibliotheque\b/u.test(value) &&
+    !/\b(?:ou autres?|hors bibliotheque|idee maison)\b/u.test(value);
+  if (libraryOnly) return false;
+  const meal = /\b(?:recettes?|cuisiner|cuisine|repas|plats?|idees?|manger)\b/u;
+  const ownIngredients = /\b(?:stock|frigo|placard|mes ingredients|ce qu[ei] j ai|ingredients que j ai achete\w*)\b/u.test(value);
+  if (meal.test(value) && (ownIngredients || /\bavec\s+[a-z]/u.test(value))) return true;
+  // Keep the cuisine and other meal constraints from the authorised thread
+  // when the next user message only names the ingredients to use.
+  return /^avec\s+[a-z]/u.test(value) &&
+    (ownIngredients || meal.test(culinaryText(previousUserMessage)));
 }
 
 /** Only a successful, explicitly empty discovery warrants a stock-based fallback. */
@@ -81,7 +104,7 @@ export function stockMealTimeLimit(text: string): number | null {
   return minutes > 0 ? minutes : null;
 }
 
-export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = null): string {
+export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = null, pantryRecipes = false): string {
   const ideaCount = timeLimit ? '1 à 2' : '3 à 4';
   return [
     'RÔLE — Chef culinaire : la bibliothèque est une source, pas une limite.',
@@ -91,12 +114,20 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     '- Zéro alcool (mirin, saké, vin, sherry, bière, etc.).',
     '- Respecte les contraintes vérifiées du résultat. N’annonce pas une recette compatible si elle a été écartée ou si sa composition reste à vérifier.',
     '',
-    ...(stockMeal ? [
+    ...(stockMeal || pantryRecipes ? [
       'PRIORITÉ — REPAS À IMPROVISER AVEC LE STOCK LU :',
-      'La demande porte sur ce que la personne peut manger maintenant, sans se limiter à sa bibliothèque. Utilise le résultat réussi de read_inventory de ce tour ; ne prétends pas que tu ne disposes pas du stock alors qu’il est fourni.',
-      `Propose directement ${ideaCount} idées différentes de repas complets, sous le titre Idées chef hors bibliothèque. Mets le meilleur choix en premier.`,
+      'Utilise le résultat réussi de read_inventory de ce tour. Reprends la cuisine et les contraintes de ce repas établies dans le fil. Le dernier message précise ou remplace ces choix.',
+      ...(stockMeal ? [
+        'La demande porte sur ce que la personne peut manger maintenant, sans se limiter à sa bibliothèque.',
+        `Propose directement ${ideaCount} idées différentes de repas complets, sous le titre Idées chef hors bibliothèque. Mets le meilleur choix en premier.`,
+      ] : [
+        'Commence par le meilleur repas faisable avec les ingrédients demandés, que ce soit une fiche pertinente et prête ou une idée maison.',
+        'Si les seules fiches demandent des achats, sont des accompagnements ou correspondent mal, donne en premier une idée maison détaillée. Présente une seconde idée seulement si elle diffère par le plat ou la technique.',
+        'Affirme avoir consulté la bibliothèque uniquement si une recherche de ce tour a réussi.',
+      ]),
       ...(timeLimit ? [`Maximum ${timeLimit} min au total (découpe, chauffe et cuisson). Écarte toute idée qui ne tient qu’avec un ingrédient déjà cuit, décongelé ou à cuisson rapide sans preuve. Mieux vaut une seule idée qui tient le délai.`] : []),
       'Pour chaque idée : nom, nombre de portions, durée réaliste, ingrédients avec les quantités nécessaires et 2 à 3 gestes concrets dans l’ordre. Les quantités de recette proposées ne sont pas une mesure du stock.',
+      'Pour un produit congelé, précise à partir de quel état tu comptes la durée. Si tu ajoutes une garniture non confirmée dans le stock, indique qu’elle est facultative.',
       'Aucun achat obligatoire : utilise uniquement les aliments du stock lu ou ceux que la personne confirme posséder dans sa demande. Une substitution culinaire (huile de tournesol pour huile neutre, par exemple) est une adaptation annoncée, pas une nouvelle preuve de stock.',
       'Ne présente pas une sauce ou un accompagnement isolé comme un repas complet. Associe-le à un féculent ou à un autre élément du stock et compte sa préparation dans le temps annoncé.',
       'Lis location, expired, conservation_review_required et les unités : du poulet au congélateur ne devient pas un repas minute, du riz cru ne devient pas du riz déjà cuit. Ne propose pas un lot expiré ou dont la conservation doit être vérifiée comme utilisable sans réserve.',
@@ -111,7 +142,7 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     ]),
     'Dans missing, seuls needs_purchase=true établissent un achat à prévoir. Si needs_purchase=false, indique une vérification de quantité ou d’unité, sans déclarer le produit absent. Si missing_complete=false, la liste est partielle. Les ingrédients facultatifs restent facultatifs.',
     'Pour un objectif léger ou protéiné, seuls les candidats dont goal_evidence.status=documented répondent au critère indiqué. unknown ou not_met ne le satisfont pas : explique la limite ou propose un complément clairement annoncé comme adaptation. Léger signifie ici comparaison de l’énergie par portion, pas certification healthy. Équilibre aussi légumes, protéines et accompagnement.',
-    'Pour une cuisine ou un type de plat demandé, privilégie les candidats pertinents : n’ajoute pas automatiquement des idées hors bibliothèque. Les idées de repli demandent une lecture de stock pour être présentées comme adaptées à ce stock.',
+    ...(!pantryRecipes ? ['Pour une cuisine ou un type de plat demandé, privilégie les candidats pertinents : n’ajoute pas automatiquement des idées hors bibliothèque. Les idées de repli demandent une lecture de stock pour être présentées comme adaptées à ce stock.'] : []),
     '',
     'CONTRAINTES DE LA DEMANDE :',
     'Si la demande contient aussi des questions sur les bienfaits, les plantes ou les saisons, réponds à cette partie avec les faits et sources de read_food_guidance. Les liens de recettes ne sont pas des preuves médicales. Mentionne les plantes demandées présentes dans le stock, leurs usages et précautions précis ; ne remplace pas cette réponse par un avertissement générique. Aucune cure automatique ni posologie médicinale.',
@@ -125,12 +156,13 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     "- Une présence en stock ne prouve ni quantité suffisante ni consommabilité. Respecte quantity_quality, expired et notes ; si complete est faux ou absent, ne certifie pas l'absence d'un ingrédient de tout le stock. Ne déduis pas une quantité en grammes d'un contenant ou d'un niveau qualitatif.",
     '',
     'IDÉES HORS BIBLIOTHÈQUE :',
-    stockMeal
+    stockMeal || pantryRecipes
       ? '- Respecte la cuisine demandée si elle est précisée.'
       : "- Demande générale ou cuisine demandée (ex. tunisienne) : jusqu'à 2 idées si la BDD est insuffisante. Respecte l'origine demandée ; nomme une adaptation comme telle. N'affirme pas qu'une recette est dans la bibliothèque sans résultat correspondant.",
-    "- Demande centrée sur un produit précis (nommé, ou listé dans une ligne « 📷 Sur mes photos ») : TOUJOURS 2 à 3 idées qui mettent ce produit en valeur, même si la BDD a des recettes. Ces idées sont des plats DIFFÉRENTS des recettes de la BDD que tu cites (pas de variante du même plat). Seuls les produits photographiés ne sont pas encore dans le stock ; pour un produit nommé, seul read_inventory établit sa présence.",
+    ...(!pantryRecipes ? ["- Demande centrée sur un produit précis (nommé, ou listé dans une ligne « 📷 Sur mes photos ») : TOUJOURS 2 à 3 idées qui mettent ce produit en valeur, même si la BDD a des recettes. Ces idées sont des plats DIFFÉRENTS des recettes de la BDD que tu cites (pas de variante du même plat). Seuls les produits photographiés ne sont pas encore dans le stock ; pour un produit nommé, seul read_inventory établit sa présence."] : []),
     '- Plat précis : donne ce plat avec portions, durée, quantités et étapes numérotées. Pour une fiche enregistrée, reprends les détails de read_recipe ou invite à ouvrir la fiche. Pour une version maison, compare au stock lu ou indique qu’il n’a pas été vérifié.',
     '- Titre exact, seul sur sa ligne, sans gras ni deux-points : Idées chef hors bibliothèque',
+    '- Si une fiche indique details_on_card=true, renvoie aux données affichées sur sa carte pour les portions et les ingrédients à prévoir.',
     '- Chaque idée : son nom en gras, puis 2-3 lignes (ingrédients clés, technique).',
     '- Doivent respecter la politique (zéro porc, zéro alcool : remplace mirin et saké, par ex. par du vinaigre de riz et un peu de sucre).',
     "- L'app propose « Ajouter à mes recettes » sous ces idées : ne dis pas qu'elles ne peuvent pas être enregistrées.",
@@ -140,6 +172,9 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     ...(stockMeal ? [
       '2. Le titre Idées chef hors bibliothèque, puis les repas proposés sans section de recettes BDD ni achats à prévoir.',
       '3. Les seules vérifications nécessaires pour les ingrédients réellement utilisés.',
+    ] : pantryRecipes ? [
+      '2. Meilleur repas avec le stock. Si c’est une idée maison, fais-la suivre immédiatement du titre prévu et des gestes de préparation.',
+      '3. Si utile, indique les choix pertinents de la bibliothèque et les vérifications encore nécessaires.',
     ] : [
       '2. Recettes BDD (max 3).',
       '3. Ingrédients manquants ou substitutions (si pertinent).',

@@ -295,6 +295,16 @@ describe('RecipePolicySanitizer.detectOnly (PR4 post-check API)', () => {
     const r = s.detectOnly('Ajoutez du beef bacon.');
     expect(r.violations).toHaveLength(0);
   });
+
+  it('checks other occurrences even after a permitted phrase', () => {
+    expect(s.detectOnly('Sans alcool. Ajouter la bière.').violations).toEqual([
+      expect.objectContaining({ruleId:'alcohol.biere'}),
+    ]);
+    expect(s.detectOnly('Ajouter le beef bacon et le bacon.').violations).toContainEqual(
+      expect.objectContaining({ruleId:'pork.bacon.to_beef_bacon'}),
+    );
+    expect(s.detectOnly('Ajouter le beef bacon, puis réchauffer le beef bacon.').violations).toHaveLength(0);
+  });
 });
 
 describe('RecipePolicySanitizer.run — purity', () => {
