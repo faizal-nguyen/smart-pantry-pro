@@ -162,6 +162,11 @@ export function isPackagingUnit(value: string | null | undefined): boolean {
   return !describeUnit(value) && !!unitKey(value);
 }
 
+/** Two packaging units that count the same thing (« boîtes » and « boîte(s) » are « boîte »). */
+export function samePackagingUnit(a: string | null | undefined, b: string | null | undefined): boolean {
+  return isPackagingUnit(a) && unitKey(a) === unitKey(b);
+}
+
 /**
  * convertQuantity, then, when the units do not convert, through the packaging of the product both
  * ways (boîte to grams, grams to boîte); never a chain of packagings. Same rules, cases and codes as
