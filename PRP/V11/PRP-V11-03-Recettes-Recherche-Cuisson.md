@@ -73,7 +73,7 @@ Contrats communs de [V10](../V10/README.md) appliqués ici : référence de rece
 
 ## 5. Décisions proposées
 
-Aucune n'est validée. Chacune se tranche dans l'étape indiquée.
+Aucune n'était validée au 22 novembre 2026. D9 l'est depuis le 4 décembre 2026 (E5) ; les autres se tranchent dans l'étape indiquée.
 
 | N° | Sujet | Proposition | Alternative écartée | Étape |
 | --- | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Aucune n'est validée. Chacune se tranche dans l'étape indiquée.
 | D6 | Collections | Listes nommées par compte, référence `(source, id)` ; quota de création appliqué par la commande serveur, valeur fixée en E0. Au passage en gratuit, les collections existantes restent lisibles et modifiables, seule la création au-delà du quota est refusée | Tags personnels libres : doublonnent collections et tags. Quota vérifié par l'interface seule : contournable | E4 |
 | D7 | Note | Note de 1 à 5 et texte libre, facultatifs, proposés après cuisson à côté du retour existant ; le texte libre n'est pas `personal_notes`, qui sert de description de repli aux recettes enregistrées. Notes et appartenances historiques reprises par une reprise rejouable (§6) | Remplacer « À refaire / Trop long / Je n'aime pas » par des étoiles : perd la raison du retour | E4 |
 | D8 | Saison | Composante de score de faible poids, avec raison affichée, neutre pour un ingrédient dont la saison est inconnue ; jamais un filtre implicite. Version du référentiel et poids inclus dans la clé de cache du moteur | Exclure les recettes hors saison | E6 |
-| D9 | Fin de minuteur | Son et vibration quand la page est visible, émis par l'onglet qui affiche la session ; rattrapage visuel au retour. Pas de notification locale dans ce lot | Promettre une alarme en arrière-plan depuis le web | E5 |
+| D9 | Fin de minuteur | Son et vibration quand la page est visible, émis par l'onglet qui affiche la session ; rattrapage visuel au retour. Pas de notification locale dans ce lot | Promettre une alarme en arrière-plan depuis le web | E5 ; validée le 4 décembre 2026 |
 | D10 | Partage | Texte de la recette à champs explicites (titre, portions, ingrédients, étapes, source), même projection pour partage, copie et impression ; lien de l'application en complément | Page publique par jeton : ouvre un sujet de droits et de modération, à instruire séparément | E6 |
 | D11 | Recherche sémantique | Différée ; décidée sur un corpus de requêtes fournies volontairement, sans journal du texte saisi | Embeddings de recettes dès maintenant ; journaliser les recherches des utilisateurs | E7 |
 | D12 | Badge et incertitude | « Tout en stock » seulement si `available` sans incertitude sur un essentiel ; sinon « En stock, n à vérifier » | Afficher « Tout en stock » pour tout `available`, comme le statut brut du moteur | E3 |
@@ -198,6 +198,8 @@ Second temps, E7, conditionnel : un corpus de requêtes fournies volontairement 
 - Ingrédients de l'étape : sous le texte, les ingrédients cités dans l'étape, avec leur quantité totale pour les portions choisies ; une quantité propre à l'étape n'apparaît que si le texte de l'étape la donne. La liste complète reste accessible depuis chaque étape. L'appariement se fait sur les noms normalisés ; une étape sans correspondance n'affiche rien plutôt qu'une liste fausse.
 - Durées détectées : « 10 min », « 1 h 30 », « 20 à 25 minutes » dans le texte proposent un minuteur prérempli avec la borne basse ; rien ne démarre seul.
 
+Réalisé par E5 le 4 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5.md)). Écart retenu : l'écran reste aussi allumé hors de l'état « en cours » tant qu'un minuteur tourne ou sonne. Les contrôles sur l'iPhone restent à consigner.
+
 **Après cuisson.** À côté du retour existant : note facultative, champ de notes, ajout à une collection. Hors connexion, la saisie reste un brouillon local par compte, confirmé en ligne par la commande ; l'écran dit « non enregistré » tant que le reçu n'est pas revenu. La dernière note et les notes personnelles apparaissent sur la fiche.
 
 **Partage et impression.** Le partage et la copie envoient le même texte à champs explicites ; l'impression utilise cette projection avec une feuille de style dédiée (sans navigation ni boutons). L'URL source n'est jointe que si `safeRecipeSourceUrl` l'accepte et qu'elle n'a ni paramètres de requête ni fragment ; `safeRecipeSourceUrl` ne contrôle que le protocole et les identifiants intégrés.
@@ -230,7 +232,7 @@ Chaque étape est livrable seule ; son retrait ne casse pas les précédentes.
 | E2 — Filtres | Feuille de filtres, puces, compteur, recettes masquées annoncées, régime par le moteur, URL | E1 |
 | E3 — Stock et tri | Projection de disponibilité, badge, tris, `stock_state`, `history_state`, curseur versionné | E1 ; D2, D3, D12 |
 | E4 — Favoris, collections, note | Commandes SQL, reprise rejouable et proposition de conversion des favoris, quota serveur, note et notes après cuisson, note comme signal de goût, export et effacement ; retrait des écritures directes une fois les clients migrés | Schéma E0 ; D5 à D7 |
-| E5 — Cuisson | Écran allumé, signal de fin avec acquittement, ingrédients par étape, durées détectées | Indépendante de E1 à E4 |
+| E5 — Cuisson | Écran allumé, signal de fin avec acquittement, ingrédients par étape, durées détectées. Réalisée le 4 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5.md)), sans migration | Indépendante de E1 à E4 |
 | E6 — Contexte, saison, partage | Contexte du repas sur Recettes, saison dans le score et la clé de cache, partage en texte, impression, onglets et restes de code | E3 pour la saison |
 | E7 — Sémantique (conditionnelle) | Corpus volontaire analysé et décision écrite ; réalisation seulement si la décision est positive | Corpus constitué |
 
@@ -261,8 +263,8 @@ Critères de sortie :
 - [ ] L'ouverture de la bibliothèque ne fait aucune requête par carte, mesurée pour l'écran entier.
 - [ ] Le filtre Favoris ne dépend plus d'une note que personne ne peut saisir, et aucun favori visible n'a disparu sans proposition.
 - [ ] Favoris, notes et collections ne s'écrivent que par commande vérifiée en base ; ils se relisent après reconnexion et restent privés au compte.
-- [ ] L'écran reste allumé en cuisine quand la plateforme l'autorise, et l'application le dit quand elle ne le peut pas.
-- [ ] Un minuteur terminé se signale une fois au premier plan et se retrouve au retour.
+- [ ] L'écran reste allumé en cuisine quand la plateforme l'autorise, et l'application le dit quand elle ne le peut pas. Réalisé par E5 ; à valider sur l'iPhone.
+- [ ] Un minuteur terminé se signale une fois au premier plan et se retrouve au retour. Réalisé par E5 ; à valider sur l'iPhone.
 - [ ] Une recette partagée est lisible par un destinataire sans compte.
 - [ ] `npm run build`, `npm run test:v10` et les suites ajoutées passent ; les contrôles non exécutés sont notés comme non validés.
 
