@@ -28,6 +28,8 @@ export * from './recipe-discovery.js';
 export * from './cuisines.js';
 export * from './produce-review.js';
 export * from './recipe-search.js';
+export * from './cooking-durations.js';
+export * from './step-ingredients.js';
 export * from './stock-conservation.js';
 export * from './conservation-guide.js';
 export * from './conservation-hint.js';
