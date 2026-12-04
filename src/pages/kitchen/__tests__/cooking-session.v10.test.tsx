@@ -77,7 +77,7 @@ describe('packaging',()=>{
     const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates concassées' });
     expect(prompt.textContent).toContain('Ton stock compte Tomates concassées en boîte : combien contient 1 boîte ?');
     // The prompt says what is to settle: the generic warning is not repeated above it.
-    expect(screen.queryByText('Stock insuffisant ou quantité/unité à vérifier.')).toBeNull();
+    expect(document.querySelector('p.text-destructive[role="status"]')).toBeNull();
     expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
     expect(await screen.findByText('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.')).toBeTruthy();
@@ -94,3 +94,38 @@ describe('packaging',()=>{
   });
 });
 
+
+// Tests sur téléphone (4 décembre 2026) : « Stock insuffisant ou quantité/unité à vérifier. » ne disait pas lequel des cas.
+describe('what blocks an ingredient is said, case by case',()=>{
+  async function review(lots=preview.lots) {
+    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue({ ...preview,lots });
+    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+  }
+  async function said(text:string) {
+    const message=await screen.findByText(text);
+    expect(message).toHaveAttribute('role','status');
+    expect(message).toHaveClass('text-destructive');
+    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
+  }
+  test('no lot of the stock matches',async()=>{
+    await review([]);
+    await said('Aucun lot de ton stock ne correspond : choisis-en un dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».');
+  });
+  test('the stock holds less than the quantity typed',async()=>{
+    await review();
+    fireEvent.change(screen.getByLabelText('Quantité utilisée de Farine'),{ target:{ value:'5000' } });
+    await said('Ton stock n’en a pas assez pour cette quantité : baisse-la, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».');
+  });
+  test('the lot is counted in another kind of unit',async()=>{
+    await review();
+    fireEvent.change(screen.getByLabelText('Unité utilisée de Farine'),{ target:{ value:'pièce' } });
+    await said('Ton lot est compté autrement (en pièces, en poids ou en volume) : change l’unité, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».');
+  });
+  test('the unit typed is unknown',async()=>{
+    await review();
+    fireEvent.change(screen.getByLabelText('Unité utilisée de Farine'),{ target:{ value:'pincée' } });
+    await said('Unité inconnue : écris par exemple g, ml ou pièce, ou choisis un autre lot.');
+  });
+});
