@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -595,9 +596,8 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
 
               <div className="space-y-2">
                 <Label htmlFor="expiryDate">Date d'expiration (optionnel)</Label>
-                <Input
+                <DateInput
                   id="expiryDate"
-                  type="date"
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
                 />

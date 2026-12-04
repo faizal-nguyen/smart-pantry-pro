@@ -12,6 +12,7 @@ import { productNameWithBrand } from '@smart/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import { dispatchAgentDbChanged } from '@/lib/agentEvents';
 import { KEPT_PHOTO_SIDE, resizePhoto } from '@/lib/photoResize';
 import {
@@ -154,7 +155,7 @@ export default function GroceryReviewDialog({ owner, clientRequestId, photos, it
                       onChange={event => update(index, { quantity: event.target.value })} />
                     <Input aria-label={`Unité du produit ${n}`} list={unitsId} placeholder="Unité" value={row.unit} disabled={busy || !row.keep}
                       onChange={event => update(index, { unit: event.target.value })} />
-                    <Input aria-label={`Date limite du produit ${n}`} type="date" value={row.expiry} disabled={busy || !row.keep}
+                    <DateInput aria-label={`Date limite du produit ${n}`} value={row.expiry} disabled={busy || !row.keep}
                       onChange={event => update(index, { expiry: event.target.value })} />
                   </div>
                   {row.brand.trim() && row.name.trim() && <p className="text-xs text-muted-foreground">Dans le stock : {productNameWithBrand(row.name, row.brand)}</p>}

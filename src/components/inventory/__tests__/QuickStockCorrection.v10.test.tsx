@@ -24,6 +24,14 @@ test('failed corrections retain quantities, units and dates across closing and r
   expect(screen.getByLabelText('Quantité')).toHaveValue('750');
   expect(screen.getByLabelText('Date utile (facultative)')).toHaveValue('2026-10-12');
 });
+// Tests sur téléphone (4 décembre 2026) : le pli ne disait pas qu'il s'ouvre, les dates ressemblaient à du texte.
+test('the fold with the zone and dates shows its chevron, and both dates are recognisable date fields',async()=>{
+  render(<QuickStockCorrection item={item} open onOpenChange={jest.fn()} onSave={jest.fn()}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  expect(screen.getByText('Zone, date et précision').closest('details')).toHaveClass('kitchen-fold');
+  expect(screen.getByLabelText('Date utile (facultative)')).toHaveClass('kitchen-date-input');
+  expect(screen.getByLabelText('Ouvert le (facultatif)')).toHaveClass('kitchen-date-input');
+});
 test('confirmation never recreates the draft cleared after the server result',async()=>{
   const close=jest.fn();
   const save=jest.fn(async()=>{ removeOwnedValue(OWNER,`correction:${ID}`); });
