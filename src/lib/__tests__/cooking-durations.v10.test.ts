@@ -58,8 +58,39 @@ describe('findCookingDurations — durations written in French steps', () => {
     'Laisser reposer une nuit',
     'Ajouter 2 sachets de levure',
     'Cuire 0 min',
+    'Compter 20 min/500 g',
   ])('« %s » holds no duration', text => {
     expect(found(text)).toEqual([]);
+  });
+
+  // Review 2026-12-04: « quarante-cinq minutes » read as 5 to 40, « 1/2 heure » as 2 hours.
+  test.each([
+    ['Cuire quarante-cinq minutes', 'quarante-cinq minutes', 45],
+    ['Cuire vingt-cinq minutes', 'vingt-cinq minutes', 25],
+    ['Cuire vingt et une minutes', 'vingt et une minutes', 21],
+    ['Cuire dix-huit minutes', 'dix-huit minutes', 18],
+    ['Cuire seize minutes', 'seize minutes', 16],
+    ['Cuire treize minutes', 'treize minutes', 13],
+    ['Cuire soixante-quinze minutes', 'soixante-quinze minutes', 75],
+    ['Cuire quatre-vingt-dix minutes', 'quatre-vingt-dix minutes', 90],
+    ['Cuire 1/2 heure', '1/2 heure', 30],
+    ['Cuire ½ heure', '½ heure', 30],
+    ['Cuire 1/4 h', '1/4 h', 15],
+    ['Cuire 3/4 d’heure', '3/4 d’heure', 45],
+    ['Cuire 2 h 1/2', '2 h 1/2', 150],
+    ['Cuire 1 h ½', '1 h ½', 90],
+  ])('a compound number or a fraction: « %s » gives « %s », %s min', (text, span, minutes) => {
+    expect(found(text)).toEqual([{ span, minMinutes: minutes }]);
+  });
+
+  test('a range in words keeps a compound bound whole', () => {
+    expect(found('Cuire vingt à vingt-cinq minutes')).toEqual([{ span: 'vingt à vingt-cinq minutes', minMinutes: 20, maxMinutes: 25 }]);
+    expect(found('Cuire 20-25 min')).toEqual([{ span: '20-25 min', minMinutes: 20, maxMinutes: 25 }]);
+  });
+
+  test('a fraction never lends its digits to a duration', () => {
+    expect(found('Ajouter 1/2 verre de lait')).toEqual([]);
+    expect(found('Ajouter 3/4 de la crème')).toEqual([]);
   });
 
   test('a temperature and a thermostat next to a duration are left out', () => {

@@ -231,6 +231,15 @@ describe('timers',()=>{
     expect(readCookingSessions(A)[0].timers[0].acknowledged_at).toEqual(expect.any(Number));
     expect(screen.queryByRole('alert')).toBeNull();
   });
+  // Review 2026-12-04: on an iPhone a touch starts no sound until its click; any click on the page allows it.
+  test('a click anywhere on the page allows the sound while timers exist',()=>{
+    const prime=jest.spyOn(kitchenAlarm,'prime').mockImplementation(()=>undefined);
+    patchCookingSession(A,ID,{ state:'in_progress',timers:[{ id:T,step:0,duration_ms:600000,remaining_ms:600000,ends_at:Date.now()+300_000 }] });
+    show();
+    fireEvent.click(screen.getByRole('heading',{ name:/Étape 1 sur/ }));
+    expect(prime).toHaveBeenCalled();
+    prime.mockRestore();
+  });
   test('an abandoned cooking shows no timer and no banner',()=>{
     patchCookingSession(A,ID,{ state:'abandoned',timers:[{ id:T,step:1,duration_ms:60000,remaining_ms:60000,ends_at:Date.now()-1000 }] });
     show();

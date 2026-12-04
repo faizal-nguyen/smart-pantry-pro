@@ -77,7 +77,8 @@ export function createKitchenAlarm(env: AlarmEnvironment): KitchenAlarm {
   };
   const ring = () => {
     const ctx = context;
-    if (ctx?.state === 'running') BEEPS.forEach(({ hz, after }) => beep(ctx, ctx.currentTime + after, hz));
+    // A context closed or broken by the system must not throw from the alarm: the banner remains.
+    try { if (ctx?.state === 'running') BEEPS.forEach(({ hz, after }) => beep(ctx, ctx.currentTime + after, hz)); } catch { /* No sound this time. */ }
     vibrate(VIBRATION);
   };
 
