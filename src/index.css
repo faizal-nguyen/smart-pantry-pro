@@ -754,11 +754,19 @@
   @media (prefers-reduced-motion: reduce) { .kitchen-fold > summary::after { transition:none; } }
   .kitchen-fold-title { font:inherit; letter-spacing:inherit; margin:0; }
   .kitchen-fold > div { display:grid; gap:12px; padding:8px 0 16px; }
-  /* Phone tests (4 Dec 2026): a date field says it is one (DateInput) — its value aligned like the other
-     fields, a calendar drawn at the right; the browser's own button, invisible, covers the field. */
-  .kitchen-date-input { position:relative; padding-right:2.5rem; text-align:left; -webkit-appearance:none; appearance:none; }
-  .kitchen-date-input::-webkit-date-and-time-value { text-align:left; }
-  .kitchen-date-input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:auto; height:auto; opacity:0; cursor:pointer; }
+  /* Phone tests (4 Dec 2026): on a touch screen a date field says it is one (DateInput) — its value aligned
+     like the other fields, a calendar drawn at the right, the browser's own button invisible over the field.
+     With a mouse, and in Firefox, the browser's field is kept: its segments stay clickable, one icon only. */
+  .kitchen-date-input-icon { display:none; }
+  @media (pointer: coarse) {
+    @supports selector(::-webkit-calendar-picker-indicator) {
+      .kitchen-date-input { position:relative; padding-right:2.5rem; text-align:left; -webkit-appearance:none; appearance:none; }
+      .kitchen-date-input::-webkit-date-and-time-value { text-align:left; }
+      .kitchen-date-input::-webkit-calendar-picker-indicator { position:absolute; inset:0; width:auto; height:auto; opacity:0; }
+      .kitchen-date-input-icon { display:block; }
+      .kitchen-date-input:disabled + .kitchen-date-input-icon { opacity:.5; }
+    }
+  }
   .kitchen-tonight-eyebrow { @apply text-muted-foreground; font-size:.8rem; font-weight:600; letter-spacing:.02em; margin-bottom:8px; }
   .kitchen-skip-link { @apply sr-only; }
   .kitchen-skip-link:focus { @apply not-sr-only fixed left-4 top-4 z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground; }

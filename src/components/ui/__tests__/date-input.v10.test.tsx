@@ -14,6 +14,9 @@ describe('DateInput — un champ date qui se reconnaît', () => {
     expect(field).toHaveClass('kitchen-date-input', 'h-11');
     const calendar = field.parentElement?.querySelector('svg');
     expect(calendar).toHaveAttribute('aria-hidden', 'true');
+    // Drawn only on a touch screen (index.css): the class carries that rule and the dimmed disabled state.
+    expect(calendar).toHaveClass('kitchen-date-input-icon');
+    expect(field.nextElementSibling).toBe(calendar);
 
     fireEvent.change(field, { target: { value: '2026-12-01' } });
     expect(change).toHaveBeenCalledTimes(1);
@@ -21,8 +24,10 @@ describe('DateInput — un champ date qui se reconnaît', () => {
 
   it('forwards its ref and keeps the attributes given', () => {
     const ref = { current: null as HTMLInputElement | null };
-    render(<DateInput ref={ref} aria-label="Date limite" disabled />);
+    render(<><DateInput ref={ref} aria-label="Date limite" disabled aria-invalid aria-describedby="date-error" /><p id="date-error">Date passée</p></>);
     expect(ref.current).toBe(screen.getByLabelText('Date limite'));
     expect(ref.current).toBeDisabled();
+    expect(ref.current).toHaveAttribute('aria-invalid', 'true');
+    expect(ref.current).toHaveAccessibleDescription('Date passée');
   });
 });
