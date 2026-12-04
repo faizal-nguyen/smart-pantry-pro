@@ -129,3 +129,46 @@ describe('what blocks an ingredient is said, case by case',()=>{
     await said('Unité à vérifier : écris par exemple g, ml ou pièce, ou choisis un autre lot. Si c’est l’unité du lot, corrige-la dans « Mon stock ».');
   });
 });
+
+// V11-03 E5: the screen stays on during the steps, and while a timer runs; said quietly, never as an alert.
+describe('the screen stays on while cooking',()=>{
+  const lock=()=>({ released:false,release:jest.fn(async()=>undefined),addEventListener:jest.fn() });
+  const install=(request:jest.Mock)=>Object.defineProperty(navigator,'wakeLock',{ configurable:true,value:{ request } });
+  afterEach(()=>{ delete (navigator as { wakeLock?:unknown }).wakeLock; });
+  test('the steps keep the screen on and say so; nothing is asked before them',async()=>{
+    const request=jest.fn().mockResolvedValue(lock());install(request);
+    show();expect(request).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    expect(await screen.findByText('Écran maintenu allumé.')).toBeTruthy();
+    expect(request).toHaveBeenCalledWith('screen');
+  });
+  test('a device without it is told, without an alert',()=>{
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    expect(screen.getByText('L’écran peut s’éteindre : cet appareil ne permet pas de le garder allumé.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  test('a refusal is told, and « Garder l’écran allumé » asks again',async()=>{
+    const request=jest.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce(lock());install(request);
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    expect(await screen.findByText('L’écran peut s’éteindre : le téléphone ne l’a pas permis, par exemple en mode économie d’énergie.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{ name:'Garder l’écran allumé' }));
+    expect(await screen.findByText('Écran maintenu allumé.')).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  test('a running timer keeps it on during the review; without one it is released',async()=>{
+    const held=lock();install(jest.fn().mockResolvedValue(held));
+    const page=show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    fireEvent.click(screen.getByRole('button',{ name:'Démarrer le minuteur' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    expect(await screen.findByText('Écran maintenu allumé.')).toBeTruthy();
+    expect(held.release).not.toHaveBeenCalled();
+    page.unmount();localStorage.clear();
+    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+    const other=lock();install(jest.fn().mockResolvedValue(other));
+    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    await screen.findByText('Écran maintenu allumé.');
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    await waitFor(()=>expect(other.release).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Écran maintenu allumé.')).toBeNull();
+  });
+});
