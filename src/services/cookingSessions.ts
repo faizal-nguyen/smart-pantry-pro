@@ -5,6 +5,8 @@ import { executeStockCommand, getStockCommandResult, previewRecipeStock, pending
 import { isRolledBackRefusal } from './stockCommandRefusal';
 import { supabase } from '@/integrations/supabase/client';
 import { ApiError } from '@/lib/api';
+import { TimerSchema } from '@/lib/cookingTimers';
+export { TIMER_LABEL_MAX,acknowledgeTimers,createTimer,timerExpired,timerRemaining,toggleTimer,type CookingTimer } from '@/lib/cookingTimers';
 /** V11-01 E1: the planned meal this cooking marks as cooked, as the menu read it. */
 const PlannedMealSchema = z.object({ id:z.string().uuid(),version:z.number().int().nonnegative() });
 export type PlannedMeal = z.infer<typeof PlannedMealSchema>;
@@ -14,7 +16,7 @@ export const CookingSessionSchema = z.object({
   base_servings:z.number().positive(),ingredients:z.array(IngredientSchema),steps:z.array(z.string()),recipe_version:z.string(),
   servings:z.number().positive().max(100),step:z.number().int().nonnegative(),
   state:z.enum(['prepared','in_progress','review','pending','done','error','abandoned']),
-  timers:z.array(z.object({ id:z.string().uuid(),step:z.number().int().nonnegative(),duration_ms:z.number().positive(),ends_at:z.number().nullable(),remaining_ms:z.number().nonnegative() })),
+  timers:z.array(TimerSchema),
   adjustments:CookingAdjustmentsSchema,outside_inventory:z.array(z.number().int().nonnegative()),
   command:StockCommandSchema.nullable(),journal_id:z.string().nullable(),error:z.string().nullable(),
   meal:PlannedMealSchema.optional(),
@@ -36,7 +38,8 @@ export function saveCookingSession(owner: string, session: CookingSession): Cook
 export function patchCookingSession(owner: string,id:string,patch:Partial<CookingSession>): CookingSession {
   const previous = readCookingSessions(owner).find(item => item.id === id);
   if (!previous) throw new Error('Session introuvable sur cet appareil.');
-  if (previous.state === 'pending' && Object.keys(patch).some(key => !['state','error','journal_id'].includes(key))) throw new Error('Vérifiez la confirmation envoyée avant de modifier les ingrédients.');
+  // V11-03 E5: the timers go on while a confirmation is checked; the ingredients do not change.
+  if (previous.state === 'pending' && Object.keys(patch).some(key => !['state','error','journal_id','timers'].includes(key))) throw new Error('Vérifiez la confirmation envoyée avant de modifier les ingrédients.');
   return saveCookingSession(owner,{ ...previous,...patch,id:previous.id,owner });
 }
 async function requireOwner(owner: string) {
@@ -86,9 +89,6 @@ export async function startCookingSession(owner: string,recipe: z.infer<typeof R
     ...(meal ? { meal } : {}),created_at:now,updated_at:now,
   });
 }
-export function timerRemaining(timer: CookingSession['timers'][number],now=Date.now()): number {
-  return timer.ends_at == null ? timer.remaining_ms : Math.min(timer.duration_ms,Math.max(0,timer.ends_at-now));
-}
 export async function recoverCookingConfirmation(owner: string,id:string): Promise<CookingSession> {
   const session = readCookingSessions(owner).find(item => item.id === id);
   if (!session?.command) throw new Error('Aucune confirmation envoyée à vérifier.');
@@ -130,7 +130,9 @@ export async function confirmCookingSession(owner:string,id:string,preview?:Reci
     const refused = error instanceof Error ? error.message : 'Confirmation à vérifier.';
     // The linked meal changed, was cooked or removed: the same link would be refused again.
     const message = session.meal && error instanceof ApiError && MEAL_REFUSALS.includes(error.code ?? '') ? `${refused} ${REREAD_MEAL}` : refused;
-    if (isRolledBackRefusal(error)) saveCookingSession(owner,{ ...session,state:'error',command:null,error:message });
+    // V11-03 E5: the timers as they are now; one acknowledged while the confirmation was sent stays so.
+    const timers = readCookingSessions(owner).find(item => item.id === id)?.timers ?? session.timers;
+    if (isRolledBackRefusal(error)) saveCookingSession(owner,{ ...session,timers,state:'error',command:null,error:message });
     else patchCookingSession(owner,id,{ error:message });
     throw error;
   }

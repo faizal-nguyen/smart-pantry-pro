@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { describeUnit, formatNumber, type StockLot } from '@smart/shared';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import { useProductSetting } from '@/hooks/useProductSetting';
@@ -13,13 +13,21 @@ const MAX_CONTENT = 100000;
  * ingredient in grams or litres. What one packaging holds is saved as the product's setting, with
  * what it already holds, then the stock is checked again. Never guessed.
  */
-export default function PackagingPrompt({ lot, ingredientUnit, onSaved }: { lot: StockLot; ingredientUnit: string; onSaved: (notice: string) => void }) {
+interface PackagingPromptProps {
+  lot: StockLot;
+  ingredientUnit: string;
+  onSaved: (notice: string) => void;
+  /** Shown instead when the product's setting cannot be read or saved here. */
+  fallback?: ReactNode;
+}
+
+export default function PackagingPrompt({ lot, ingredientUnit, onSaved, fallback = null }: PackagingPromptProps) {
   const setting = useProductSetting(lot.product_id);
   const countUnit = (lot.unit ?? '').trim();
   const [content, setContent] = useState('');
   const [unit, setUnit] = useState(describeUnit(ingredientUnit)?.dimension === 'volume' ? 'cl' : 'g');
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
-  if (!setting.available || setting.isError) return null;
+  if (!setting.available || setting.isError) return <>{fallback}</>;
   const id = `packaging-${lot.id}`;
   const save = async (event: FormEvent) => {
     event.preventDefault();

@@ -1031,6 +1031,13 @@
   .kitchen-menu-notice-close { position:absolute; right:4px; bottom:4px; }
   @keyframes kitchen-notice-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   @media (prefers-reduced-motion:reduce) { .kitchen-menu-notice { animation:none; } }
+  /* V11-03 E5: the end of a timer, above the phone's navigation, until « J'ai vu » (44 px, the whole width).
+     Never moves the focus; the page keeps room for it below its last line. */
+  .kitchen-timer-alarm { @apply bg-card; position:fixed; z-index:40; inset-inline:12px; bottom:calc(var(--mobile-nav-total-height,72px) + 12px); display:grid; gap:10px; padding:14px 16px; border:2px solid oklch(var(--primary)); border-radius:14px; box-shadow:0 14px 36px -14px oklch(0% 0 0 / .45); animation:kitchen-notice-in var(--duration-normal,300ms) cubic-bezier(.16,1,.3,1); }
+  .kitchen-timer-alarm-title { font-weight:600; font-size:1.05rem; }
+  .kitchen-timer-alarm-list { @apply text-muted-foreground; font-size:.9rem; overflow-wrap:anywhere; }
+  .culinary-page[data-timer-alarm="true"] { padding-bottom:calc(var(--mobile-nav-total-height,72px) + 180px); }
+  @media (prefers-reduced-motion:reduce) { .kitchen-timer-alarm { animation:none; } }
   /* V11-01 E3c: the week's tools under its navigator, and the copy's conflicts. */
   .kitchen-week-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .kitchen-week-tools-note { @apply text-muted-foreground; flex-basis:100%; font-size:.875rem; scroll-margin-block:80px calc(var(--mobile-nav-total-height,72px) + 140px); }
@@ -1209,6 +1216,8 @@
   @media(min-width:900px) {
     .kitchen-menu-notices { bottom:24px; inset-inline:auto; left:50%; width:min(560px,calc(100% - 48px)); transform:translateX(-50%); }
     .kitchen-menus-page[data-notice="true"] { padding-bottom:96px; }
+    .kitchen-timer-alarm { bottom:24px; inset-inline:0; margin-inline:auto; width:min(560px,calc(100% - 48px)); }
+    .culinary-page[data-timer-alarm="true"] { padding-bottom:180px; }
   }
   @media(min-width:1100px) and (pointer:fine) {
     .kitchen-menu-days .kitchen-menu-servings > button, .kitchen-menu-days .kitchen-menu-more { width:32px; height:32px; min-height:32px; }
