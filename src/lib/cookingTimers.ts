@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** V11-03 E5 — the timers of a cooking session: pure, shared by the page, the alarm and the voice to come (V10-03E). */
 export const TIMER_LABEL_MAX = 80;
-const TIMER_MAX_MS = 86_400_000;
+export const TIMER_MAX_MS = 86_400_000;
 /** `label` says what the timer is for, `acknowledged_at` when its end was seen (« J'ai vu »). Both optional: older sessions read as they are. */
 export const TimerSchema = z.object({ id:z.string().uuid(),step:z.number().int().nonnegative(),duration_ms:z.number().positive(),ends_at:z.number().nullable(),remaining_ms:z.number().nonnegative(),
   label:z.string().max(TIMER_LABEL_MAX).optional(),acknowledged_at:z.number().nullable().optional() });
