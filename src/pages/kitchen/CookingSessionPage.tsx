@@ -122,7 +122,7 @@ export default function CookingSessionPage() {
   const showTimers = session.state === 'in_progress' || (['review','error','pending'].includes(session.state) && session.timers.length>0)
     || (session.state === 'done' && (unseen || session.timers.some(timer => timer.ends_at != null && timer.ends_at > now)));
   const acknowledge = () => { timerAlarm.silence(); change({ timers:acknowledgeTimers(session.timers,Date.now()) }); };
-  return <div className="culinary-page mx-auto max-w-2xl p-4 space-y-5" data-timer-alarm={showTimers && unseen ? 'true' : undefined} onPointerDown={session.timers.length ? kitchenAlarm.prime : undefined}>
+  return <div className="culinary-page mx-auto max-w-2xl p-4 space-y-5" data-timer-alarm={showTimers && unseen ? 'true' : undefined} onClickCapture={session.timers.length ? kitchenAlarm.prime : undefined}>
     <Link className="inline-flex min-h-11 items-center underline" to={recipeDetailPath(session.recipe,session.servings,session.meal?.id)}>Voir la recette</Link>
     <header><p className="text-sm text-muted-foreground" role="status">{stateLabels[session.state]}</p><h1 className="text-2xl font-semibold break-words">{session.name}</h1><p className="text-sm text-muted-foreground">Progression conservée sur cet appareil. Le stock change seulement après confirmation.</p><ScreenAwakeNotice wakeLock={wakeLock}/></header>
     {(error || session.error || fieldsError) && <p role="alert" className="rounded-lg border border-destructive p-3 text-destructive">{error || session.error || fieldsError}</p>}

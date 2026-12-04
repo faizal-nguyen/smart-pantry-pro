@@ -56,11 +56,27 @@ describe('useTimerAlarm — the end of a timer seen live', () => {
     // Shown again with the last tick before it was hidden (10 500, 0,5 s after the end): no sound on a stale clock.
     setVisibility('visible');
     expect(alarm.start).not.toHaveBeenCalled();
+    // The page ticks every second: the first tick after coming back catches the hidden end up silently.
+    rerender({ timers, now: 11000 });
+    expect(alarm.start).not.toHaveBeenCalled();
     rerender({ timers, now: 20500 });
     expect(alarm.start).toHaveBeenCalledTimes(1);
     setVisibility('hidden');
     expect(alarm.stop).toHaveBeenCalled();
     expect(result.current.ringing).toBe(false);
+  });
+
+  // Review 2026-12-04: a timer ending while the phone was locked rang when it was unlocked within 5 s.
+  test('an end that came while the page was hidden stays silent when it is shown again soon after', () => {
+    const alarm = fakeAlarm(), timers = [timer(T, 10000), timer(U, 30000)];
+    const { result, rerender } = mount(alarm, { timers, now: 9000 });
+    setVisibility('hidden');
+    setVisibility('visible');
+    rerender({ timers, now: 12000 });
+    expect(alarm.start).not.toHaveBeenCalled();
+    expect(result.current.ringing).toBe(false);
+    rerender({ timers, now: 30500 });
+    expect(alarm.start).toHaveBeenCalledTimes(1);
   });
 
   test('an acknowledgement, from this tab or another, stops the sound', () => {

@@ -17,8 +17,8 @@ const pageHidden = () => typeof document !== 'undefined' && document.visibilityS
 
 /**
  * V11-03 E5 (D9) — rings when a timer this page saw running reaches zero, while the page is shown,
- * not acknowledged, at most 5 s after its end: one sound for every timer. Nothing on reload, nor on
- * coming back after the end. Stops on an acknowledgement (from any tab), a removed timer, a hidden
+ * not acknowledged, at most 5 s after its end: one sound for every timer. Nothing on reload, nor for
+ * an end that came while the page was hidden (phone locked), however soon it is shown again. Stops on an acknowledgement (from any tab), a removed timer, a hidden
  * page, an abandoned cooking (`active` false), leaving the page, or after a minute. A timer rings
  * once in the life of the page.
  */
@@ -51,6 +51,11 @@ export function useTimerAlarm(timers: readonly CookingTimer[], now: number, acti
 
   useEffect(() => {
     const fresh = shownAgainAt.current === null || now > shownAgainAt.current;
+    if (fresh && shownAgainAt.current !== null) {
+      // First tick after coming back: what ended while the page was hidden is caught up silently.
+      for (const timer of timers) if (timer.ends_at != null && timer.ends_at <= now) rung.current.add(timer.id);
+      shownAgainAt.current = null;
+    }
     const ended: string[] = [];
     for (const timer of timers) {
       if (timer.ends_at == null) continue;

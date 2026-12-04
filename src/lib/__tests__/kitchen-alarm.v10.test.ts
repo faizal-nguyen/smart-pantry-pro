@@ -76,6 +76,15 @@ describe('kitchenAlarm — the end of a timer, heard', () => {
     alarm.stop();
   });
 
+  // Review 2026-12-04: a context closed by the system threw from the alarm, inside a React effect.
+  test('a context that fails to make a sound never breaks the page', async () => {
+    const alarm = createKitchenAlarm(environment());
+    alarm.prime();
+    await Promise.resolve();
+    FakeContext.made[0].createOscillator = () => { throw new Error('closed'); };
+    expect(() => { alarm.start(); jest.advanceTimersByTime(1600); alarm.stop(); }).not.toThrow();
+  });
+
   test('the audio session plays through the silent switch while ringing, then gives it back', () => {
     const audioSession = { type: 'auto' };
     const alarm = createKitchenAlarm(environment({ navigator: { audioSession } }));
