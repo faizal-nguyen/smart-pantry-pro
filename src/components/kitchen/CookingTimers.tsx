@@ -104,11 +104,14 @@ export default function CookingTimers({ timers, step, stepText, canStart, now, s
       </div>}
       {timers.map(timer => {
         const finished = timerExpired(timer, now), paused = timer.ends_at == null, left = timerRemaining(timer, now);
-        return <div key={timer.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
-          <span className="min-w-0 flex-1 break-words">{timerName(timer)}</span>
-          <span role="timer" className="font-medium tabular-nums">{finished ? finishedSince(timer, now) : paused ? `En pause · ${clock(left)}` : clock(left)}</span>
-          {!finished && <Button className="min-h-11" variant="outline" onClick={() => toggle(timer)}>{paused ? 'Reprendre' : 'Pause'}</Button>}
-          <Button className="min-h-11" variant="ghost" onClick={() => onChange(timers.filter(item => item.id !== timer.id))}>Retirer le minuteur</Button>
+        // The name on its own line: on a phone it no longer shares a narrow column with the time and the buttons.
+        return <div key={timer.id} className="space-y-2 rounded-lg border p-3">
+          <p className="break-words">{timerName(timer)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span role="timer" className="mr-auto text-lg font-semibold tabular-nums">{finished ? finishedSince(timer, now) : paused ? `En pause · ${clock(left)}` : clock(left)}</span>
+            {!finished && <Button className="min-h-11" variant="outline" onClick={() => toggle(timer)}>{paused ? 'Reprendre' : 'Pause'}</Button>}
+            <Button className="min-h-11" variant="ghost" onClick={() => onChange(timers.filter(item => item.id !== timer.id))}>Retirer le minuteur</Button>
+          </div>
         </div>;
       })}
       {running && sound !== 'unavailable' && <p className="text-sm text-muted-foreground">Le signal sonne seulement si cette page reste affichée, écran allumé.</p>}
