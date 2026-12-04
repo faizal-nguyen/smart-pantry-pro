@@ -1,6 +1,6 @@
 import { allocateCookingStock } from '@smart/shared';
 import { ApiError } from '@/lib/api';
-import { confirmCookingSession,patchCookingSession,readCookingSessions,recoverCookingConfirmation,startCookingSession,timerRemaining,type CookingSession } from '../cookingSessions';
+import { acknowledgeTimers,confirmCookingSession,createTimer,patchCookingSession,readCookingSessions,recoverCookingConfirmation,startCookingSession,timerExpired,timerRemaining,toggleTimer,type CookingSession } from '../cookingSessions';
 import { executeStockCommand,getStockCommandResult,previewRecipeStock,finishIntent } from '../stockCommands';
 const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002',ID='40000000-0000-4000-8000-000000000001',RECIPE='30000000-0000-4000-8000-000000000001',LOT='20000000-0000-4000-8000-000000000001',PRODUCT='10000000-0000-4000-8000-000000000001';
 let mockOwner:string|null=A;
@@ -179,4 +179,56 @@ test('V11-05 E9: a cooking that goes through no packaging declares none',async()
   jest.mocked(executeStockCommand).mockResolvedValueOnce(confirmed);
   await confirmCookingSession(A,session.id,preview);
   expect(jest.mocked(executeStockCommand).mock.calls[0][0].payload).not.toHaveProperty('equivalences');
+});
+
+// V11-03 E5: named timers, acknowledged once seen; the sessions saved before read as they are.
+describe('timers',()=>{
+  const T='50000000-0000-4000-8000-000000000001',U='50000000-0000-4000-8000-000000000002';
+  test('a new timer runs from now, its label tidied and cut at 80 characters',()=>{
+    expect(createTimer({ id:T,step:1,durationMs:60000,label:'  Mijoter   5 minutes ',now:1000 })).toEqual({ id:T,step:1,duration_ms:60000,remaining_ms:60000,ends_at:61000,label:'Mijoter 5 minutes' });
+    const long=createTimer({ id:T,step:0,durationMs:1000,label:'a'.repeat(120),now:0 });
+    expect(long.label).toHaveLength(80);expect(long.label?.endsWith('…')).toBe(true);
+    expect(createTimer({ id:T,step:0,durationMs:1000,label:'   ',now:0 })).not.toHaveProperty('label');
+  });
+  test('a duration out of 1 second to 24 hours is refused',()=>{
+    for (const durationMs of [0,-1,Number.NaN,86400001]) expect(()=>createTimer({ id:T,step:0,durationMs,now:0 })).toThrow('Choisis une durée entre 1 seconde et 24 heures.');
+  });
+  test('pause keeps what is left, resume runs it again from now; a finished timer stays as it is',()=>{
+    const running=createTimer({ id:T,step:0,durationMs:60000,now:0 });
+    const paused=toggleTimer(running,15000);
+    expect(paused).toMatchObject({ ends_at:null,remaining_ms:45000 });
+    expect(toggleTimer(paused,100000)).toMatchObject({ ends_at:145000,remaining_ms:45000 });
+    expect(toggleTimer(running,70000)).toBe(running);
+  });
+  test('« J’ai vu » acknowledges the finished timers only, once',()=>{
+    const done=createTimer({ id:T,step:0,durationMs:1000,now:0 }),later=createTimer({ id:U,step:1,durationMs:60000,now:0 });
+    expect(timerExpired(done,1000)).toBe(true);expect(timerExpired(later,1000)).toBe(false);expect(timerExpired(toggleTimer(later,500),99999)).toBe(false);
+    const seen=acknowledgeTimers([done,later],5000);
+    expect(seen[0].acknowledged_at).toBe(5000);expect(seen[1]).toBe(later);
+    expect(acknowledgeTimers(seen,9000)[0].acknowledged_at).toBe(5000);
+  });
+  test('label and acknowledgement go through storage; a timer saved before E5 is read as it is',()=>{
+    patchCookingSession(A,session.id,{ timers:[{ ...createTimer({ id:T,step:0,durationMs:1000,label:'Cuire',now:0 }),acknowledged_at:2000 },{ id:U,step:1,duration_ms:5000,remaining_ms:5000,ends_at:9000 }] });
+    const [saved]=readCookingSessions(A);
+    expect(saved.timers[0]).toMatchObject({ label:'Cuire',acknowledged_at:2000 });
+    expect(saved.timers[1]).not.toHaveProperty('label');expect(saved.timers[1]).not.toHaveProperty('acknowledged_at');
+  });
+  test('a sent confirmation still lets the timers change, never the ingredients',async()=>{
+    jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Session expirée',{ status:401,code:'UNAUTHORIZED' }));
+    await expect(confirmCookingSession(A,session.id,preview)).rejects.toThrow();
+    expect(readCookingSessions(A)[0].state).toBe('pending');
+    expect(()=>patchCookingSession(A,session.id,{ timers:[createTimer({ id:T,step:0,durationMs:1000,now:0 })] })).not.toThrow();
+    expect(readCookingSessions(A)[0].timers).toHaveLength(1);
+    expect(()=>patchCookingSession(A,session.id,{ adjustments:[] })).toThrow('Vérifiez la confirmation envoyée');
+  });
+  test('a refused confirmation keeps a timer acknowledged while it was sent',async()=>{
+    patchCookingSession(A,session.id,{ timers:[createTimer({ id:T,step:0,durationMs:1000,now:0 })] });
+    jest.mocked(executeStockCommand).mockImplementationOnce(async()=>{
+      patchCookingSession(A,session.id,{ timers:acknowledgeTimers(readCookingSessions(A)[0].timers,7000) });
+      throw new ApiError('Stock modifié',{ status:409,code:'CONFLICT' });
+    });
+    await expect(confirmCookingSession(A,session.id,preview)).rejects.toThrow();
+    expect(readCookingSessions(A)[0]).toMatchObject({ state:'error',command:null });
+    expect(readCookingSessions(A)[0].timers[0].acknowledged_at).toBe(7000);
+  });
 });

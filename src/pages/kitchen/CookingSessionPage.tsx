@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { allocateCookingStock, describeUnit, formatNumber, ingredientMatchRank, isPackagingUnit, samePackagingUnit, type CookingAdjustment, type RecipeStockPreview, type StockLot, type StockMissing } from '@smart/shared';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
-import { CookingSessionSchema, patchCookingSession, confirmCookingSession, recoverCookingConfirmation, timerRemaining, type CookingSession } from '@/services/cookingSessions';
+import { CookingSessionSchema, patchCookingSession, confirmCookingSession, recoverCookingConfirmation, acknowledgeTimers, timerExpired, type CookingSession, type CookingTimer } from '@/services/cookingSessions';
 import { previewRecipeStock, undoStockCommand } from '@/services/stockCommands';
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -13,9 +13,13 @@ import { pantryDateLabel } from '@smart/shared';
 import AfterCookingFeedback from '@/components/recipes/AfterCookingFeedback';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
 import ScreenAwakeNotice from '@/components/kitchen/ScreenAwakeNotice';
+import CookingTimers from '@/components/kitchen/CookingTimers';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
+import { useTimerAlarm } from '@/hooks/useTimerAlarm';
+import { kitchenAlarm } from '@/lib/kitchenAlarm';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 type Fields = Record<number,{ quantity:string; unit:string; lot:string; outside:boolean }>;
+const NO_TIMERS: CookingTimer[] = [];
 /** Phone tests (4 December 2026): what blocks an ingredient is said case by case, with the way out. */
 const MISSING_TEXT: Record<StockMissing['reason'],string> = {
   NOT_IN_STOCK:'Rien de disponible dans ton stock pour cet ingrédient : choisis un lot dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».',
@@ -32,7 +36,7 @@ export default function CookingSessionPage() {
   const parsed = CookingSessionSchema.safeParse((Array.isArray(sessions) ? sessions : []).find(item => item.id === sessionId));
   const session = parsed.success && parsed.data.owner === user.id ? parsed.data : null;
   const [error,setError] = useState<string|null>(null), [busy,setBusy] = useState(false), [preview,setPreview] = useState<RecipeStockPreview|null>(null);
-  const [now,setNow] = useState(Date.now()), [minutes,setMinutes] = useState('5'), [abandon,setAbandon] = useState(false);
+  const [now,setNow] = useState(Date.now()), [abandon,setAbandon] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   // V11-05 E9: only the last stock check asked is shown; a packaging saved is said, and focused.
   const previewRequest = useRef(0), packagingNotice = useRef<HTMLParagraphElement>(null);
@@ -43,8 +47,10 @@ export default function CookingSessionPage() {
   const fail = (value:unknown) => setError(value instanceof Error ? value.message : 'Action non confirmée.');
   const change = (patch:Partial<CookingSession>) => { if (!session) return; try { patchCookingSession(user.id,session.id,patch); setError(null); } catch (value) { fail(value); } };
   useEffect(() => { const ticker = window.setInterval(() => setNow(Date.now()),1000); return () => window.clearInterval(ticker); },[]);
-  // V11-03 E5: the screen stays on during the steps, and while a timer runs (in the review too, the oven still on).
-  const keepAwake = !!session && (session.state === 'in_progress' || (session.state !== 'abandoned' && session.timers.some(timer => timer.ends_at != null && timer.ends_at > now)));
+  // V11-03 E5: a sound on an end seen live (D9). The screen stays on during the steps, and while a timer
+  // runs or rings (in the review too, the oven still on).
+  const timerAlarm = useTimerAlarm(session?.timers ?? NO_TIMERS,now,!!session && session.state !== 'abandoned');
+  const keepAwake = !!session && (session.state === 'in_progress' || (session.state !== 'abandoned' && (timerAlarm.ringing || session.timers.some(timer => timer.ends_at != null && timer.ends_at > now))));
   const wakeLock = useScreenWakeLock(keepAwake);
   useEffect(() => {
     if (!session || !['review','error'].includes(session.state)) return;
@@ -109,7 +115,12 @@ export default function CookingSessionPage() {
     finally { setBusy(false); }
   };
   const frozen = session.state === 'pending' || session.state === 'done' || session.state === 'abandoned';
-  return <div className="culinary-page mx-auto max-w-2xl p-4 space-y-5">
+  // V11-03 E5: the timers follow the cooking up to the meal recorded; there, only those still running or not seen.
+  const unseen = session.timers.some(timer => timerExpired(timer,now) && timer.acknowledged_at == null);
+  const showTimers = session.state === 'in_progress' || (['review','error','pending'].includes(session.state) && session.timers.length>0)
+    || (session.state === 'done' && (unseen || session.timers.some(timer => timer.ends_at != null && timer.ends_at > now)));
+  const acknowledge = () => { timerAlarm.silence(); change({ timers:acknowledgeTimers(session.timers,Date.now()) }); };
+  return <div className="culinary-page mx-auto max-w-2xl p-4 space-y-5" data-timer-alarm={showTimers && unseen ? 'true' : undefined} onPointerDown={session.timers.length ? kitchenAlarm.prime : undefined}>
     <Link className="inline-flex min-h-11 items-center underline" to={recipeDetailPath(session.recipe,session.servings,session.meal?.id)}>Voir la recette</Link>
     <header><p className="text-sm text-muted-foreground" role="status">{stateLabels[session.state]}</p><h1 className="text-2xl font-semibold break-words">{session.name}</h1><p className="text-sm text-muted-foreground">Progression conservée sur cet appareil. Le stock change seulement après confirmation.</p><ScreenAwakeNotice wakeLock={wakeLock}/></header>
     {(error || session.error || fieldsError) && <p role="alert" className="rounded-lg border border-destructive p-3 text-destructive">{error || session.error || fieldsError}</p>}
@@ -120,10 +131,9 @@ export default function CookingSessionPage() {
     {session.state === 'prepared' && <><ul className="space-y-2">{session.ingredients.map((ingredient,index) => <li key={index}>{ingredient.ingredient_name} · {ingredient.quantity == null ? 'quantité à vérifier' : Number((ingredient.quantity * session.servings/session.base_servings).toFixed(6))} {ingredient.unit}</li>)}</ul><Button className="min-h-11 w-full" onClick={() => change({ state:'in_progress' })}>Commencer les étapes</Button></>}
     {session.state === 'in_progress' && <>
       <Card><CardContent className="p-5 space-y-4"><h2 ref={stepHeading} tabIndex={-1} className="text-lg font-semibold">Étape {Math.min(session.step+1,session.steps.length || 1)} sur {session.steps.length || 1}</h2><p className="whitespace-pre-wrap text-lg">{session.steps[session.step] ?? 'Prépare le repas puis vérifie les ingrédients réellement utilisés.'}</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" disabled={session.step === 0} onClick={() => change({ step:session.step-1 })}>Précédente</Button>{session.step < session.steps.length-1 ? <Button className="min-h-11" onClick={() => change({ step:session.step+1 })}>Suivante</Button> : <Button className="min-h-11 h-auto whitespace-normal py-3" onClick={() => change({ state:'review' })}>J’ai terminé : vérifier les ingrédients</Button>}</div></CardContent></Card>
-      <section className="space-y-3" aria-label="Minuteurs"><h2 className="font-semibold">Minuteur de cette étape</h2><div className="flex flex-wrap gap-2"><Input aria-label="Durée du minuteur en minutes" className="w-24 h-11" inputMode="decimal" value={minutes} onChange={e => setMinutes(e.target.value)} /><Button className="min-h-11" variant="outline" onClick={() => { const duration = Number(minutes.replace(',','.'))*60000; if (!Number.isFinite(duration) || duration<=0 || duration>86400000) { setError('Choisis une durée entre 1 seconde et 24 heures.'); return; } change({ timers:[...session.timers,{ id:crypto.randomUUID(),step:session.step,duration_ms:duration,remaining_ms:duration,ends_at:Date.now()+duration }] }); }}>Démarrer le minuteur</Button></div>
-        {session.timers.map(timer => { const left = timerRemaining(timer,now); return <div key={timer.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3"><span>Étape {timer.step+1} · {left === 0 ? 'Terminé' : `${Math.floor(left/60000)} min ${String(Math.floor(left/1000)%60).padStart(2,'0')} s`}</span><Button className="min-h-11" variant="outline" onClick={() => change({ timers:session.timers.map(item => item.id === timer.id ? { ...item,remaining_ms:left,ends_at:timer.ends_at == null ? Date.now()+left : null } : item) })}>{timer.ends_at == null ? 'Reprendre' : 'Pause'}</Button><Button className="min-h-11" variant="ghost" onClick={() => change({ timers:session.timers.filter(item => item.id !== timer.id) })}>Retirer le minuteur</Button></div>; })}
-      </section>
     </>}
+    {showTimers && <CookingTimers timers={session.timers} step={session.step} canStart={session.state === 'in_progress'} now={now} sound={kitchenAlarm.sound()}
+      onChange={timers => change({ timers })} onAcknowledge={acknowledge} onPrime={kitchenAlarm.prime} onError={setError} />}
     {['review','error'].includes(session.state) && <section className="space-y-4" aria-label="Ingrédients réellement utilisés"><h2 className="text-xl font-semibold">Ce que tu as utilisé</h2>
       {notice && <p ref={packagingNotice} tabIndex={-1} role="status" className="rounded-lg border p-3 text-sm">{notice}</p>}<p className="text-sm text-muted-foreground">Les quantités concernent le repas entier. Choisis un autre lot pour déclarer une substitution, 0 pour un ingrédient non utilisé, ou « hors stock ».</p>
       {session.ingredients.map((ingredient,index) => { const item = field(index), missing = allocation?.missing.find(row => row.ingredient_index === index); return <fieldset key={index} className="rounded-xl border p-3 space-y-3"><legend className="px-1 font-medium">{ingredient.ingredient_name}</legend>
@@ -132,8 +142,9 @@ export default function CookingSessionPage() {
         <label className="block text-sm">Lot ou substitution<select className="mt-1 w-full h-11 rounded-md border bg-background px-2" aria-label={`Lot pour ${ingredient.ingredient_name}`} value={item.lot} onChange={e => updateField(index,{ lot:e.target.value })}><option value="">Lots correspondants, dates les plus proches en premier</option>{preview?.lots.filter(lot => lot.quantity>0).map(lot => <option key={lot.id} value={lot.id}>{lot.product_name} · {lot.quantity} {lot.unit} · {pantryDateLabel(lot.expiry_date)}</option>)}</select></label>
         {missing ? (() => { const lot = ['UNIT_UNKNOWN','UNIT_INCOMPATIBLE'].includes(missing.reason) ? packagingLot(index,item.unit,item.lot) : undefined;
             // V11-05 E9: the prompt says what is to settle; no warning is repeated above it.
-            return lot ? <PackagingPrompt key={`${lot.id}:${describeUnit(item.unit)?.dimension}`} lot={lot} ingredientUnit={item.unit} onSaved={refreshPreview} />
-              : <p role="status" className="text-destructive">{MISSING_TEXT[missing.reason]}</p>; })()
+            const said = <p role="status" className="text-destructive">{MISSING_TEXT[missing.reason]}</p>;
+            // V11-03 E5: a product setting that cannot be read leaves the reason said, never an empty line.
+            return lot ? <PackagingPrompt key={`${lot.id}:${describeUnit(item.unit)?.dimension}`} lot={lot} ingredientUnit={item.unit} onSaved={refreshPreview} fallback={said} /> : said; })()
           : allocation?.allocations.filter(row => row.ingredient_index === index).map(row => { const lot = preview?.lots.find(entry => entry.id===row.inventory_id);
             return <p className="text-sm text-muted-foreground" key={row.inventory_id}>Lot {lot?.product_name} : retirer {number(row.quantity)} {row.unit} · {pantryDateLabel(lot?.expiry_date)}{row.via_packaging ? conversion(lot) : ''}</p>; })}</>}
       </fieldset>; })}

@@ -1,18 +1,19 @@
-import { fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { act,fireEvent,render,screen,waitFor } from '@testing-library/react';
 import { MemoryRouter,Routes,Route } from 'react-router-dom';
 import CookingSessionPage from '../CookingSessionPage';
-import { startCookingSession,readCookingSessions } from '@/services/cookingSessions';
+import { startCookingSession,readCookingSessions,patchCookingSession } from '@/services/cookingSessions';
+import { kitchenAlarm } from '@/lib/kitchenAlarm';
 import { executeStockCommand,previewRecipeStock } from '@/services/stockCommands';
 const A='00000000-0000-4000-8000-000000000001',ID='40000000-0000-4000-8000-000000000001',R='30000000-0000-4000-8000-000000000001',LOT='20000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:A }) }));
 jest.mock('@/integrations/supabase/client',()=>({ supabase:{ auth:{ getSession:async()=>({ data:{ session:{ user:{ id:A } } } }) } } }));
 jest.mock('@/lib/api',()=>({ ApiError:class extends Error { status=0; } }));
-const mockSaveSetting=jest.fn();
-jest.mock('@/hooks/useProductSetting',()=>({ useProductSetting:()=>({ isLoading:false,isError:false,available:true,setting:null,save:mockSaveSetting,refetch:jest.fn() }) }));
+const mockSaveSetting=jest.fn();let mockSettingAvailable=true;
+jest.mock('@/hooks/useProductSetting',()=>({ useProductSetting:()=>({ isLoading:false,isError:false,available:mockSettingAvailable,setting:null,save:mockSaveSetting,refetch:jest.fn() }) }));
 jest.mock('@/services/stockCommands',()=>({ previewRecipeStock:jest.fn(),executeStockCommand:jest.fn(),getStockCommandResult:jest.fn(),pendingIntent:async()=>null,finishIntent:jest.fn(),undoStockCommand:jest.fn() }));
 const preview={ recipe:{ id:R,canonicalId:R,source:'recipes' as const,name:'Pain',servings:4,version:'v1',ingredients:[{ ingredient_name:'Farine',quantity:200,unit:'g' }] },servings:4,lots:[{ id:LOT,product_id:LOT,product_name:'Farine',quantity:1,unit:'kg',stock_version:0 }],allocations:[],missing:[] };
 beforeEach(async()=>{
-  localStorage.clear();jest.clearAllMocks();Object.defineProperty(crypto,'randomUUID',{ configurable:true,value:()=>ID });
+  localStorage.clear();jest.clearAllMocks();mockSettingAvailable=true;Object.defineProperty(crypto,'randomUUID',{ configurable:true,value:()=>ID });
   jest.mocked(previewRecipeStock).mockResolvedValue(preview);
   await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger','Cuire']);
 });
@@ -92,6 +93,14 @@ describe('packaging',()=>{
     expect(notice.getAttribute('role')).toBe('status');
     expect(notice).toHaveFocus();
   });
+  // V11-03 E5: the prompt rendered nothing when the product's setting could not be read, and the line said nothing.
+  test('a product setting that cannot be read leaves the reason said',async()=>{
+    mockSettingAvailable=false;
+    await review(false);
+    await waitFor(()=>expect(document.querySelector('p.text-destructive[role="status"]')).not.toBeNull());
+    expect(screen.queryByRole('form',{ name:'Conditionnement de Tomates concassées' })).toBeNull();
+    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
+  });
 });
 
 
@@ -170,5 +179,62 @@ describe('the screen stays on while cooking',()=>{
     fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
     await waitFor(()=>expect(other.release).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Écran maintenu allumé.')).toBeNull();
+  });
+});
+
+// V11-03 E5 (D9): the end of a timer is heard once, seen until « J’ai vu », and caught up silently on return.
+describe('timers',()=>{
+  const T='50000000-0000-4000-8000-000000000009',NOW=1_000_000;
+  let start:jest.SpyInstance,stop:jest.SpyInstance;
+  beforeEach(()=>{ start=jest.spyOn(kitchenAlarm,'start').mockImplementation(()=>undefined);stop=jest.spyOn(kitchenAlarm,'stop').mockImplementation(()=>undefined); });
+  afterEach(()=>{ jest.useRealTimers();start.mockRestore();stop.mockRestore(); });
+  test('the end seen live rings once; « J’ai vu » records it, and a remount rings nothing',()=>{
+    jest.useFakeTimers({ now:NOW });
+    const page=show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    fireEvent.change(screen.getByLabelText('Durée du minuteur en minutes'),{ target:{ value:'0,05' } });
+    fireEvent.click(screen.getByRole('button',{ name:'Démarrer le minuteur' }));
+    expect(screen.getByText('Son indisponible sur cet appareil : garde un œil sur le minuteur.')).toBeTruthy();
+    act(()=>{ jest.advanceTimersByTime(4000); });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toContain('Minuteur terminé');
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai vu' }));
+    expect(stop).toHaveBeenCalled();
+    expect(readCookingSessions(A)[0].timers[0].acknowledged_at).toEqual(expect.any(Number));
+    expect(screen.queryByRole('alert')).toBeNull();
+    page.unmount();show();act(()=>{ jest.advanceTimersByTime(3000); });
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+  test('an end found on return is caught up silently: « Terminé depuis 3 min » and the banner, no sound',()=>{
+    jest.useFakeTimers({ now:NOW });
+    patchCookingSession(A,ID,{ state:'in_progress',timers:[{ id:T,step:0,duration_ms:60000,remaining_ms:60000,ends_at:NOW-180_000,label:'Cuire' }] });
+    show();act(()=>{ jest.advanceTimersByTime(2000); });
+    expect(screen.getByText('Terminé depuis 3 min')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Étape 1 · Cuire');
+    expect(screen.queryByRole('button',{ name:'Pause' })).toBeNull();
+    expect(start).not.toHaveBeenCalled();
+  });
+  test('a running timer follows the review, paused and resumed there',async()=>{
+    patchCookingSession(A,ID,{ state:'review',timers:[{ id:T,step:1,duration_ms:600000,remaining_ms:600000,ends_at:Date.now()+300_000 }] });
+    show();
+    await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeEnabled());
+    expect(screen.getByText('Étape 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{ name:'Pause' }));
+    expect(screen.getByRole('timer').textContent).toMatch(/^En pause · /);
+    expect(readCookingSessions(A)[0].timers[0].ends_at).toBeNull();
+    fireEvent.click(screen.getByRole('button',{ name:'Reprendre' }));
+    expect(readCookingSessions(A)[0].timers[0].ends_at).toEqual(expect.any(Number));
+  });
+  test('« J’ai vu » is recorded while a confirmation is checked',()=>{
+    patchCookingSession(A,ID,{ state:'pending',timers:[{ id:T,step:1,duration_ms:60000,remaining_ms:60000,ends_at:Date.now()-1000 }] });
+    show();
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai vu' }));
+    expect(readCookingSessions(A)[0].timers[0].acknowledged_at).toEqual(expect.any(Number));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  test('an abandoned cooking shows no timer and no banner',()=>{
+    patchCookingSession(A,ID,{ state:'abandoned',timers:[{ id:T,step:1,duration_ms:60000,remaining_ms:60000,ends_at:Date.now()-1000 }] });
+    show();
+    expect(screen.queryByRole('region',{ name:'Minuteurs' })).toBeNull();
+    expect(screen.queryByRole('button',{ name:'J’ai vu' })).toBeNull();
   });
 });
