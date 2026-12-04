@@ -12,6 +12,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { pantryDateLabel } from '@smart/shared';
 import AfterCookingFeedback from '@/components/recipes/AfterCookingFeedback';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
+import ScreenAwakeNotice from '@/components/kitchen/ScreenAwakeNotice';
+import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 type Fields = Record<number,{ quantity:string; unit:string; lot:string; outside:boolean }>;
 /** Phone tests (4 December 2026): what blocks an ingredient is said case by case, with the way out. */
@@ -41,6 +43,9 @@ export default function CookingSessionPage() {
   const fail = (value:unknown) => setError(value instanceof Error ? value.message : 'Action non confirmée.');
   const change = (patch:Partial<CookingSession>) => { if (!session) return; try { patchCookingSession(user.id,session.id,patch); setError(null); } catch (value) { fail(value); } };
   useEffect(() => { const ticker = window.setInterval(() => setNow(Date.now()),1000); return () => window.clearInterval(ticker); },[]);
+  // V11-03 E5: the screen stays on during the steps, and while a timer runs (in the review too, the oven still on).
+  const keepAwake = !!session && (session.state === 'in_progress' || (session.state !== 'abandoned' && session.timers.some(timer => timer.ends_at != null && timer.ends_at > now)));
+  const wakeLock = useScreenWakeLock(keepAwake);
   useEffect(() => {
     if (!session || !['review','error'].includes(session.state)) return;
     let active = true; setPreview(null);
@@ -106,7 +111,7 @@ export default function CookingSessionPage() {
   const frozen = session.state === 'pending' || session.state === 'done' || session.state === 'abandoned';
   return <div className="culinary-page mx-auto max-w-2xl p-4 space-y-5">
     <Link className="inline-flex min-h-11 items-center underline" to={recipeDetailPath(session.recipe,session.servings,session.meal?.id)}>Voir la recette</Link>
-    <header><p className="text-sm text-muted-foreground" role="status">{stateLabels[session.state]}</p><h1 className="text-2xl font-semibold break-words">{session.name}</h1><p className="text-sm text-muted-foreground">Progression conservée sur cet appareil. Le stock change seulement après confirmation.</p></header>
+    <header><p className="text-sm text-muted-foreground" role="status">{stateLabels[session.state]}</p><h1 className="text-2xl font-semibold break-words">{session.name}</h1><p className="text-sm text-muted-foreground">Progression conservée sur cet appareil. Le stock change seulement après confirmation.</p><ScreenAwakeNotice wakeLock={wakeLock}/></header>
     {(error || session.error || fieldsError) && <p role="alert" className="rounded-lg border border-destructive p-3 text-destructive">{error || session.error || fieldsError}</p>}
     {!frozen && <label className="flex items-center gap-3">Portions<Input aria-label="Nombre de portions" type="number" min="1" max="100" className="w-24 h-11" value={session.servings} onChange={e => {
       const value = Number(e.target.value); if (!Number.isFinite(value) || value<1 || value>100) return;
