@@ -238,3 +238,54 @@ describe('timers',()=>{
     expect(screen.queryByRole('button',{ name:'J’ai vu' })).toBeNull();
   });
 });
+
+// V11-03 E5: under the step, the ingredients it names for the portions chosen, and its durations as timers to start.
+describe('the step shows what it uses and proposes its timers',()=>{
+  const recipe={ ...preview,recipe:{ ...preview.recipe,ingredients:[{ ingredient_name:'Farine',quantity:200,unit:'g' },{ ingredient_name:'Lait',quantity:0.25,unit:'l' },
+    { ingredient_name:'Sel',quantity:null,unit:null },{ ingredient_name:'sel',quantity:1,unit:'pincée' },{ ingredient_name:'Sucre',quantity:50,unit:'g' }] } };
+  const STEPS=['Mélanger la farine, le lait et le sel.','Préchauffer le four à 180 °C puis cuire 20 à 25 minutes.','Laisser reposer 10 min.'];
+  async function cook() {
+    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(recipe);
+    await startCookingSession(A,{ id:R,source:'recipes' },STEPS);
+    show();
+  }
+  const field=()=>screen.getByLabelText('Durée du minuteur en minutes') as HTMLInputElement;
+  test('the ingredients the step names, for the portions chosen; the same one twice is joined, never added',async()=>{
+    await cook();
+    fireEvent.change(screen.getByLabelText('Nombre de portions'),{ target:{ value:'8' } });
+    expect(screen.getAllByRole('listitem').map(item=>item.textContent)).toContain('Lait · 0,5 l');
+    fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    const used=screen.getByRole('list',{ name:'Dans cette étape' });
+    expect(Array.from(used.querySelectorAll('li')).map(item=>item.textContent)).toEqual(['Farine · 400 g','Lait · 0,5 l','Sel · quantité à vérifier + 2 pincée']);
+    expect(screen.getByText('Quantités pour toute la recette (8 portions).')).toBeTruthy();
+    expect(screen.getByText('Tous les ingrédients (5)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    expect(screen.queryByRole('list',{ name:'Dans cette étape' })).toBeNull();
+    expect(screen.getByText('Tous les ingrédients (5)')).toBeTruthy();
+  });
+  test('a duration of the step is a button; nothing starts without a gesture, a temperature is no timer',async()=>{
+    await cook();
+    fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+    expect(screen.queryByRole('button',{ name:/^Démarrer \d/ })).toBeNull();
+    expect(field().value).toBe('5');
+    fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    expect(screen.getAllByRole('button',{ name:/^Démarrer \d/ }).map(button=>button.textContent)).toEqual(['Démarrer 20 min']);
+    expect(screen.getByText('20 à 25 minutes : le minuteur prend la durée la plus courte.')).toBeTruthy();
+    expect(readCookingSessions(A)[0].timers).toEqual([]);
+    fireEvent.click(screen.getByRole('button',{ name:'Démarrer 20 min' }));
+    const [timer]=readCookingSessions(A)[0].timers;
+    expect(timer).toMatchObject({ step:1,duration_ms:1_200_000 });
+    expect(timer.label).toContain('cuire 20 à 25 minutes');
+    expect(screen.getByText(/^Étape 2 · .*cuire 20 à 25 minutes$/)).toBeTruthy();
+  });
+  test('the duration field takes the first duration of each step, and keeps what is typed for it',async()=>{
+    await cook();
+    fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    expect(field().value).toBe('20');
+    fireEvent.change(field(),{ target:{ value:'30' } });
+    fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    expect(field().value).toBe('10');
+    fireEvent.click(screen.getByRole('button',{ name:'Précédente' }));
+    expect(field().value).toBe('30');
+  });
+});

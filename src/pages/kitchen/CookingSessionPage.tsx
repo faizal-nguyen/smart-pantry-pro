@@ -14,6 +14,8 @@ import AfterCookingFeedback from '@/components/recipes/AfterCookingFeedback';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
 import ScreenAwakeNotice from '@/components/kitchen/ScreenAwakeNotice';
 import CookingTimers from '@/components/kitchen/CookingTimers';
+import StepIngredients, { IngredientLine } from '@/components/kitchen/StepIngredients';
+import { ingredientAmount } from '@/lib/ingredientAmount';
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useTimerAlarm } from '@/hooks/useTimerAlarm';
 import { kitchenAlarm } from '@/lib/kitchenAlarm';
@@ -128,11 +130,11 @@ export default function CookingSessionPage() {
       const value = Number(e.target.value); if (!Number.isFinite(value) || value<1 || value>100) return;
       try { setFields({}); change({ servings:value,adjustments:[],outside_inventory:[] }); } catch (failure) { fail(failure); }
     }} /></label>}
-    {session.state === 'prepared' && <><ul className="space-y-2">{session.ingredients.map((ingredient,index) => <li key={index}>{ingredient.ingredient_name} · {ingredient.quantity == null ? 'quantité à vérifier' : Number((ingredient.quantity * session.servings/session.base_servings).toFixed(6))} {ingredient.unit}</li>)}</ul><Button className="min-h-11 w-full" onClick={() => change({ state:'in_progress' })}>Commencer les étapes</Button></>}
+    {session.state === 'prepared' && <><ul className="space-y-2">{session.ingredients.map((ingredient,index) => <IngredientLine key={index} name={ingredient.ingredient_name} amounts={[ingredientAmount(ingredient,session.servings,session.base_servings)]} />)}</ul><Button className="min-h-11 w-full" onClick={() => change({ state:'in_progress' })}>Commencer les étapes</Button></>}
     {session.state === 'in_progress' && <>
-      <Card><CardContent className="p-5 space-y-4"><h2 ref={stepHeading} tabIndex={-1} className="text-lg font-semibold">Étape {Math.min(session.step+1,session.steps.length || 1)} sur {session.steps.length || 1}</h2><p className="whitespace-pre-wrap text-lg">{session.steps[session.step] ?? 'Prépare le repas puis vérifie les ingrédients réellement utilisés.'}</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" disabled={session.step === 0} onClick={() => change({ step:session.step-1 })}>Précédente</Button>{session.step < session.steps.length-1 ? <Button className="min-h-11" onClick={() => change({ step:session.step+1 })}>Suivante</Button> : <Button className="min-h-11 h-auto whitespace-normal py-3" onClick={() => change({ state:'review' })}>J’ai terminé : vérifier les ingrédients</Button>}</div></CardContent></Card>
+      <Card><CardContent className="p-5 space-y-4"><h2 ref={stepHeading} tabIndex={-1} className="text-lg font-semibold">Étape {Math.min(session.step+1,session.steps.length || 1)} sur {session.steps.length || 1}</h2><p className="whitespace-pre-wrap text-lg">{session.steps[session.step] ?? 'Prépare le repas puis vérifie les ingrédients réellement utilisés.'}</p><StepIngredients step={session.steps[session.step] ?? ''} ingredients={session.ingredients} servings={session.servings} baseServings={session.base_servings} /><div className="flex flex-wrap gap-2"><Button className="min-h-11" variant="outline" disabled={session.step === 0} onClick={() => change({ step:session.step-1 })}>Précédente</Button>{session.step < session.steps.length-1 ? <Button className="min-h-11" onClick={() => change({ step:session.step+1 })}>Suivante</Button> : <Button className="min-h-11 h-auto whitespace-normal py-3" onClick={() => change({ state:'review' })}>J’ai terminé : vérifier les ingrédients</Button>}</div></CardContent></Card>
     </>}
-    {showTimers && <CookingTimers timers={session.timers} step={session.step} canStart={session.state === 'in_progress'} now={now} sound={kitchenAlarm.sound()}
+    {showTimers && <CookingTimers timers={session.timers} step={session.step} stepText={session.steps[session.step] ?? ''} canStart={session.state === 'in_progress'} now={now} sound={kitchenAlarm.sound()}
       onChange={timers => change({ timers })} onAcknowledge={acknowledge} onPrime={kitchenAlarm.prime} onError={setError} />}
     {['review','error'].includes(session.state) && <section className="space-y-4" aria-label="Ingrédients réellement utilisés"><h2 className="text-xl font-semibold">Ce que tu as utilisé</h2>
       {notice && <p ref={packagingNotice} tabIndex={-1} role="status" className="rounded-lg border p-3 text-sm">{notice}</p>}<p className="text-sm text-muted-foreground">Les quantités concernent le repas entier. Choisis un autre lot pour déclarer une substitution, 0 pour un ingrédient non utilisé, ou « hors stock ».</p>
