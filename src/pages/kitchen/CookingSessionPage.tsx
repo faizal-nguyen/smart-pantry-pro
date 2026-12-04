@@ -16,10 +16,10 @@ import { recipeDetailPath } from '@/lib/recipeLinks';
 type Fields = Record<number,{ quantity:string; unit:string; lot:string; outside:boolean }>;
 /** Phone tests (4 December 2026): what blocks an ingredient is said case by case, with the way out. */
 const MISSING_TEXT: Record<StockMissing['reason'],string> = {
-  NOT_IN_STOCK:'Aucun lot de ton stock ne correspond : choisis-en un dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».',
+  NOT_IN_STOCK:'Rien de disponible dans ton stock pour cet ingrédient : choisis un lot dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».',
   INSUFFICIENT_QUANTITY:'Ton stock n’en a pas assez pour cette quantité : baisse-la, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».',
   QUANTITY_UNKNOWN:'Indique la quantité utilisée.',
-  UNIT_UNKNOWN:'Unité inconnue : écris par exemple g, ml ou pièce, ou choisis un autre lot.',
+  UNIT_UNKNOWN:'Unité à vérifier : écris par exemple g, ml ou pièce, ou choisis un autre lot. Si c’est l’unité du lot, corrige-la dans « Mon stock ».',
   UNIT_INCOMPATIBLE:'Ton lot est compté autrement (en pièces, en poids ou en volume) : change l’unité, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».',
 };
 const stateLabels: Record<CookingSession['state'],string> = { prepared:'Prête à commencer',in_progress:'En cours',review:'À confirmer',pending:'Confirmation à vérifier',done:'Repas enregistré',error:'À corriger',abandoned:'Cuisine abandonnée' };

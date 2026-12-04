@@ -111,7 +111,7 @@ describe('what blocks an ingredient is said, case by case',()=>{
   }
   test('no lot of the stock matches',async()=>{
     await review([]);
-    await said('Aucun lot de ton stock ne correspond : choisis-en un dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».');
+    await said('Rien de disponible dans ton stock pour cet ingrédient : choisis un lot dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».');
   });
   test('the stock holds less than the quantity typed',async()=>{
     await review();
@@ -126,6 +126,6 @@ describe('what blocks an ingredient is said, case by case',()=>{
   test('the unit typed is unknown',async()=>{
     await review();
     fireEvent.change(screen.getByLabelText('Unité utilisée de Farine'),{ target:{ value:'pincée' } });
-    await said('Unité inconnue : écris par exemple g, ml ou pièce, ou choisis un autre lot.');
+    await said('Unité à vérifier : écris par exemple g, ml ou pièce, ou choisis un autre lot. Si c’est l’unité du lot, corrige-la dans « Mon stock ».');
   });
 });
