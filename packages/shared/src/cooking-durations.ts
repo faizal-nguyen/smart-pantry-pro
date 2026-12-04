@@ -12,24 +12,37 @@ const WORD_NUMBERS: Record<string, number> = {
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12,
   quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60,
 };
-const NUMBER = String.raw`(?:\d+(?:[.,]\d+)?|${Object.keys(WORD_NUMBERS).sort((a, b) => b.length - a.length).join('|')})`;
-const HOUR = String.raw`(?:heures?|h)`;
-const MINUTE = String.raw`(?:minutes?|min|mn)`;
-const SECOND = String.raw`(?:secondes?|sec|s)`;
-// No letter or digit around: « 5 haricots », « minutieusement » or « 1,5 » read from its middle are not durations.
-const START = String.raw`(?<![\p{L}\d.,])`;
-const END = String.raw`(?![\p{L}\d])`;
-// « 1 h », « 1 h 30 », « 1h30 », « 1 h 15 min », « 1 heure et demie », « 10 min », « 2 min 30 », « 30 secondes ».
-const DURATION = String.raw`${NUMBER}\s*(?:${HOUR}(?:\s*(?:et\s+)?demie|\s*\d{1,2}(?:\s*${MINUTE})?)?|${MINUTE}(?:\s*\d{1,2}(?:\s*${SECOND})?)?|${SECOND})${END}`;
-const SEPARATOR = String.raw`(?:\s*[-–—]\s*|\s+(?:à|a)\s+)`;
-const PATTERNS = [
-  new RegExp(String.raw`(?<!\p{L})entre\s+(?:${DURATION}|${NUMBER})\s+et\s+${DURATION}`, 'giu'),
-  new RegExp(String.raw`${START}(?:${DURATION}|${NUMBER})${SEPARATOR}${DURATION}`, 'giu'),
-  new RegExp(String.raw`(?<![\p{L}\d])(?:(?:trois|3)\s+quarts?\s+d['’]\s?heure|(?:(?:un|1)\s+)?quart\s+d['’]\s?heure|(?:(?:une|1)\s+)?demi[-\s]?heure)${END}`, 'giu'),
-  new RegExp(String.raw`${START}${DURATION}`, 'giu'),
-];
-const ONE_DURATION = new RegExp(String.raw`^(${NUMBER})\s*(?:(${HOUR})(?:\s*(?:et\s+)?(demie)|\s*(\d{1,2})(?:\s*${MINUTE})?)?|(${MINUTE})(?:\s*(\d{1,2})(?:\s*${SECOND})?)?|(${SECOND}))$`, 'iu');
-const RANGE_PARTS = new RegExp(String.raw`^(?:entre\s+)?(.+?)(?:\s+et\s+|${SEPARATOR})(.+)$`, 'iu');
+interface Grammar { patterns: RegExp[]; oneDuration: RegExp; rangeParts: RegExp }
+let grammar: Grammar | null = null;
+
+/**
+ * Built on the first step read, not when the module loads: built at load time, the expressions kept
+ * this module in the app's first bundle, the cooking page being loaded on demand.
+ */
+function cookingGrammar(): Grammar {
+  if (grammar) return grammar;
+  const NUMBER = String.raw`(?:\d+(?:[.,]\d+)?|${Object.keys(WORD_NUMBERS).sort((a, b) => b.length - a.length).join('|')})`;
+  const HOUR = String.raw`(?:heures?|h)`;
+  const MINUTE = String.raw`(?:minutes?|min|mn)`;
+  const SECOND = String.raw`(?:secondes?|sec|s)`;
+  // No letter or digit around: « 5 haricots », « minutieusement » or « 1,5 » read from its middle are not durations.
+  const START = String.raw`(?<![\p{L}\d.,])`;
+  const END = String.raw`(?![\p{L}\d])`;
+  // « 1 h », « 1 h 30 », « 1h30 », « 1 h 15 min », « 1 heure et demie », « 10 min », « 2 min 30 », « 30 secondes ».
+  const DURATION = String.raw`${NUMBER}\s*(?:${HOUR}(?:\s*(?:et\s+)?demie|\s*\d{1,2}(?:\s*${MINUTE})?)?|${MINUTE}(?:\s*\d{1,2}(?:\s*${SECOND})?)?|${SECOND})${END}`;
+  const SEPARATOR = String.raw`(?:\s*[-–—]\s*|\s+(?:à|a)\s+)`;
+  grammar = {
+    patterns: [
+      new RegExp(String.raw`(?<!\p{L})entre\s+(?:${DURATION}|${NUMBER})\s+et\s+${DURATION}`, 'giu'),
+      new RegExp(String.raw`${START}(?:${DURATION}|${NUMBER})${SEPARATOR}${DURATION}`, 'giu'),
+      new RegExp(String.raw`(?<![\p{L}\d])(?:(?:trois|3)\s+quarts?\s+d['’]\s?heure|(?:(?:un|1)\s+)?quart\s+d['’]\s?heure|(?:(?:une|1)\s+)?demi[-\s]?heure)${END}`, 'giu'),
+      new RegExp(String.raw`${START}${DURATION}`, 'giu'),
+    ],
+    oneDuration: new RegExp(String.raw`^(${NUMBER})\s*(?:(${HOUR})(?:\s*(?:et\s+)?(demie)|\s*(\d{1,2})(?:\s*${MINUTE})?)?|(${MINUTE})(?:\s*(\d{1,2})(?:\s*${SECOND})?)?|(${SECOND}))$`, 'iu'),
+    rangeParts: new RegExp(String.raw`^(?:entre\s+)?(.+?)(?:\s+et\s+|${SEPARATOR})(.+)$`, 'iu'),
+  };
+  return grammar;
+}
 
 type Unit = 'hour' | 'minute' | 'second';
 const UNIT_MINUTES: Record<Unit, number> = { hour: 60, minute: 1, second: 1 / 60 };
@@ -39,7 +52,7 @@ function numberValue(text: string): number {
 }
 
 function oneDuration(text: string): { minutes: number; unit: Unit } | null {
-  const match = ONE_DURATION.exec(text.trim());
+  const match = cookingGrammar().oneDuration.exec(text.trim());
   if (!match) return null;
   const [, amount, hour, half, extraMinutes, minute, extraSeconds] = match;
   const value = numberValue(amount);
@@ -60,7 +73,7 @@ function measure(text: string, pattern: number): Pick<CookingDuration, 'minMinut
     const single = oneDuration(text);
     return single ? { minMinutes: single.minutes } : null;
   }
-  const parts = RANGE_PARTS.exec(text);
+  const parts = cookingGrammar().rangeParts.exec(text);
   if (!parts) return null;
   const high = oneDuration(parts[2]);
   if (!high) return null;
@@ -79,7 +92,7 @@ function measure(text: string, pattern: number): Pick<CookingDuration, 'minMinut
  */
 export function findCookingDurations(step: string): CookingDuration[] {
   const candidates: (CookingDuration & { pattern: number })[] = [];
-  PATTERNS.forEach((pattern, index) => {
+  cookingGrammar().patterns.forEach((pattern, index) => {
     for (const match of step.matchAll(pattern)) {
       const value = measure(match[0], index);
       if (value && value.minMinutes > 0) candidates.push({ text: match[0], index: match.index ?? 0, pattern: index, ...value });
