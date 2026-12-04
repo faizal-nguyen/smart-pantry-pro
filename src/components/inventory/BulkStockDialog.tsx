@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { formatNumber } from '@smart/shared';
 import type { InventoryItem } from '@/hooks/useInventory';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import LocationPicker from './LocationPicker';
 
@@ -74,7 +74,7 @@ export default function BulkStockDialog({ action, lots: given, today, onConfirm,
           onChange={next => { setLocation(next); setChosen(true); }} />}
         {move && !chosen && <p id="bulk-location-hint" className="text-sm text-muted-foreground">Choisis où les ranger, « Aucun emplacement » compris.</p>}
         {open && <label className="block space-y-1 text-sm">{many ? 'Ouverts le' : 'Ouvert le'}
-          <Input type="date" className="h-11" value={opened} max={today} disabled={busy} aria-invalid={openedError ? true : undefined}
+          <DateInput className="h-11" value={opened} max={today} disabled={busy} aria-invalid={openedError ? true : undefined}
             aria-describedby={openedError ? 'bulk-opened-error' : undefined} onChange={event => setOpened(event.target.value)} /></label>}
         {open && openedError && <p id="bulk-opened-error" className="text-sm text-destructive">{openedError}</p>}
         {kept.length > 0 && <p className="text-sm">{kept.length > 1 ? `${kept.length} lots déjà ouverts gardent leur date.` : '1 lot déjà ouvert garde sa date.'}</p>}

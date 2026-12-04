@@ -7,6 +7,7 @@ import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import LocationPicker from './LocationPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 /** `opened` (V11-05 E4): the day the lot was opened, empty for « pas encore ouvert »; a draft kept before E4 has none. */
@@ -49,11 +50,11 @@ export default function QuickStockCorrection({ item,open,onOpenChange,onSave }: 
       <label className="block space-y-1">Quantité<Input ref={quantityInput} inputMode="decimal" value={fields.quantity} onChange={e => patch({ quantity:e.target.value })} /></label>
       <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => patch({ quantity:String(Math.max(0,Number(fields.quantity.replace(',','.'))-1)) })}>− 1</Button><Button type="button" variant="outline" onClick={() => patch({ quantity:String(Number(fields.quantity.replace(',','.'))+1) })}>+ 1</Button><Button type="button" variant="outline" onClick={() => patch({ quantity:'0' })}>Il n’en reste plus</Button></div>
       <label className="block space-y-1">Unité<Input value={fields.unit} onChange={e => patch({ unit:e.target.value })} /></label>
-      <details><summary className="min-h-11 flex items-center cursor-pointer text-sm">Zone, date et précision</summary><div className="space-y-4 pt-2">
+      <details className="kitchen-fold text-base"><summary className="text-sm">Zone, date et précision</summary><div className="gap-4">
       <LocationPicker id={`zone-${item.id}`} label="Zone" value={fields.location} onChange={location => patch({ location:location ?? '' })} />
-      <label className="block space-y-1">Date utile (facultative)<Input type="date" value={fields.date} onChange={e => patch({ date:e.target.value })} /></label>
+      <label className="block space-y-1">Date utile (facultative)<DateInput value={fields.date} onChange={e => patch({ date:e.target.value })} /></label>
       <LotQualificationFields dateKind={fields.dateKind ?? 'unknown'} quality={fields.quality ?? 'unknown'} onDateKind={dateKind=>patch({ dateKind })} onQuality={quality=>patch({ quality })} />
-      <label className="block space-y-1">Ouvert le (facultatif)<Input type="date" className="h-11" value={fields.opened ?? item.opened_at ?? ''} max={calendarDate() ?? undefined} onChange={e => patch({ opened:e.target.value })} /></label>
+      <label className="block space-y-1">Ouvert le (facultatif)<DateInput className="h-11" value={fields.opened ?? item.opened_at ?? ''} max={calendarDate() ?? undefined} onChange={e => patch({ opened:e.target.value })} /></label>
       <p className="text-xs text-muted-foreground">Vide : pas encore ouvert. La date d’ouverture fait repartir le repère de conservation.</p>
       </div></details>
       </fieldset>
