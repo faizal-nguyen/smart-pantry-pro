@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { allocateCookingStock, describeUnit, formatNumber, ingredientMatchRank, isPackagingUnit, samePackagingUnit, type CookingAdjustment, type RecipeStockPreview, type StockLot } from '@smart/shared';
+import { allocateCookingStock, describeUnit, formatNumber, ingredientMatchRank, isPackagingUnit, samePackagingUnit, type CookingAdjustment, type RecipeStockPreview, type StockLot, type StockMissing } from '@smart/shared';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { CookingSessionSchema, patchCookingSession, confirmCookingSession, recoverCookingConfirmation, timerRemaining, type CookingSession } from '@/services/cookingSessions';
@@ -14,6 +14,14 @@ import AfterCookingFeedback from '@/components/recipes/AfterCookingFeedback';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 type Fields = Record<number,{ quantity:string; unit:string; lot:string; outside:boolean }>;
+/** Phone tests (4 December 2026): what blocks an ingredient is said case by case, with the way out. */
+const MISSING_TEXT: Record<StockMissing['reason'],string> = {
+  NOT_IN_STOCK:'Aucun lot de ton stock ne correspond : choisis-en un dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».',
+  INSUFFICIENT_QUANTITY:'Ton stock n’en a pas assez pour cette quantité : baisse-la, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».',
+  QUANTITY_UNKNOWN:'Indique la quantité utilisée.',
+  UNIT_UNKNOWN:'Unité inconnue : écris par exemple g, ml ou pièce, ou choisis un autre lot.',
+  UNIT_INCOMPATIBLE:'Ton lot est compté autrement (en pièces, en poids ou en volume) : change l’unité, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».',
+};
 const stateLabels: Record<CookingSession['state'],string> = { prepared:'Prête à commencer',in_progress:'En cours',review:'À confirmer',pending:'Confirmation à vérifier',done:'Repas enregistré',error:'À corriger',abandoned:'Cuisine abandonnée' };
 export default function CookingSessionPage() {
   const user = useAuthenticatedUser(), { sessionId } = useParams();
@@ -118,9 +126,9 @@ export default function CookingSessionPage() {
         {!item.outside && <><div className="grid grid-cols-2 gap-2"><label className="text-sm">Quantité utilisée<Input inputMode="decimal" aria-label={`Quantité utilisée de ${ingredient.ingredient_name}`} value={item.quantity} onChange={e => updateField(index,{ quantity:e.target.value })} /></label><label className="text-sm">Unité<Input aria-label={`Unité utilisée de ${ingredient.ingredient_name}`} value={item.unit} onChange={e => updateField(index,{ unit:e.target.value })} /></label></div>
         <label className="block text-sm">Lot ou substitution<select className="mt-1 w-full h-11 rounded-md border bg-background px-2" aria-label={`Lot pour ${ingredient.ingredient_name}`} value={item.lot} onChange={e => updateField(index,{ lot:e.target.value })}><option value="">Lots correspondants, dates les plus proches en premier</option>{preview?.lots.filter(lot => lot.quantity>0).map(lot => <option key={lot.id} value={lot.id}>{lot.product_name} · {lot.quantity} {lot.unit} · {pantryDateLabel(lot.expiry_date)}</option>)}</select></label>
         {missing ? (() => { const lot = ['UNIT_UNKNOWN','UNIT_INCOMPATIBLE'].includes(missing.reason) ? packagingLot(index,item.unit,item.lot) : undefined;
-            // V11-05 E9: the prompt says what is to settle; the generic warning is not repeated above it.
+            // V11-05 E9: the prompt says what is to settle; no warning is repeated above it.
             return lot ? <PackagingPrompt key={`${lot.id}:${describeUnit(item.unit)?.dimension}`} lot={lot} ingredientUnit={item.unit} onSaved={refreshPreview} />
-              : <p role="status" className="text-destructive">Stock insuffisant ou quantité/unité à vérifier.</p>; })()
+              : <p role="status" className="text-destructive">{MISSING_TEXT[missing.reason]}</p>; })()
           : allocation?.allocations.filter(row => row.ingredient_index === index).map(row => { const lot = preview?.lots.find(entry => entry.id===row.inventory_id);
             return <p className="text-sm text-muted-foreground" key={row.inventory_id}>Lot {lot?.product_name} : retirer {number(row.quantity)} {row.unit} · {pantryDateLabel(lot?.expiry_date)}{row.via_packaging ? conversion(lot) : ''}</p>; })}</>}
       </fieldset>; })}
