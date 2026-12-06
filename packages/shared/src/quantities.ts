@@ -120,6 +120,13 @@ export function describeUnit(value: string | null | undefined) {
   return UNITS[unitName(value)] ?? null;
 }
 
+// « Une pincée », « un trait »: too small to weigh. Not « filet », which also counts fillets of fish or meat.
+const TRACE_UNITS = new Set(['pincee', 'trait', 'goutte', 'soupcon', 'pointe', 'au gout', 'selon gout', 'a volonte']);
+/** V11-03 E5b: an amount the stock never takes from a lot, nor asks about after cooking. */
+export function isTraceUnit(value: string | null | undefined): boolean {
+  return TRACE_UNITS.has(unitKey(value));
+}
+
 export class QuantityError extends Error {
   constructor(public readonly code: 'UNIT_UNKNOWN' | 'UNIT_INCOMPATIBLE' | 'INVALID_QUANTITY', message: string) {
     super(message);

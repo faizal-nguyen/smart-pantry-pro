@@ -1,4 +1,4 @@
-import { allocateCookingStock, describeCookPlan, planCookFromStock, type StockIngredient, type StockLot } from '@smart/shared';
+import { allocateCookingStock, describeCookPlan, isTraceUnit, planCookFromStock, type StockIngredient, type StockLot } from '@smart/shared';
 
 const lot = (id: string, product_name: string, quantity: number, unit: string): StockLot =>
   ({ id, product_id: 'p-' + id, product_name, quantity, unit, stock_version: 1 });
@@ -98,3 +98,22 @@ test('a cooking through a packaging says which, once, before and after', () => {
     'Rien à retirer de ton stock.', 'Quantité ou unité à préciser, je n’y touche pas : Tomates concassées.']);
 });
 
+
+// V11-03 E5b: « Il en reste combien ? » on a bottle with no packaging, sent as the lot's own unit.
+describe('what is left of a lot counted in packagings', () => {
+  const oil = { ...lot('huile', "Huile d'olive", 1, 'bouteille'), id: '00000000-0000-4000-8000-000000000003', product_id: '00000000-0000-4000-8000-000000000103' };
+  const recipe = [ingredient("Huile d'olive", 2, 'c. à soupe'), ingredient('Sel', 1, 'pincée')];
+
+  test('¾ left takes ¼ of the bottle: accepted without a packaging, nothing missing', () => {
+    expect(planCookFromStock(recipe.slice(0, 1), [oil], 2, 2).outside).toEqual([{ ingredient_index: 0, ingredient_name: "Huile d'olive", reason: 'UNIT_UNKNOWN' }]);
+    const actual = allocateCookingStock(recipe.slice(0, 1), [oil], 2, 2,
+      [{ ingredient_index: 0, quantity: 0.25, unit: 'bouteille', inventory_id: oil.id, inventory_product_id: oil.product_id }]);
+    expect(actual.missing).toEqual([]);
+    expect(actual.allocations).toEqual([{ ingredient_index: 0, inventory_id: oil.id, quantity: 0.25, unit: 'bouteille', expected_version: 1 }]);
+  });
+
+  test('amounts too small to weigh are named as such', () => {
+    expect(['pincée', 'Pincées', 'pincée(s)', 'goutte', 'trait', 'soupçon', 'au goût', 'à volonté'].map(isTraceUnit)).toEqual(Array(8).fill(true));
+    expect(['g', 'c. à soupe', 'bouteille', 'filet', 'gousse', '', null].map(isTraceUnit)).toEqual(Array(7).fill(false));
+  });
+});
