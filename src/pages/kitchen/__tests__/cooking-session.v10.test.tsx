@@ -1,4 +1,4 @@
-import { act,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { act,fireEvent,render,screen,waitFor,within } from '@testing-library/react';
 import { MemoryRouter,Routes,Route } from 'react-router-dom';
 import CookingSessionPage from '../CookingSessionPage';
 import { startCookingSession,readCookingSessions,patchCookingSession } from '@/services/cookingSessions';
@@ -25,117 +25,191 @@ test('step and timer return after remount, with a focused heading and no stock w
   expect(readCookingSessions(A)[0].timers).toHaveLength(1);
   expect(executeStockCommand).not.toHaveBeenCalled();
 });
-test('actual quantity enters one typed confirmation, then reopening the completed screen sends nothing',async()=>{
-  jest.mocked(executeStockCommand).mockResolvedValue({ command_id:ID,command_type:'consume_recipe',status:'confirmed',journal_id:ID,affected_tables:['inventory','cooking_journal'] });
-  const page=show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
-  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeEnabled());
-  fireEvent.change(screen.getByLabelText('Quantité utilisée de Farine'),{ target:{ value:'125' } });
-  fireEvent.click(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' }));
-  await screen.findByText('Le stock et le journal sont confirmés. Ce repas ne sera pas enregistré une deuxième fois.');
-  expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ payload:expect.objectContaining({ adjustments:[{ ingredient_index:0,quantity:125,unit:'g' }] }) }),A);
-  page.unmount();show();expect(executeStockCommand).toHaveBeenCalledTimes(1);
+// V11-03 E5b: « Ce que tu as utilisé » starts filled in and is corrected by exception; nothing blocks the confirmation.
+const CONFIRMED={ command_id:ID,command_type:'consume_recipe' as const,status:'confirmed' as const,journal_id:ID,affected_tables:['inventory','cooking_journal'] };
+const sent=()=>{ const calls=jest.mocked(executeStockCommand).mock.calls;return calls[calls.length-1]?.[0].payload as Record<string,unknown>; };
+async function reviewOf(value:typeof preview) {
+  localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(value);
+  await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
+  const page=show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
+  fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+  return page;
+}
+const taken=()=>screen.getByRole('list',{ name:'Je retire de ton stock' });
+
+describe('the review of what was used',()=>{
+  test('filled in as the recipe: one gesture takes it, and reopening the completed screen sends nothing',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    const page=show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    await waitFor(()=>expect(screen.getByRole('button',{ name:'Retirer du stock' })).toBeEnabled());
+    const line=within(taken()).getByRole('listitem');
+    expect(line.textContent).toContain('200 g, comme la recette');
+    expect(line.textContent).toContain('1 kg → il restera 0,8 kg');
+    expect(screen.getByText('Annulable juste après')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
+    await screen.findByText('Le stock et le journal sont confirmés. Ce repas ne sera pas enregistré une deuxième fois.');
+    expect(sent()).toMatchObject({ adjustments:[],outside_inventory:[] });
+    page.unmount();show();expect(executeStockCommand).toHaveBeenCalledTimes(1);
+  });
+
+  test('a line corrected in the sheet: the amount and its lot are sent, the focus comes back',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    await reviewOf(preview);
+    const edit=await screen.findByRole('button',{ name:'Modifier Farine' });
+    edit.focus();fireEvent.click(edit);
+    const sheet=await screen.findByRole('dialog',{ name:'Farine' });
+    const amount=within(sheet).getByRole('textbox',{ name:'Quantité utilisée de Farine' }) as HTMLInputElement;
+    expect(amount.value).toBe('200');
+    fireEvent.change(amount,{ target:{ value:'5000' } });
+    expect(within(sheet).getByRole('status').textContent).toMatch(/^Ton stock n’en compte que 1.000 g\.$/);
+    expect(within(sheet).getByRole('button',{ name:'Valider' })).toBeDisabled();
+    fireEvent.change(amount,{ target:{ value:'250' } });
+    expect(within(sheet).getByRole('status').textContent).toBe('Il te restera 0,75 kg.');
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Valider' }));
+    await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button',{ name:'Modifier Farine' })).toHaveFocus();
+    expect(within(taken()).getByRole('listitem').textContent).toContain('Corrigé · la recette disait 200 g');
+    fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ adjustments:[{ ingredient_index:0,quantity:250,unit:'g',inventory_id:LOT,inventory_product_id:LOT }],outside_inventory:[] });
+  });
+
+  test('« Rien » leaves the ingredient untouched, and the button says the meal is only recorded',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    await reviewOf(preview);
+    fireEvent.click(await screen.findByRole('button',{ name:'Modifier Farine' }));
+    const sheet=await screen.findByRole('dialog',{ name:'Farine' });
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Rien' }));
+    expect(within(sheet).getByRole('button',{ name:'Rien' })).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Valider' }));
+    fireEvent.click(await screen.findByRole('button',{ name:'Enregistrer le repas' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ adjustments:[],outside_inventory:[0] });
+  });
+
+  test('nothing blocks: an ingredient absent from the stock is said, never in red, and the meal is recorded',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    await reviewOf({ ...preview,lots:[] });
+    expect(await screen.findByText('Rien à retirer · 1')).toBeTruthy();
+    expect(screen.getByText('· pas dans ton stock')).toBeTruthy();
+    expect(screen.queryByRole('list',{ name:'Je retire de ton stock' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('.text-destructive')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le repas' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ adjustments:[],outside_inventory:[0] });
+  });
+
+  test('a substitution: an absent ingredient taken from another product found in the stock; close products only otherwise',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    const LOT2='20000000-0000-4000-8000-000000000002',P2='10000000-0000-4000-8000-000000000002';
+    await reviewOf({ ...preview,recipe:{ ...preview.recipe,ingredients:[{ ingredient_name:'Farine',quantity:200,unit:'g' },{ ingredient_name:'Sucre',quantity:50,unit:'g' }] },
+      lots:[...preview.lots,{ id:LOT2,product_id:P2,product_name:'Cassonade',quantity:500,unit:'g',stock_version:0 }] });
+    fireEvent.click(await screen.findByRole('button',{ name:'Modifier Farine' }));
+    let sheet=await screen.findByRole('dialog',{ name:'Farine' });
+    expect(within(sheet).getAllByRole('radio').map(radio=>radio.closest('label')?.textContent)).toEqual(['Farine · 1 kg']);
+    expect(within(sheet).getByText('Seulement les produits proches de « Farine ».')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Fermer' }));
+    await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button',{ name:'J’en ai pris dans mon stock : Sucre' }));
+    sheet=await screen.findByRole('dialog',{ name:'Sucre' });
+    expect(within(sheet).getByRole('status').textContent).toBe('Choisis le produit pris dans ton stock.');
+    fireEvent.change(within(sheet).getByRole('searchbox',{ name:'Chercher un produit du stock' }),{ target:{ value:'cass' } });
+    fireEvent.click(within(sheet).getByRole('radio',{ name:'Cassonade · 500 g' }));
+    fireEvent.change(within(sheet).getByRole('textbox',{ name:'Quantité utilisée de Sucre' }),{ target:{ value:'50' } });
+    expect(within(sheet).getByRole('status').textContent).toBe('Il te restera 450 g.');
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Valider' }));
+    await waitFor(()=>expect(within(taken()).getAllByRole('listitem')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ adjustments:[{ ingredient_index:1,quantity:50,unit:'g',inventory_id:LOT2,inventory_product_id:P2 }],outside_inventory:[] });
+  });
 });
 
-// V11-05 E9: a lot in boîtes against a recipe in grams goes through the packaging of its product.
-describe('packaging',()=>{
+// The gauge of B (choice of 4 December 2026): a lot counted in packagings, met by a recipe in spoons.
+describe('what is left of a lot counted in packagings',()=>{
   const PRODUCT='10000000-0000-4000-8000-000000000001';
+  const oil={ ...preview,recipe:{ ...preview.recipe,name:'Vinaigrette',ingredients:[{ ingredient_name:'Huile d’olive',quantity:2,unit:'c. à soupe' }] },
+    lots:[{ id:LOT,product_id:PRODUCT,product_name:'Huile d’olive',quantity:1,unit:'bouteille',stock_version:0 }] };
   const boxed=(packaging:boolean)=>({ ...preview,recipe:{ ...preview.recipe,name:'Sauce',ingredients:[{ ingredient_name:'Tomates concassées',quantity:200,unit:'g' }] },
     lots:[{ id:LOT,product_id:PRODUCT,product_name:'Tomates concassées',quantity:2,unit:'boîte',stock_version:0,
       ...(packaging ? { packaging:{ count_unit:'boîte',quantity:400,unit:'g',settings_version:3 } } : {}) }] });
-  async function review(packaging:boolean) {
-    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(boxed(packaging));
-    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
-    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
-    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
-  }
-  test('the line says the conversion it uses, and the confirmation declares the packaging on its version',async()=>{
-    jest.mocked(executeStockCommand).mockResolvedValue({ command_id:ID,command_type:'consume_recipe',status:'confirmed',journal_id:ID,affected_tables:['inventory','cooking_journal'] });
-    await review(true);
-    expect(await screen.findByText(/retirer 0,5 boîte .* 1 boîte = 400 g, ton conditionnement/)).toBeTruthy();
-    await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' }));
-    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalledWith(expect.objectContaining({ payload:expect.objectContaining({
-      equivalences:[{ product_id:PRODUCT,settings_version:3 }] }) }),A));
+  const gauge=(name:string)=>screen.getByRole('group',{ name:`Ce qu’il reste de ${name}` });
+
+  test('¾ left takes a quarter of the bottle, kept on a remount, without a packaging',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    const page=await reviewOf(oil);
+    await screen.findByText('À préciser');
+    expect(within(gauge('Huile d’olive')).getAllByRole('button').map(button=>button.textContent)).toEqual(['Comme avant','¾','½','¼','Vide']);
+    expect(within(gauge('Huile d’olive')).getByRole('button',{ name:'Comme avant' })).toHaveAttribute('aria-pressed','true');
+    expect(screen.getByText('Je n’y touche pas.')).toHaveAttribute('role','status');
+    expect(screen.getByRole('button',{ name:'Enregistrer le repas' })).toBeEnabled();
+    fireEvent.click(within(gauge('Huile d’olive')).getByRole('button',{ name:'¾' }));
+    expect(screen.getByText('Je retire ¼ de bouteille.')).toBeTruthy();
+    page.unmount();show();
+    await waitFor(()=>expect(within(gauge('Huile d’olive')).getByRole('button',{ name:'¾' })).toHaveAttribute('aria-pressed','true'));
+    fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
+    await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ adjustments:[{ ingredient_index:0,quantity:0.25,unit:'bouteille',inventory_id:LOT,inventory_product_id:PRODUCT }],outside_inventory:[] });
+    expect(sent()).not.toHaveProperty('equivalences');
   });
-  // Review 2026-12-02: the lot chosen as a substitute is the one asked about; a packaging in another unit is replaced, said so.
-  test('the prompt asks about the lot chosen in « Lot ou substitution », and names a packaging it would replace',async()=>{
-    const OTHER='20000000-0000-4000-8000-000000000009',PEELED='10000000-0000-4000-8000-000000000009';
-    const both={ ...boxed(true),lots:[...boxed(true).lots,{ id:OTHER,product_id:PEELED,product_name:'Tomates pelées',quantity:3,unit:'boîte',stock_version:0,
-      packaging:{ count_unit:'bocal',quantity:0.75,unit:'l',settings_version:1 } }] };
-    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue(both);
-    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
-    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
-    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
-    await screen.findByText(/1 boîte = 400 g, ton conditionnement/);
-    expect(screen.queryByRole('form',{ name:/Conditionnement de/ })).toBeNull();
-    fireEvent.change(screen.getByRole('combobox',{ name:'Lot pour Tomates concassées' }),{ target:{ value:OTHER } });
-    const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates pelées' });
-    expect(prompt.textContent).toContain('Il remplace « 1 bocal = 0,75 l », enregistré pour ce produit.');
+
+  test('changing the portions starts the review over',async()=>{
+    await reviewOf(oil);
+    fireEvent.click(await screen.findByRole('button',{ name:'¾' }));
+    fireEvent.change(screen.getByLabelText('Nombre de portions'),{ target:{ value:'2' } });
+    await waitFor(()=>expect(within(gauge('Huile d’olive')).getByRole('button',{ name:'Comme avant' })).toHaveAttribute('aria-pressed','true'));
   });
-  test('without a packaging, it is asked on the spot, saved for the product, and the stock is checked again',async()=>{
-    mockSaveSetting.mockResolvedValue({ is_staple:false,min_quantity:null,min_unit:null,settings_version:0,equivalence_count_unit:'boîte',equivalence_quantity:400,equivalence_unit:'g' });
-    await review(false);
-    const prompt=await screen.findByRole('form',{ name:'Conditionnement de Tomates concassées' });
-    expect(prompt.textContent).toContain('Ton stock compte Tomates concassées en boîte : combien contient 1 boîte ?');
-    // The prompt says what is to settle: the generic warning is not repeated above it.
-    expect(document.querySelector('p.text-destructive[role="status"]')).toBeNull();
-    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
+
+  test('a packaging already saved is said on the line, and declared on its version',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    await reviewOf(boxed(true));
+    await waitFor(()=>expect(screen.getByRole('button',{ name:'Retirer du stock' })).toBeEnabled());
+    const line=within(taken()).getByRole('listitem').textContent;
+    expect(line).toContain('1 boîte = 400 g, ton conditionnement');
+    expect(line).toContain('2 boîtes → il restera 1 ½ boîte');
+    fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
+    await waitFor(()=>expect(sent()).toMatchObject({ equivalences:[{ product_id:PRODUCT,settings_version:3 }] }));
+  });
+
+  test('the packaging is optional: one tap saves it, the stock is checked again and the line takes it',async()=>{
+    mockSaveSetting.mockResolvedValue({ is_staple:false,min_quantity:null,min_unit:null,settings_version:3,equivalence_count_unit:'boîte',equivalence_quantity:400,equivalence_unit:'g' });
+    await reviewOf(boxed(false));
+    const question=await screen.findByRole('group',{ name:/^Facultatif : combien contient 1 boîte \?/ });
+    expect(within(question).getAllByRole('button').map(button=>button.textContent)).toEqual(['250 g','400 g','500 g','1 kg','Autre…','Plus tard']);
+    expect(screen.getByRole('button',{ name:'Enregistrer le repas' })).toBeEnabled();
+    jest.mocked(previewRecipeStock).mockResolvedValue(boxed(true));
+    const calls=jest.mocked(previewRecipeStock).mock.calls.length;
+    fireEvent.click(within(question).getByRole('button',{ name:'1 boîte = 400 g' }));
+    await waitFor(()=>expect(mockSaveSetting).toHaveBeenCalledWith({ isStaple:false,minimum:null,packaging:{ countUnit:'boîte',quantity:400,unit:'g' } }));
+    await waitFor(()=>expect(jest.mocked(previewRecipeStock).mock.calls.length).toBeGreaterThan(calls));
+    const notice=await screen.findByText('Conditionnement enregistré : 1 boîte de Tomates concassées = 400 g.');
+    expect(notice).toHaveAttribute('role','status');
+    expect(notice).toHaveFocus();
+    await waitFor(()=>expect(within(taken()).getByRole('listitem').textContent).toContain('1 boîte = 400 g, ton conditionnement'));
+  });
+
+  test('« Autre… » opens the full form, which checks what is typed; « Plus tard » folds the question, the gauge stays',async()=>{
+    await reviewOf(boxed(false));
+    const question=await screen.findByRole('group',{ name:/^Facultatif/ });
+    fireEvent.click(within(question).getByRole('button',{ name:'Autre…' }));
+    expect(within(question).getByRole('button',{ name:'Autre…' })).toHaveAttribute('aria-expanded','true');
     fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
     expect(await screen.findByText('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.')).toBeTruthy();
     expect(mockSaveSetting).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox',{ name:'Contenu de 1 boîte' }),{ target:{ value:'400' } });
-    const calls=jest.mocked(previewRecipeStock).mock.calls.length;
-    fireEvent.click(screen.getByRole('button',{ name:'Enregistrer le conditionnement' }));
-    await waitFor(()=>expect(mockSaveSetting).toHaveBeenCalledWith({ isStaple:false,minimum:null,packaging:{ countUnit:'boîte',quantity:400,unit:'g' } }));
-    await waitFor(()=>expect(jest.mocked(previewRecipeStock).mock.calls.length).toBeGreaterThan(calls));
-    // Said, and the focus lands on it: the form it replaces is gone.
-    const notice=await screen.findByText('Conditionnement enregistré : 1 boîte de Tomates concassées = 400 g.');
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(notice).toHaveFocus();
+    fireEvent.click(within(question).getByRole('button',{ name:'Plus tard' }));
+    expect(screen.queryByRole('group',{ name:/^Facultatif/ })).toBeNull();
+    expect(gauge('Tomates concassées')).toBeTruthy();
   });
-  // V11-03 E5: the prompt rendered nothing when the product's setting could not be read, and the line said nothing.
-  test('a product setting that cannot be read leaves the reason said',async()=>{
+
+  test('a product setting that cannot be read leaves out the question, never the gauge',async()=>{
     mockSettingAvailable=false;
-    await review(false);
-    await waitFor(()=>expect(document.querySelector('p.text-destructive[role="status"]')).not.toBeNull());
-    expect(screen.queryByRole('form',{ name:'Conditionnement de Tomates concassées' })).toBeNull();
-    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
-  });
-});
-
-
-// Tests sur téléphone (4 décembre 2026) : « Stock insuffisant ou quantité/unité à vérifier. » ne disait pas lequel des cas.
-describe('what blocks an ingredient is said, case by case',()=>{
-  async function review(lots=preview.lots) {
-    localStorage.clear();jest.mocked(previewRecipeStock).mockResolvedValue({ ...preview,lots });
-    await startCookingSession(A,{ id:R,source:'recipes' },['Mélanger']);
-    show();fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));
-    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
-  }
-  async function said(text:string) {
-    const message=await screen.findByText(text);
-    expect(message).toHaveAttribute('role','status');
-    expect(message).toHaveClass('text-destructive');
-    expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeDisabled();
-  }
-  test('no lot of the stock matches',async()=>{
-    await review([]);
-    await said('Rien de disponible dans ton stock pour cet ingrédient : choisis un lot dans « Lot ou substitution », ou coche « Utilisé hors de mon stock suivi ».');
-  });
-  test('the stock holds less than the quantity typed',async()=>{
-    await review();
-    fireEvent.change(screen.getByLabelText('Quantité utilisée de Farine'),{ target:{ value:'5000' } });
-    await said('Ton stock n’en a pas assez pour cette quantité : baisse-la, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».');
-  });
-  test('the lot is counted in another kind of unit',async()=>{
-    await review();
-    fireEvent.change(screen.getByLabelText('Unité utilisée de Farine'),{ target:{ value:'pièce' } });
-    await said('Ton lot est compté autrement (en pièces, en poids ou en volume) : change l’unité, choisis un autre lot, ou coche « Utilisé hors de mon stock suivi ».');
-  });
-  test('the unit typed is unknown',async()=>{
-    await review();
-    fireEvent.change(screen.getByLabelText('Unité utilisée de Farine'),{ target:{ value:'pincée' } });
-    await said('Unité à vérifier : écris par exemple g, ml ou pièce, ou choisis un autre lot. Si c’est l’unité du lot, corrige-la dans « Mon stock ».');
+    await reviewOf(boxed(false));
+    expect(await screen.findByText('À préciser')).toBeTruthy();
+    expect(gauge('Tomates concassées')).toBeTruthy();
+    expect(screen.queryByRole('group',{ name:/^Facultatif/ })).toBeNull();
+    expect(screen.getByRole('button',{ name:'Enregistrer le repas' })).toBeEnabled();
   });
 });
 
@@ -216,7 +290,7 @@ describe('timers',()=>{
   test('a running timer follows the review, paused and resumed there',async()=>{
     patchCookingSession(A,ID,{ state:'review',timers:[{ id:T,step:1,duration_ms:600000,remaining_ms:600000,ends_at:Date.now()+300_000 }] });
     show();
-    await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer et mettre à jour le stock' })).toBeEnabled());
+    await waitFor(()=>expect(screen.getByRole('button',{ name:'Retirer du stock' })).toBeEnabled());
     expect(screen.getByText('Étape 2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{ name:'Pause' }));
     expect(screen.getByRole('timer').textContent).toMatch(/^En pause · /);

@@ -25,3 +25,8 @@ export function useOwnedValue<T>(owner: string, name: string, fallback: T): [T,(
   try { if (raw) value = JSON.parse(raw) as T; } catch { error = 'La saisie enregistrée est illisible ou inaccessible. Elle reste conservée.'; }
   return [value,useCallback((next: T) => writeOwnedValue(owner,name,next),[owner,name]),error];
 }
+/** Removes a value only when one is kept (no change event for nothing); never throws. */
+export function forgetOwnedValue(owner: string, name: string): void {
+  try { if (localStorage.getItem(`v10-routine:${owner}:${name}`) !== null) removeOwnedValue(owner, name); }
+  catch { /* Storage unavailable: nothing kept to forget. */ }
+}
