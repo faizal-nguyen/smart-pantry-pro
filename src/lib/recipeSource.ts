@@ -64,8 +64,13 @@ async function resolveRecipe(id: string, owner: string | null, source: RecipeRef
   const catalog = await supabase.from('recipes_catalog').select('*').eq('id',id).maybeSingle();
   if (catalog.error) throw catalog.error;
   if (!catalog.data) return null;
-  const row = catalog.data as RecipeCatalogRow & { ingredients_json?: unknown };
-  const mapped = mapLibraryRecipe({ id, user_id: '', is_from_catalog: true, catalog_recipe: row, created_at: row.created_at, updated_at: row.updated_at });
+  return mapCatalogRecipe(catalog.data as CatalogRecipeRow);
+}
+
+export type CatalogRecipeRow = RecipeCatalogRow & { ingredients_json?: unknown };
+/** A catalogue row as the app shows it: its own reference, read-only, ingredients inline. Shared by the detail page and « À cuisiner bientôt ». */
+export function mapCatalogRecipe(row: CatalogRecipeRow): UnifiedRecipe {
+  const mapped = mapLibraryRecipe({ id: row.id, user_id: '', is_from_catalog: true, catalog_recipe: row, created_at: row.created_at, updated_at: row.updated_at });
   return { ...mapped, source: 'recipes_catalog', user_id: null, is_public: true,
     inlineIngredients: normalizeRecipeIngredients(row.ingredients_json) } as UnifiedRecipe;
 }

@@ -5,16 +5,24 @@ import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from 
 import { useRecipeLifecycle } from '@/hooks/useRecipeLifecycle';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import AfterCookingFeedback from './AfterCookingFeedback';
-export default function RecipeLibraryActions({recipe,name,detail=false}:{recipe:RecipeEvaluationInput['recipe'];name:string;detail?:boolean}){
+type RecipeRef=RecipeEvaluationInput['recipe'];
+/** `queuedAs`: the catalogue reference of a saved catalogue recipe. An envie put on it before saving counts here too (recipe fix 2026-12-06). */
+export default function RecipeLibraryActions({recipe,name,detail=false,queuedAs}:{recipe:RecipeRef;name:string;detail?:boolean;queuedAs?:RecipeRef}){
   const life=useRecipeLifecycle(),owner=useAuthenticatedUser().id,state=life.stateFor(recipe);
+  const queuedRefs=[recipe,...(queuedAs?[queuedAs]:[])].filter(ref=>life.stateFor(ref)?.queued_at);
+  const queued=queuedRefs.length>0;
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false),[recorded,setRecorded]=useState(false);
   const save=async(action:'queue'|'unqueue'|'cooked')=>{
     if(busy)return;setBusy(true);setError('');
-    try{await life.save(recipe,action);if(action==='cooked'){setConfirm(false);setRecorded(true);}}
+    try{
+      if(action==='unqueue')for(const ref of queuedRefs)await life.save(ref,'unqueue');
+      else await life.save(recipe,action);
+      if(action==='cooked'){setConfirm(false);setRecorded(true);}
+    }
     catch(e){setError(e instanceof Error?e.message:'Choix non confirmé. Réessaie.');}finally{setBusy(false);}
   };
   return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2"><Button variant={state?.queued_at?'secondary':'outline'} className="min-h-11 whitespace-normal" aria-label={`${state?.queued_at?'Retirer de':'Ajouter à'} À cuisiner bientôt : ${name}`} aria-pressed={!!state?.queued_at} disabled={busy||life.isLoading||life.isError} onClick={()=>void save(state?.queued_at?'unqueue':'queue')}>{state?.queued_at?'Dans À cuisiner bientôt':'À cuisiner bientôt'}</Button>
+    <div className="flex flex-wrap gap-2"><Button variant={queued?'secondary':'outline'} className="min-h-11 whitespace-normal" aria-label={`${queued?'Retirer de':'Ajouter à'} À cuisiner bientôt : ${name}`} aria-pressed={queued} disabled={busy||life.isLoading||life.isError} onClick={()=>void save(queued?'unqueue':'queue')}>{queued?'Dans À cuisiner bientôt':'À cuisiner bientôt'}</Button>
       {detail&&<Button variant="ghost" className="min-h-11" disabled={busy||life.isLoading||life.isError} onClick={()=>setConfirm(true)}>Je l’ai faite</Button>}
     </div>
     {detail&&<p className="text-sm text-muted-foreground">{life.isLoading?'Lecture de ton historique…':life.isError?'Historique indisponible.':state?.last_cooked_at?`Dernière préparation enregistrée : ${formatDate(state.last_cooked_at, 'numeric')}.`:'Aucune préparation enregistrée.'}</p>}

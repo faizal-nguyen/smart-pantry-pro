@@ -10,6 +10,9 @@ const mockPostFeedback=jest.fn();
 jest.mock('@/services/recommendationsApi',()=>({ ...jest.requireActual('@/services/recommendationsApi'),postRecipeFeedback:(...args:unknown[])=>mockPostFeedback(...args) }));
 const owner='00000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useRoutineMealIdeas',()=>({ useRoutineMealIdeas:()=>({ owner,data:mockResult,isLoading:false,isError:false,refetch:jest.fn() }) }));
+// The full cards carry « À cuisiner bientôt » (recipe fix 2026-12-06): a session and an empty selection.
+jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:owner }) }));
+jest.mock('@/hooks/useRecipeLifecycle',()=>({ ...jest.requireActual('@/hooks/useRecipeLifecycle'),useRecipeLifecycleData:()=>({ data:{ recipes:[] },isLoading:false,isError:false,stateFor:()=>undefined,save:jest.fn(),refetch:jest.fn() }) }));
 jest.mock('@/hooks/useNutritionProfile',()=>({ useNutritionProfile:()=>({ data:{ profile:{ version:mockProfileVersion } },isLoading:false,error:null }) }));
 jest.mock('@/lib/api',()=>({ apiPost:jest.fn(),apiGet:jest.fn(),apiPatch:jest.fn(),ApiError:class extends Error {} }));
 jest.mock('@/integrations/supabase/client',()=>({ supabase:{ auth:{ getSession:jest.fn() } } }));

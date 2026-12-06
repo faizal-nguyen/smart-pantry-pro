@@ -16,6 +16,8 @@ import { recipeDetailPath } from '@/lib/recipeLinks';
 import { dailyPick,dailyPickKey } from '@/lib/dailyPick';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
+import RecipeSoonAction from './RecipeSoonAction';
+import { OptionalRecipeLifecycleProvider } from './RecipeLifecycleProvider';
 function SuggestionFrame({owner,recipe,children}:{owner?:string;recipe:RecommendedRecipeView;children:ReactNode}){
   const ref=useRecipeExposure(owner,recipe.reference);
   return <li ref={ref} className="culinary-recipe-card">{children}</li>;
@@ -100,6 +102,7 @@ function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel
       {!compact && ['partial','unavailable'].includes(recipe.nutrition.status) && <p className="culinary-recipe-nutrition">Nutrition {recipe.nutrition.status==='partial' ? 'partielle' : 'indisponible'} : estimation à vérifier.</p>}
       <Button className="culinary-recipe-cta min-h-11 w-full" variant={mode==='idea' ? 'default':'outline'} asChild><Link to={recipeDetailPath(recipe.reference,recipe.servings)}>Voir la recette</Link></Button>
       {compact ? <DialogTrigger asChild><Button className="culinary-recipe-more min-h-11" variant="link">Autres idées</Button></DialogTrigger> : <div className="culinary-recipe-evidence space-y-2">
+        {mode!=='excluded' && <RecipeSoonAction recipe={recipe.reference} name={recipe.name}/>}
         <RecommendationEvidenceDetails recipe={recipe} summaryShown />
         {mode==='idea' && <><Button className="min-h-11 w-full" variant="ghost" disabled={busy || (!!pending && (pending.recipe.id!==recipe.id || pending.recipe.source!==recipe.reference.source || pending.feedback!=='not_today'))} onClick={()=>void feedback(recipe,'not_today')}>{dismissLabel}</Button><details><summary className="min-h-11 cursor-pointer text-sm">Donner un retour sur cette recette</summary><p className="mb-2 text-sm text-muted-foreground">Après l’avoir essayée, indique ce que tu voudrais retrouver dans tes prochaines idées.</p><div className="flex flex-wrap gap-2" aria-label={`Retour sur ${recipe.name}`}>{feedbackLabels.map(([value,label])=><Button key={value} className="min-h-11 whitespace-normal" variant="outline" disabled={busy || (!!pending && (pending.recipe.id!==recipe.id || pending.recipe.source!==recipe.reference.source || pending.feedback!==value))} onClick={()=>void feedback(recipe,value)}>{label}</Button>)}</div></details></>}
       </div>}
@@ -115,11 +118,13 @@ function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel
     {pending && <div role="status" className="space-y-2"><p>Un retour reste à confirmer.</p><Button className="min-h-11" variant="outline" disabled={busy} onClick={()=>void feedback({ reference:pending.recipe } as RecommendedRecipeView,pending.feedback)}>Vérifier le retour conservé</Button></div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}{confirmation && <p role="status">{confirmation}</p>}
   </>;
-  return <Dialog open={featured && explore} onOpenChange={setExplore}><div className={featured ? 'culinary-featured' : 'space-y-3'} data-culinary-view={design}>
+  // Recipe fix 2026-12-06: the full cards offer « À cuisiner bientôt ». On the home page, the selection is read only once « Autres idées » opens.
+  const content=<Dialog open={featured && explore} onOpenChange={setExplore}><div className={featured ? 'culinary-featured' : 'space-y-3'} data-culinary-view={design}>
     {query.isLoading ? featured ? <LoadingSkeleton label="Recherche d’idées avec ton profil et ton stock…" count={1} itemClassName="h-60 rounded-xl" /> : <div className="culinary-recipe-state" role="status">Recherche d’idées avec ton profil et ton stock…</div> : query.isError ? <div role="alert" className="culinary-recipe-state"><p>{query.error?.message ?? 'Les idées ne peuvent pas être vérifiées.'}</p><Button className="min-h-11" variant="outline" onClick={()=>void query.refetch()}>Réessayer les idées</Button></div> : !ideas.length ? <div className="culinary-recipe-state"><h3 className="kitchen-section-title">Trouvons ton prochain repas.</h3>{closest.length ? <><p>Rien de complet dans ton stock pour ce repas : voici les recettes les plus proches.</p><ul className="culinary-recipe-grid">{closest.map((recipe,index)=>render(recipe,'closest',index===0))}</ul></>
         : <p>Aucune idée pour ce repas avec ton stock. Tu peux regarder les recettes à vérifier ou ajouter tes ingrédients.</p>}{onAddStock && <Button className="min-h-11" variant="outline" onClick={onAddStock}>Ajouter des ingrédients</Button>}{onBrowse ? <Button className="min-h-11" variant="outline" onClick={onBrowse}>Parcourir les recettes</Button> : <Button className="min-h-11" variant="outline" asChild><Link to="/kitchen/recipes#recipe-search">Parcourir les recettes</Link></Button>}{featured && <DialogTrigger asChild><Button variant="link" className="min-h-11">Voir les recettes à vérifier</Button></DialogTrigger>}</div> : featured ? <ul className="culinary-featured-list">{render(ideas[0],'idea',true,true)}</ul> : <ul className="culinary-recipe-grid">{ideas.map((recipe,index)=>render(recipe,'idea',index===0))}</ul>}
     {!featured && additionalGroups}
     {(!featured || !explore) && feedbackStatus}
-    {featured && <DialogContent className="routine-dialog culinary-ideas-dialog" presentation="sheet"><DialogHeader><DialogTitle>D’autres idées pour ton repas</DialogTitle><DialogDescription>Retrouve les propositions, leurs raisons, les vérifications et tes retours.</DialogDescription></DialogHeader><ul className="culinary-recipe-grid">{ideas.map(recipe=>render(recipe,'idea'))}</ul>{additionalGroups}{feedbackStatus}</DialogContent>}
+    {featured && <DialogContent className="routine-dialog culinary-ideas-dialog" presentation="sheet"><DialogHeader><DialogTitle>D’autres idées pour ton repas</DialogTitle><DialogDescription>Retrouve les propositions, leurs raisons, les vérifications et tes retours.</DialogDescription></DialogHeader><OptionalRecipeLifecycleProvider><ul className="culinary-recipe-grid">{ideas.map(recipe=>render(recipe,'idea'))}</ul>{additionalGroups}</OptionalRecipeLifecycleProvider>{feedbackStatus}</DialogContent>}
   </div></Dialog>;
+  return featured ? content : <OptionalRecipeLifecycleProvider>{content}</OptionalRecipeLifecycleProvider>;
 }
