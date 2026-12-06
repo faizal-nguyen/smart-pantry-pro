@@ -44,3 +44,12 @@ test('read failures stay errors rather than fabricated empty state; deleted reci
  await expect(service.write({commands:[{id:id(2),recipe,action:'unqueue'}]})).resolves.toEqual({ids:[id(2)]});
  f.down();await expect(service.read()).rejects.toThrow();
 });
+test('a catalogue recipe can be queued without being saved, and reads back on its own reference',async()=>{
+ // Recipe fix 2026-12-06: the library and the suggestions queue catalogue recipes as they are.
+ const catalogue={id:id(5),source:'recipes_catalog' as const};
+ const f=fixture(),service=new RecipeLifecycleService(f.client,OWNER,()=>new Date('2026-12-06T12:00:00Z'));
+ await expect(service.write({commands:[{id:id(6),recipe:catalogue,action:'queue'}]})).resolves.toEqual({ids:[id(6)]});
+ expect(readable).toHaveBeenCalledWith(expect.objectContaining({userId:OWNER}),catalogue);
+ expect((await service.read()).recipes).toEqual([expect.objectContaining({recipe:catalogue,queued_at:expect.any(String)})]);
+ expect(new Set(f.visited)).not.toContain('user_recipes');
+});

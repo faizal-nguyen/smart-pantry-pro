@@ -6,7 +6,9 @@ import { useRecipeExposure } from '@/hooks/useRecipeLifecycle';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 import RecipePreview from './RecipePreview';
 import RecipeLibraryActions from './RecipeLibraryActions';
-export default function RecipeLifeCard({recipe,state,reason,onOpen}:{recipe:Recipe;state?:RecipeLifecycleState;reason:string;onOpen?:(anchor:string)=>void}){
+/** What the card shows: a saved recipe or a catalogue one (recipe fix 2026-12-06). */
+export type RecipeLifeCardRecipe=Pick<Recipe,'id'|'source'|'name'|'image_url'|'prep_time'|'cook_time'|'rest_time'>;
+export default function RecipeLifeCard({recipe,state,reason,onOpen}:{recipe:RecipeLifeCardRecipe;state?:RecipeLifecycleState;reason:string;onOpen?:(anchor:string)=>void}){
   const location=useLocation();
   const reference={id:recipe.id,source:recipe.source??'recipes' as const};
   const ref=useRecipeExposure(useAuthenticatedUser().id,reference),duration=recipeDurationMinutes(recipe);
