@@ -18,6 +18,9 @@ describe('amounts as the review says them', () => {
     expect(removedText(0.5, 'unité')).toBe('½ d’unité');
     expect(removedText(1.25, 'bouteille')).toBe('1 ¼ bouteille');
     expect(removedText(2, 'pièce')).toBe('2 pièces');
+    // « de » only after a packaging: never « ½ de kg ».
+    expect(removedText(0.5, 'kg')).toBe('0,5 kg');
+    expect(removedText(0.25, 'l')).toBe('0,25 l');
   });
 
   test('why nothing is taken, and what is taken', () => {

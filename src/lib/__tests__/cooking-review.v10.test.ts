@@ -174,3 +174,27 @@ describe('the products offered for an ingredient', () => {
     expect(relatedLots({ ...RECIPE[5], inventory_product_id: FARINE.product_id }, LOTS)).toEqual([FARINE]);
   });
 });
+
+// Independent review of 6 December 2026: each finding reproduced here first.
+describe('review findings', () => {
+  const OIL_TWICE = [ingredient('Huile d’olive', 2, 'c. à soupe'), ingredient('Huile d’olive', 1, 'c. à café')];
+  const twice = (choices: UsedChoices) => review(choices, { ingredients: OIL_TWICE, lots: [HUILE] });
+
+  test('two gauges on one bottle: the second starts from what the first left', () => {
+    const result = twice({ 0: { kind: 'left', lot: HUILE.id, left: 0.5 }, 1: { kind: 'left', lot: HUILE.id, left: 0.25 } });
+    expect(row(result.rows, 1)).toMatchObject({ group: 'ask', before: 0.5, lines: [{ taken: 0.25, before: 0.5, after: 0.25 }] });
+    expect(result.adjustments.map(item => [item.ingredient_index, item.quantity])).toEqual([[0, 0.5], [1, 0.25]]);
+    nothingMissing(result, { ingredients: OIL_TWICE, lots: [HUILE] });
+  });
+
+  test('a level above what is left now takes nothing', () => {
+    const result = twice({ 0: { kind: 'left', lot: HUILE.id, left: 0.5 }, 1: { kind: 'left', lot: HUILE.id, left: 0.75 } });
+    expect(row(result.rows, 1)).toMatchObject({ before: 0.5, lines: [] });
+    expect(result.outside_inventory).toEqual([1]);
+  });
+
+  test('stored keys are whole indexes only', () => {
+    const none = { kind: 'none' } as const;
+    expect(readUsedChoices({ '': none, ' 1': none, '0.0': none, '1e0': none, 2: none }, 7)).toEqual({ 2: none });
+  });
+});

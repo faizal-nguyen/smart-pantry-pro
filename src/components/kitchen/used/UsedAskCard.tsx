@@ -1,7 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { describeUnit, formatNumber, isPackagingUnit, samePackagingUnit } from '@smart/shared';
 import { gaugeLevels, quarterLabel, type AskRow, type UsedChoice } from '@/lib/cookingReview';
-import { amountText, recipeText, removedText } from '@/lib/cookingReviewText';
+import { recipeText, removedText, takenText } from '@/lib/cookingReviewText';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
 
 interface UsedAskCardProps {
@@ -13,19 +13,21 @@ interface UsedAskCardProps {
 
 const exact = (value: number) => Math.round(value * 1e9) / 1e9;
 
-/** What this ingredient takes, as the review settled it: the truth whatever was picked. */
+/** What this ingredient takes, as the review settled it, in the unit of each lot: the truth whatever was picked. */
 function resultText(row: AskRow): string {
-  const taken = exact(row.lines.reduce((sum, line) => sum + line.taken, 0));
-  return taken > 0 ? `Je retire ${removedText(taken, row.lines[0].lot.unit ?? '')}.` : 'Je n’y touche pas.';
+  const taken = takenText(row.lines, removedText);
+  return taken ? `Je retire ${taken}.` : 'Je n’y touche pas.';
 }
 
 /** « Il en reste combien ? »: as before, then down by quarters (a packaging) or by pieces. */
 function Gauge({ row, step, onChoice }: { row: AskRow; step: number; onChoice: UsedAskCardProps['onChoice'] }) {
   const { lot, before } = row;
-  const levels = gaugeLevels(before, step);
-  // A level picked here; « Comme avant » when nothing is chosen; none after an amount set in the sheet.
-  const picked = row.choice?.kind === 'left' ? row.choice.left : row.choice ? null : before;
-  const left = exact(before - row.lines.reduce((sum, line) => sum + line.taken, 0));
+  // A level picked here, « Comme avant » once above what is left now; « Comme avant » when nothing is chosen;
+  // none after an amount set in the sheet. A level picked out of the steps shown is added to them.
+  const picked = row.choice?.kind === 'left' ? Math.min(row.choice.left, before) : row.choice ? null : before;
+  const steps = gaugeLevels(before, step);
+  const levels = picked == null || steps.includes(picked) ? steps : [...steps, picked].sort((a, b) => b - a);
+  const left = exact(before - row.lines.filter(line => line.lot.id === lot.id).reduce((sum, line) => sum + line.taken, 0));
   const label = (level: number, index: number) => index === 0 ? 'Comme avant'
     : level === 0 ? (step === 1 ? 'Plus rien' : 'Vide') : step === 1 ? formatNumber(level, { maximumFractionDigits: 2 }) : quarterLabel(level);
   // The opened packaging, drawn at its level: 1 ¾ shows ¾, 1 shows full.
@@ -55,7 +57,7 @@ export default function UsedAskCard({ row, onChoice, onEdit, onPackagingSaved }:
   // Optional: what one packaging holds, so that next time the recipe's grams or litres convert.
   const askPackaging = !later && isPackagingUnit(lot.unit) && (dimension === 'mass' || dimension === 'volume')
     && !samePackagingUnit(lot.packaging?.count_unit, lot.unit);
-  const taken = row.lines.reduce((sum, line) => sum + line.taken, 0);
+  const taken = takenText(row.lines);
   return <section className="kitchen-used-ask" aria-labelledby={id}>
     <div className="kitchen-used-head">
       <h3 id={id} className="kitchen-used-title">{row.name}</h3>
@@ -67,9 +69,10 @@ export default function UsedAskCard({ row, onChoice, onEdit, onPackagingSaved }:
     </> : <>
       <p className="kitchen-used-question">La recette dit {recipeText(row)}, ton stock compte {lot.product_name} en {lot.unit}.</p>
       <div role="group" aria-label={row.name} className="kitchen-chips">
-        <button type="button" className="kitchen-chip" aria-pressed={taken <= 0} onClick={() => onChoice(row.index, null)}>Je n’y touche pas</button>
-        <button type="button" className="kitchen-chip" aria-pressed={taken > 0} aria-label={`Préciser ${row.name}`}
-          onClick={event => onEdit(row.index, event.currentTarget)}>{taken > 0 ? amountText(taken, lot.unit) : 'Préciser…'}</button>
+        <button type="button" className="kitchen-chip" aria-pressed={!taken} onClick={() => onChoice(row.index, null)}>Je n’y touche pas</button>
+        {/* The visible amount starts the name (WCAG 2.5.3). */}
+        <button type="button" className="kitchen-chip" aria-pressed={!!taken} aria-label={taken ? `${taken}, préciser ${row.name}` : `Préciser ${row.name}`}
+          onClick={event => onEdit(row.index, event.currentTarget)}>{taken || 'Préciser…'}</button>
       </div>
       <p role="status" className="kitchen-used-result">{resultText(row)}</p>
     </>}

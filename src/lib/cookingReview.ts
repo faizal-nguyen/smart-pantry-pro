@@ -20,8 +20,8 @@ export type UsedChoices = Readonly<Record<number, UsedChoice>>;
 export function readUsedChoices(value: unknown, count: number): UsedChoices {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).flatMap(([key, raw]) => {
-    const index = Number(key), parsed = UsedChoiceSchema.safeParse(raw);
-    return Number.isInteger(index) && index >= 0 && index < count && parsed.success ? [[index, parsed.data]] : [];
+    const index = /^\d+$/.test(key) ? Number(key) : -1, parsed = UsedChoiceSchema.safeParse(raw);
+    return index >= 0 && index < count && parsed.success ? [[index, parsed.data]] : [];
   }));
 }
 
@@ -149,10 +149,15 @@ export function buildUsedReview(input: UsedReviewInput): UsedReview {
   const plan = planCookFromStock(ingredients, lots, base, servings);
   const { chosen, gauges } = readChoices(choices, lots);
   const first = settle(input, chosen);
-  const before = (index: number, lot: StockLot) => availableFor(first, index, lot);
+  // Gauges in the order of the recipe: each starts from what the others leave, the gauges before it included.
+  const removals: Array<{ index: number; lot: string; quantity: number }> = [];
+  const before = (index: number, lot: StockLot) => Math.max(0, exact(availableFor(first, index, lot)
+    - removals.filter(item => item.lot === lot.id && item.index < index).reduce((sum, item) => sum + item.quantity, 0)));
   const withGauges = new Map(chosen);
-  gauges.forEach(({ lot, left }, index) => {
-    const removed = exact(before(index, lot) - left);
+  [...gauges].sort(([a], [b]) => a - b).forEach(([index, { lot, left }]) => {
+    // A level above what is left now (another line took from the lot since) takes nothing.
+    const removed = Math.max(0, exact(before(index, lot) - left));
+    if (removed > 0) removals.push({ index, lot: lot.id, quantity: removed });
     withGauges.set(index, removed > 0 ? { ingredient_index: index, quantity: removed, unit: lot.unit!, inventory_id: lot.id, inventory_product_id: lot.product_id } : null);
   });
   const final = gauges.size ? settle(input, withGauges) : first;
