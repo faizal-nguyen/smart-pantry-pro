@@ -31,6 +31,8 @@ Exclus, cités comme frontières : menus → courses, génération de semaine, r
 
 Non-objectifs : redéfinir le prototype mains libres de V10-03E ; créer un second chemin de calcul de disponibilité à côté du moteur ; recherche sémantique sans corpus de requêtes ; publier un catalogue public de recettes ; modifier la confirmation de fin de cuisine et la commande `consume_recipe`.
 
+Exception décidée le 4 décembre 2026, après les tests sur téléphone : E5b refait l'écran de cette confirmation (« Ce que tu as utilisé »). La commande `consume_recipe` et son contrat restent inchangés.
+
 ## 3. État de départ et surfaces actives
 
 Le point de départ est à revalider en E0 : `RecommendationEngine.ts`, `RecommendationModelContext.ts` et leur test ont des modifications locales non commitées (groupes de types de repas élargis, filtre de type de repas levé quand une requête texte est fournie). Cette PRP décrit l'état du disque, pas celui du dernier commit.
@@ -233,6 +235,7 @@ Chaque étape est livrable seule ; son retrait ne casse pas les précédentes.
 | E3 — Stock et tri | Projection de disponibilité, badge, tris, `stock_state`, `history_state`, curseur versionné | E1 ; D2, D3, D12 |
 | E4 — Favoris, collections, note | Commandes SQL, reprise rejouable et proposition de conversion des favoris, quota serveur, note et notes après cuisson, note comme signal de goût, export et effacement ; retrait des écritures directes une fois les clients migrés | Schéma E0 ; D5 à D7 |
 | E5 — Cuisson | Écran allumé, signal de fin avec acquittement, ingrédients par étape, durées détectées. Réalisée le 4 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5.md)), sans migration | Indépendante de E1 à E4 |
+| E5b — Ce que tu as utilisé | Récapitulatif déjà rempli en trois groupes, jauge « Il en reste combien ? » pour un emballage entamé, correction dans une feuille, conditionnement facultatif ; rien ne bloque la confirmation. Réalisée le 6 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5b.md)), sans migration | E5 ; piste A des maquettes, avec les jauges de B, choisie le 4 décembre 2026 |
 | E6 — Contexte, saison, partage | Contexte du repas sur Recettes, saison dans le score et la clé de cache, partage en texte, impression, onglets et restes de code | E3 pour la saison |
 | E7 — Sémantique (conditionnelle) | Corpus volontaire analysé et décision écrite ; réalisation seulement si la décision est positive | Corpus constitué |
 
