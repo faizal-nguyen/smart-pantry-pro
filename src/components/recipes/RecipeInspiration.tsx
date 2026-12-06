@@ -2,12 +2,13 @@ import {useAuthenticatedUser} from '@/hooks/useAuthenticatedUser';
 import {useRecipeListReturn} from '@/hooks/useRecipeListReturn';
 import { useRecipes } from '@/hooks/useRecipes';
 import { useRecipeLifecycle } from '@/hooks/useRecipeLifecycle';
+import { useCalendarNow } from '@/hooks/useCalendarNow';
 import { selectRecipeShelves } from '@/lib/recipeRediscovery';
 import { Button } from '@/components/ui/button';
 import PersonalizedRecipeSuggestions from './PersonalizedRecipeSuggestions';
 import RecipeLifeCard from './RecipeLifeCard';
 export default function RecipeInspiration(){
-  const recipes=useRecipes(),life=useRecipeLifecycle();
+  const recipes=useRecipes(),life=useRecipeLifecycle(),now=useCalendarNow();
   const shelves=life.data?selectRecipeShelves(recipes.recipes,life.data):{rediscover:[],weekend:[]};
   const savePosition=useRecipeListReturn({owner:useAuthenticatedUser().id,ready:!life.isLoading&&!recipes.loading,renderedKey:[...shelves.rediscover,...shelves.weekend].map(r=>r.id).join('|'),pages:1,hasNext:false,fetching:false,fetchNext:()=>undefined});
   const render=(title:string,description:string,rows:typeof recipes.recipes)=><section className="space-y-3" aria-label={title}><div><h2 className="text-xl font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{description}</p></div><ul className="culinary-recipe-grid kitchen-library-grid">{rows.map(recipe=>{
@@ -16,7 +17,7 @@ export default function RecipeInspiration(){
     return <RecipeLifeCard key={`${recipe.source}:${recipe.id}`} recipe={recipe} state={state} onOpen={savePosition} reason={reason}/>;
   })}</ul></section>;
   return <div className="space-y-8">
-    <section className="space-y-3" aria-label="Pour ton prochain repas"><h2 className="text-xl font-semibold">Pour ton prochain repas</h2><p className="text-sm text-muted-foreground">Des idées selon ton stock, tes goûts et le temps disponible.</p><PersonalizedRecipeSuggestions featured/></section>
+    <section className="space-y-3" aria-label="Pour ton prochain repas"><h2 className="text-xl font-semibold">Pour ton prochain repas</h2><p className="text-sm text-muted-foreground">Des idées selon ton stock, tes goûts et le temps disponible.</p><PersonalizedRecipeSuggestions featured now={now}/></section>
     {(life.isLoading||recipes.loading)&&<p role="status">Lecture de tes recettes et de ton historique…</p>}
     {(life.isError||recipes.error)&&<div role="alert"><p>Les recettes à redécouvrir ne peuvent pas être relues.</p><Button variant="outline" onClick={()=>{void life.refetch();void recipes.fetchRecipes();}}>Réessayer</Button></div>}
     {!life.isError&&!recipes.error&&!!shelves.rediscover.length&&render('À redécouvrir','Des recettes peu montrées, pour explorer ce que tu as déjà enregistré.',shelves.rediscover)}

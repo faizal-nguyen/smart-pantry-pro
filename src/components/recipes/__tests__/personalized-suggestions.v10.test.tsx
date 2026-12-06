@@ -84,7 +84,8 @@ test('featured layout keeps dietary warnings visible and alternatives accessible
   const first=candidate('a');
   first.constraints={ ...first.constraints,findings:[{ code:'INGREDIENT_UNRESOLVED',ingredient:'Sauce',message:'Composition à vérifier.' }] };
   mockResult={ ...mockResult,cookable_now:[first,candidate('b')] };
-  const { container }=render(wrap(<PersonalizedRecipeSuggestions featured/>));
+  // The recipe of the day changes with the day: on this one, it is « a ».
+  const { container }=render(wrap(<PersonalizedRecipeSuggestions featured now={new Date('2026-12-06T11:00:00Z')}/>));
   expect(screen.getByText('Sauce : Composition à vérifier.')).toBeVisible();
   expect(within(container.querySelector('.culinary-featured-list') as HTMLElement).getByRole('link',{name:'Voir la recette'})).toHaveAttribute('href','/kitchen/recipes/a?source=recipes&servings=2');
   expect(screen.queryByRole('heading',{name:'Recette b'})).not.toBeInTheDocument();
@@ -131,4 +132,83 @@ test('a featured idea says what is missing, and at most one doubt', () => {
   expect(screen.getByText('À vérifier dans ton stock (dates ou quantités) : Ail, Tomates.')).toBeInTheDocument();
   expect(screen.queryByText('Une autre remarque.')).not.toBeInTheDocument();
   expect(screen.queryByText('Des ingrédients restent à acheter ou à vérifier.')).not.toBeInTheDocument();
+});
+
+// Home fix 2026-12-06 (iPhone): the home always offered Rasam. The featured recipe changes each day among
+// the recipes ready to cook, stays the same all day, and gives way to the best score once a search or a
+// craving is typed. « Autres idées » lists it first.
+describe('the featured recipe of the day',()=>{
+  const day=(iso:string)=>new Date(iso);
+  const scored=(id:string,score:number)=>({ ...candidate(id),score_total:score });
+  const featuredName=(container:HTMLElement)=>within(container.querySelector('.culinary-featured-list') as HTMLElement).getByRole('heading',{ level:3 }).textContent;
+  const show=(now:Date,input?:Parameters<typeof PersonalizedRecipeSuggestions>[0]['input'])=>{
+    const page=render(wrap(<PersonalizedRecipeSuggestions featured now={now} input={input}/>));
+    const name=featuredName(page.container);page.unmount();return name;
+  };
+  test('another recipe ready to cook each day, the same all day long',()=>{
+    mockResult={ ...mockResult,cookable_now:[scored('a',90),scored('b',70),scored('c',60)] };
+    const days=['2026-12-06','2026-12-07','2026-12-08'].map(date=>show(day(`${date}T11:00:00Z`)));
+    expect(new Set(days).size).toBe(3);
+    expect(show(day('2026-12-06T22:30:00Z'))).toBe(days[0]);
+  });
+  test('two recipes ready to cook or more: an almost ready one is never the recipe of the day',()=>{
+    mockResult={ ...mockResult,cookable_now:[scored('a',60),scored('b',50)],almost_cookable:[scored('c',95)] };
+    const days=['2026-12-06','2026-12-07','2026-12-08','2026-12-09'].map(date=>show(day(`${date}T11:00:00Z`)));
+    expect(days).not.toContain('Recette c');
+    expect(new Set(days)).toEqual(new Set(['Recette a','Recette b']));
+  });
+  test('fewer than two ready: the day picks among the three best ideas',()=>{
+    mockResult={ ...mockResult,cookable_now:[scored('a',60)],almost_cookable:[scored('b',50),scored('c',40)] };
+    const days=['2026-12-06','2026-12-07','2026-12-08'].map(date=>show(day(`${date}T11:00:00Z`)));
+    expect(new Set(days).size).toBe(3);
+  });
+  test('a search or a craving keeps the best score first, whatever the day',()=>{
+    mockResult={ ...mockResult,cookable_now:[scored('b',70),scored('a',90),scored('c',60)] };
+    for (const date of ['2026-12-06','2026-12-07','2026-12-08']) {
+      expect(show(day(`${date}T11:00:00Z`),{ goal:'tonight',query:'curry' })).toBe('Recette a');
+      expect(show(day(`${date}T11:00:00Z`),{ goal:'tonight',craving:'warm' })).toBe('Recette a');
+    }
+  });
+  // Review 2026-12-06: a change of the ideas during the day (stock, scores, a refetch) keeps the recipe of
+  // the day while it is still a candidate.
+  test('the recipe of the day stays when the other ideas change during the day, and is replaced only once gone',()=>{
+    const all=[scored('a',90),scored('b',70),scored('c',60)];
+    for (const date of ['2026-12-06','2026-12-07','2026-12-08']) {
+      for (const leaving of ['a','b','c']) {
+        localStorage.clear();
+        mockResult={ ...mockResult,cookable_now:all };
+        const now=day(`${date}T11:00:00Z`);
+        const page=render(wrap(<PersonalizedRecipeSuggestions featured now={now}/>));
+        const featured=featuredName(page.container);
+        mockResult={ ...mockResult,cookable_now:all.filter(recipe=>recipe.id!==leaving) };
+        page.rerender(wrap(<PersonalizedRecipeSuggestions featured now={new Date(now.getTime()+3_600_000)}/>));
+        const after=featuredName(page.container);
+        if (featured===`Recette ${leaving}`) expect(after).not.toBe(featured);
+        else expect(after).toBe(featured);
+        page.unmount();
+      }
+    }
+  });
+  test('« Autres idées » shows the recipe of the day first, then the others by score',()=>{
+    mockResult={ ...mockResult,cookable_now:[scored('a',90),scored('b',70),scored('c',60)] };
+    for (const date of ['2026-12-06','2026-12-07','2026-12-08']) {
+      const page=render(wrap(<PersonalizedRecipeSuggestions featured now={day(`${date}T11:00:00Z`)}/>));
+      const featured=featuredName(page.container);
+      fireEvent.click(screen.getByRole('button',{ name:'Autres idées' }));
+      const names=within(screen.getByRole('dialog')).getAllByRole('heading',{ level:3 }).map(heading=>heading.textContent);
+      expect(names[0]).toBe(featured);
+      expect(names.slice(1)).toEqual(['Recette a','Recette b','Recette c'].filter(name=>name!==featured));
+      page.unmount();
+    }
+  });
+});
+
+// The full list (under a planned meal, « Idées avec mon stock ») keeps the order by score, whatever the day.
+test('without the featured layout, the ideas keep their order by score every day',()=>{
+  mockResult={ ...mockResult,cookable_now:[{ ...candidate('b'),score_total:70 },{ ...candidate('a'),score_total:90 },{ ...candidate('c'),score_total:60 }] };
+  for (const date of ['2026-12-06','2026-12-07']) {
+    const page=render(wrap(<PersonalizedRecipeSuggestions now={new Date(`${date}T11:00:00Z`)}/>));
+    expect(screen.getAllByRole('heading',{ level:3 }).map(heading=>heading.textContent)).toEqual(['Recette a','Recette b','Recette c']);
+    page.unmount();
+  }
 });

@@ -6,12 +6,17 @@ import { usePersonalization } from './usePersonalization';
 import { useNutritionProfile } from './useNutritionProfile';
 import { postRecommendationSuggest,type SuggestRecommendationsInput } from '@/services/recommendationsApi';
 import { useAgentDbInvalidation } from '@/lib/agentEvents';
+import { calendarDate } from '@smart/shared';
 
-/** Render the shared server result; no local stock preview or second scoring path. */
-export function useRoutineMealIdeas(input:SuggestRecommendationsInput) {
+/**
+ * Render the shared server result; no local stock preview or second scoring path. The Paris day is part
+ * of the key (home fix 2026-12-06): past midnight, the ideas are read again and ranked for the new day.
+ * `now`: the clock of the page (the home's), so that the ideas and the recipe of the day change together.
+ */
+export function useRoutineMealIdeas(input:SuggestRecommendationsInput,now?:Date) {
   const { user }=useAuthSessionOptional(),local=usePersonalization(),profile=useNutritionProfile();
   const query=useQuery({
-    queryKey:['routine-meal-ideas',user?.id,profile.data?.profile.version,input,local.personalizationData?.dietaryPreferences],
+    queryKey:['routine-meal-ideas',user?.id,profile.data?.profile.version,input,local.personalizationData?.dietaryPreferences,calendarDate(now ?? new Date())],
     enabled:!!user && !!profile.data,staleTime:0,refetchOnWindowFocus:true,
     queryFn:async()=>{
       if (profile.error) throw new Error('Le profil alimentaire doit être relu avant les idées.');

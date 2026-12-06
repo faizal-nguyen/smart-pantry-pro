@@ -1,18 +1,20 @@
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import {useRecipeExposure} from '@/hooks/useRecipeLifecycle';
 import type {ReactNode} from 'react';
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRoutineMealIdeas } from '@/hooks/useRoutineMealIdeas';
 import { postRecipeFeedback,pendingRecipeFeedback,type RecommendedRecipeView,type SuggestRecommendationsInput } from '@/services/recommendationsApi';
-import { needsPurchase, type RecommendationFeedback } from '@smart/shared';
+import { calendarDate,needsPurchase, type RecommendationFeedback } from '@smart/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { dispatchAgentDbChanged } from '@/lib/agentEvents';
 import RecipePreview from './RecipePreview';
 import NutritionEstimateView from './NutritionEstimateView';
 import { recipeDetailPath } from '@/lib/recipeLinks';
+import { dailyPick,dailyPickKey } from '@/lib/dailyPick';
+import { useOwnedValue } from '@/lib/ownedStorage';
 import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
 function SuggestionFrame({owner,recipe,children}:{owner?:string;recipe:RecommendedRecipeView;children:ReactNode}){
   const ref=useRecipeExposure(owner,recipe.reference);
@@ -39,11 +41,17 @@ export function RecommendationEvidenceDetails({ recipe,summaryShown=false }:{ re
     {recipe.unavailable_criteria.length>0 && <p className="text-muted-foreground">Critères non calculés : {recipe.unavailable_criteria.map(item=>criteria[item] ?? item).join(', ')}.</p>}
   </div></details>;
 }
-export default function PersonalizedRecipeSuggestions({ input={ goal:'tonight' },onAddStock,onBrowse,featured=false }:{ input?:SuggestRecommendationsInput;onAddStock?:()=>void;onBrowse?:()=>void;featured?:boolean }) {
-  const query=useRoutineMealIdeas(input);
-  return <PersonalizedSuggestionsContent key={query.owner ?? 'anonymous'} query={query} featured={featured} onAddStock={onAddStock} onBrowse={onBrowse} dismissLabel={input.mealType && input.mealType!=='dinner' ? 'Pas pour ce repas' : 'Pas ce soir'}/>;
+/** `now`: the day of the featured recipe; the home passes its clock so that it changes at midnight. */
+export default function PersonalizedRecipeSuggestions({ input={ goal:'tonight' },onAddStock,onBrowse,featured=false,now }:{ input?:SuggestRecommendationsInput;onAddStock?:()=>void;onBrowse?:()=>void;featured?:boolean;now?:Date }) {
+  const query=useRoutineMealIdeas(input,now);
+  // Home fix 2026-12-06: the featured recipe changes each day, unless a search or a craving typed for
+  // this meal asks for the best match.
+  const rotates=featured && !input.query?.trim() && (!input.craving || input.craving==='any');
+  return <PersonalizedSuggestionsContent key={query.owner ?? 'anonymous'} query={query} featured={featured} day={rotates ? now ?? new Date() : null} onAddStock={onAddStock} onBrowse={onBrowse} dismissLabel={input.mealType && input.mealType!=='dinner' ? 'Pas pour ce repas' : 'Pas ce soir'}/>;
 }
-function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel,featured }:{ featured:boolean;query:ReturnType<typeof useRoutineMealIdeas>;onAddStock?:()=>void;onBrowse?:()=>void;dismissLabel:string }) {
+/** The recipe of the day as kept on this device: its Paris day and its `source:id`. */
+interface DailyPickMemory { date:string;key:string }
+function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel,featured,day }:{ featured:boolean;day:Date|null;query:ReturnType<typeof useRoutineMealIdeas>;onAddStock?:()=>void;onBrowse?:()=>void;dismissLabel:string }) {
   const design=useCulinaryDesign();
   const [explore,setExplore]=useState(false);
   const client=useQueryClient();
@@ -60,7 +68,22 @@ function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel
       dispatchAgentDbChanged(['recipe_interactions']);
     } catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
   };
-  const ideas=query.data ? [...query.data.cookable_now,...query.data.almost_cookable].sort((a,b)=>b.score_total-a.score_total).slice(0,3) : [];
+  const ranked=query.data ? [...query.data.cookable_now,...query.data.almost_cookable].sort((a,b)=>b.score_total-a.score_total).slice(0,3) : [];
+  // The recipe of the day, among those ready to cook when there are two or more, else among the three
+  // best ideas; it leads, the others follow by score (« Autres idées » included).
+  const ready=query.data ? ranked.filter(recipe=>query.data!.cookable_now.includes(recipe)) : [];
+  // Kept on this device for the day (review 2026-12-06): a change of the ideas during the day does not
+  // replace it while it is still a candidate, and the next day does not show it again.
+  const [memory,remember]=useOwnedValue<unknown>(query.owner ?? '','daily-pick',null);
+  const saved=memory && typeof memory==='object' && typeof (memory as DailyPickMemory).date==='string' && typeof (memory as DailyPickMemory).key==='string' ? memory as DailyPickMemory : null;
+  const today=day ? calendarDate(day) : null;
+  const pick=day ? dailyPick(ready.length>=2 ? ready : ranked,{ now:day,owner:query.owner ?? '',keep:saved?.date===today ? saved.key : null,avoid:saved && saved.date!==today ? saved.key : null }) : null;
+  const pickKey=pick ? dailyPickKey(pick) : null;
+  useEffect(()=>{
+    if (!query.owner || !today || !pickKey || (saved?.date===today && saved.key===pickKey)) return;
+    try { remember({ date:today,key:pickKey }); } catch { /* Not kept on this device: the day's rotation still holds. */ }
+  },[query.owner,today,pickKey,saved?.date,saved?.key,remember]);
+  const ideas=pick ? [pick,...ranked.filter(recipe=>recipe!==pick)] : ranked;
   // Nothing complete or almost: the closest recipes, with what is missing, rather than an empty box (iPhone 2026-11-08).
   const closest=query.data && !ideas.length ? [...query.data.recent_suggestions].sort((a,b)=>b.score_total-a.score_total).slice(0,3) : [];
   const render=(recipe:RecommendedRecipeView,mode:'idea'|'closest'|'verify'|'excluded',priority=false,compact=false)=><SuggestionFrame key={`${recipe.reference.source}:${recipe.id}`} owner={query.owner??undefined} recipe={recipe}>

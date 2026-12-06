@@ -13,10 +13,10 @@ export interface MenuRead { data?: WeeklyMenuView; isLoading: boolean; isError: 
 /** How long the menus may take before the suggestion shows anyway; a planned meal still replaces it. */
 export const MENU_WAIT_MS = 2_500;
 
-function Suggestion({ input, onAddStock }: { input: SuggestRecommendationsInput; onAddStock: () => void }) {
+function Suggestion({ input, now, onAddStock }: { input: SuggestRecommendationsInput; now: Date; onAddStock: () => void }) {
   return <section className="min-w-0" aria-labelledby="tonight-title">
     <h2 id="tonight-title" className="sr-only">Idée pour ton repas</h2>
-    <PersonalizedRecipeSuggestions featured input={input} onAddStock={onAddStock} />
+    <PersonalizedRecipeSuggestions featured input={input} now={now} onAddStock={onAddStock} />
   </section>;
 }
 
@@ -42,7 +42,7 @@ export default function TonightBlock({ menu, now, mealType, input, owner, onAddS
       <LoadingSkeleton label={`Chargement de ${title.charAt(0).toLocaleLowerCase(APP_LOCALE)}${title.slice(1)}…`} count={1} itemClassName="h-60 rounded-xl" />
     </section>;
   }
-  if (!planned) return <Suggestion input={input} onAddStock={onAddStock} />;
+  if (!planned) return <Suggestion input={input} now={now} onAddStock={onAddStock} />;
   return <section className="min-w-0 space-y-3" aria-labelledby="tonight-title">
     <h2 id="tonight-title" className="sr-only">{title}</h2>
     <TonightMealCard planned={planned} mealType={mealType} owner={owner} />
