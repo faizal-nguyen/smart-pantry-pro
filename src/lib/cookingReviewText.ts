@@ -1,5 +1,5 @@
 import { formatNumber, isPackagingUnit } from '@smart/shared';
-import { quarterLabel, type NoneReason, type UsedRow } from '@/lib/cookingReview';
+import { gaugeStep, quarterLabel, type NoneReason, type UsedLotLine, type UsedRow } from '@/lib/cookingReview';
 
 // Abbreviations and units of 1 or 2 letters stay as they are (« 2 g », « 2 tsp »).
 const ABBREVIATIONS = new Set(['tsp', 'tbsp', 'pcs', 'cas', 'cac']);
@@ -16,11 +16,21 @@ export function amountText(quantity: number, unit: string | null | undefined): s
   return unit?.trim() ? `${number} ${unitFor(quantity, unit)}` : number;
 }
 
-/** What a gauge takes: « ¼ de bouteille », « ½ d’unité », « 1 ¼ bouteille ». */
+/** What a gauge takes: « ¼ de bouteille », « ½ d’unité », « 1 ¼ bouteille »; a mass or a volume as an amount (« 0,5 kg »). */
 export function removedText(quantity: number, unit: string): string {
   const label = quarterLabel(quantity);
-  if (quantity >= 1 || !['¼', '½', '¾'].includes(label)) return amountText(quantity, unit);
+  if (gaugeStep(unit) == null || quantity >= 1 || !['¼', '½', '¾'].includes(label)) return amountText(quantity, unit);
   return `${label} ${/^[aeiouyhâàéèêîïôûœ]/i.test(unit.trim()) ? 'd’' : 'de '}${unit.trim()}`;
+}
+
+/** What a row takes, unit by unit in the order of its lots, never added across units: « 100 g + 0,05 kg ». */
+export function takenText(lines: readonly UsedLotLine[], say: (quantity: number, unit: string) => string = amountText): string {
+  const totals = lines.reduce((sum, line) => {
+    const unit = line.lot.unit ?? '';
+    return new Map(sum).set(unit, (sum.get(unit) ?? 0) + line.taken);
+  }, new Map<string, number>());
+  return [...totals].filter(([, quantity]) => quantity > 0)
+    .map(([unit, quantity]) => say(Math.round(quantity * 1e9) / 1e9, unit)).join(' + ');
 }
 
 /** What the recipe asks, or that it gives no amount. */

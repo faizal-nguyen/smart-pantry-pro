@@ -90,6 +90,17 @@ function LineEditor({ row, ingredient, review, lots, onSave }: Omit<UsedLineShee
   else if (selected) status = `Il te restera ${amountText(Math.max(0, exact(availableFor(review, row.index, selected) - (convert(quantity, unit, selected.unit ?? '', selected) ?? 0))), selected.unit)}.`;
   else status = `Il te restera ${amountText(round3(available - quantity), unit)} en tout.`;
 
+  // Another unit: what is typed is converted, through the packaging of the lot; dropped when it cannot be.
+  const changeUnit = (next: string) => {
+    if (quantity) { const value = convert(quantity, unit, next, selected ?? related[0]); setText(value == null ? '' : typed(value)); }
+    setUnit(next);
+  };
+  // Another product that does not count in this unit: its own unit, and the amount asked again, never carried over.
+  const pickLot = (id: string) => {
+    const next = unitOptions(row.unit, (id ? lots.find(lot => lot.id === id) : undefined) ?? related[0]);
+    if (!next.includes(unit)) { setUnit(next[0] ?? ''); if (quantity) setText(''); }
+    setLotId(id);
+  };
   const recipeChip = row.quantity != null && !!row.unit && units.includes(row.unit);
   const chip = (label: string, pressed: boolean, apply: () => void) =>
     <button type="button" className="kitchen-chip" aria-pressed={pressed} onClick={apply}>{label}</button>;
@@ -112,7 +123,7 @@ function LineEditor({ row, ingredient, review, lots, onSave }: Omit<UsedLineShee
         <div className="kitchen-used-amount">
           <input inputMode="decimal" aria-label={`Quantité utilisée de ${row.name}`} value={text} aria-invalid={quantity == null || over ? true : undefined} onChange={event => setText(event.target.value)} />
           {units.length > 1
-            ? <select aria-label="Unité" value={unit} onChange={event => { const next = event.target.value; if (quantity) setText(typed(convert(quantity, unit, next) ?? quantity)); setUnit(next); }}>
+            ? <select aria-label="Unité" value={unit} onChange={event => changeUnit(event.target.value)}>
               {units.map(option => <option key={option} value={option}>{option}</option>)}
             </select>
             : <span className="kitchen-used-unit">{unit}</span>}
@@ -125,14 +136,14 @@ function LineEditor({ row, ingredient, review, lots, onSave }: Omit<UsedLineShee
     <fieldset className="kitchen-used-fieldset">
       <legend>Pris dans quel produit ?</legend>
       {related.length > 1 && <label className="kitchen-used-option">
-        <input type="radio" name={radios} checked={lotId === ''} onChange={() => setLotId('')} />
+        <input type="radio" name={radios} checked={lotId === ''} onChange={() => pickLot('')} />
         <span>Le plus proche de sa date d’abord</span>
       </label>}
-      {related.map(lot => <LotRadio key={lot.id} lot={lot} name={radios} checked={lotId === lot.id} onPick={() => setLotId(lot.id)} />)}
+      {related.map(lot => <LotRadio key={lot.id} lot={lot} name={radios} checked={lotId === lot.id} onPick={() => pickLot(lot.id)} />)}
       {related.length > 0 && <p className="text-sm text-muted-foreground">Seulement les produits proches de « {row.name} ».</p>}
       {searching ? <>
         <input type="search" className="kitchen-used-search" aria-label="Chercher un produit du stock" placeholder="Chercher dans ton stock" value={query} onChange={event => setQuery(event.target.value)} />
-        {others.map(lot => <LotRadio key={lot.id} lot={lot} name={radios} checked={lotId === lot.id} onPick={() => setLotId(lot.id)} />)}
+        {others.map(lot => <LotRadio key={lot.id} lot={lot} name={radios} checked={lotId === lot.id} onPick={() => pickLot(lot.id)} />)}
         {query.trim() && !others.length && <p className="text-sm text-muted-foreground">Aucun produit de ton stock ne correspond.</p>}
       </> : <button type="button" className="kitchen-used-link" onClick={() => setSearching(true)}>Autre produit du stock…</button>}
     </fieldset>

@@ -121,9 +121,47 @@ describe('the review of what was used',()=>{
     expect(within(sheet).getByRole('status').textContent).toBe('Il te restera 450 g.');
     fireEvent.click(within(sheet).getByRole('button',{ name:'Valider' }));
     await waitFor(()=>expect(within(taken()).getAllByRole('listitem')).toHaveLength(2));
+    // The line moved to what is taken: the focus goes to its « Modifier ».
+    expect(screen.getByRole('button',{ name:'Modifier Sucre' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button',{ name:'Retirer du stock' }));
     await waitFor(()=>expect(executeStockCommand).toHaveBeenCalled());
     expect(sent()).toMatchObject({ adjustments:[{ ingredient_index:1,quantity:50,unit:'g',inventory_id:LOT2,inventory_product_id:P2 }],outside_inventory:[] });
+  });
+
+  test('the sheet converts what is typed when the unit changes, through the packaging; another product in another unit asks again',async()=>{
+    const P2='10000000-0000-4000-8000-000000000002',LOT2='20000000-0000-4000-8000-000000000002';
+    const lots=[{ id:LOT,product_id:P2,product_name:'Tomates concassées',quantity:2,unit:'boîte',stock_version:0,packaging:{ count_unit:'boîte',quantity:400,unit:'g',settings_version:3 } },
+      { id:LOT2,product_id:LOT2,product_name:'Tomates concassées bio',quantity:1,unit:'pot',stock_version:0 }];
+    await reviewOf({ ...preview,recipe:{ ...preview.recipe,ingredients:[{ ingredient_name:'Tomates concassées',quantity:200,unit:'g' }] },lots });
+    fireEvent.click(await screen.findByRole('button',{ name:'Modifier Tomates concassées' }));
+    const sheet=await screen.findByRole('dialog',{ name:'Tomates concassées' });
+    const amount=()=>within(sheet).getByRole('textbox',{ name:'Quantité utilisée de Tomates concassées' }) as HTMLInputElement;
+    expect(amount().value).toBe('200');
+    fireEvent.change(within(sheet).getByRole('combobox',{ name:'Unité' }),{ target:{ value:'boîte' } });
+    expect(amount().value).toBe('0,5');
+    expect(within(sheet).getByRole('status').textContent).toBe('Il te restera 1 ½ boîte.');
+    fireEvent.click(within(sheet).getByRole('radio',{ name:'Tomates concassées bio · 1 pot' }));
+    expect(amount().value).toBe('');
+    expect(within(sheet).getByText('pot')).toBeTruthy();
+    expect(within(sheet).getByRole('status').textContent).toBe('Indique la quantité utilisée.');
+    expect(within(sheet).getByRole('button',{ name:'Valider' })).toBeDisabled();
+  });
+
+  test('the old typed fields are forgotten on opening, and the choices once the meal is recorded',async()=>{
+    jest.mocked(executeStockCommand).mockResolvedValue(CONFIRMED);
+    const old=`v10-routine:${A}:cooking-fields:${ID}`,kept=`v10-routine:${A}:cooking-review:${ID}`;
+    localStorage.setItem(old,JSON.stringify({ 0:{ quantity:'5',unit:'g' } }));
+    show();
+    expect(localStorage.getItem(old)).toBeNull();
+    fireEvent.click(screen.getByRole('button',{ name:'Commencer les étapes' }));fireEvent.click(screen.getByRole('button',{ name:'Suivante' }));
+    fireEvent.click(screen.getByRole('button',{ name:'J’ai terminé : vérifier les ingrédients' }));
+    fireEvent.click(await screen.findByRole('button',{ name:'Modifier Farine' }));
+    const sheet=await screen.findByRole('dialog',{ name:'Farine' });
+    fireEvent.click(within(sheet).getByRole('button',{ name:'Rien' }));fireEvent.click(within(sheet).getByRole('button',{ name:'Valider' }));
+    expect(JSON.parse(localStorage.getItem(kept) ?? 'null')).toEqual({ 0:{ kind:'none' } });
+    fireEvent.click(await screen.findByRole('button',{ name:'Enregistrer le repas' }));
+    await screen.findByText('Le stock et le journal sont confirmés. Ce repas ne sera pas enregistré une deuxième fois.');
+    expect(localStorage.getItem(kept)).toBeNull();
   });
 });
 
