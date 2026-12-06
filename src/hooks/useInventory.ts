@@ -1,4 +1,4 @@
-import { calendarDaysUntil, findTopUpLot } from '@smart/shared';
+import { calendarDaysUntil, findTopUpLot, normalizeIngredientName } from '@smart/shared';
 /**
  * useInventory - Enhanced inventory hook with optimistic updates
  * Phase 1 Implementation: Fast UI feedback + real-time sync ready
@@ -89,6 +89,16 @@ interface OptimisticState {
 interface UseInventoryOptions {
   enableVoiceFeedback?: boolean;
   enableOptimisticUpdates?: boolean;
+}
+
+/**
+ * A correction waiting for its result renames the lot otherwise than the one retried: the name sent
+ * (compared as a product name) or, when none was sent, a new name now.
+ */
+function renamedOtherwise(pending: { payload: { items: Array<{ product_name?: string }> } }, typed: string | undefined, rename: string | undefined): boolean {
+  if (typed === undefined) return false;
+  const sent = pending.payload.items[0]?.product_name;
+  return sent !== undefined ? normalizeIngredientName(sent) !== normalizeIngredientName(typed) : rename !== undefined;
 }
 
 export const useInventory = (options: UseInventoryOptions = {}) => {
@@ -330,16 +340,21 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
   /**
    * One lot corrected in one adjust_inventory. `expectedVersion` is the version the caller read (the
    * quick steps keep the one of their first step); `reportError: false` leaves the refusal to the caller.
+   * `product_name` (stock fix 2026-12-06) is sent only when it names another product than the lot's.
    */
-  const updateInventoryItem = async (id: string, updates: Partial<InventoryItem>,
+  const updateInventoryItem = async (id: string, edit: Partial<InventoryItem> & { product_name?: string },
     options: { expectedVersion?: number; reportError?: boolean } = {}) => {
     const item = inventory.find(row => row.id === id);
     if (!item) throw new Error('Ce lot n’est plus disponible. Actualisez le stock.');
+    const { product_name: typedName, ...updates } = edit;
+    const rename = typedName !== undefined && normalizeIngredientName(typedName) !== normalizeIngredientName(item.product?.name ?? '')
+      ? typedName.trim() : undefined;
     const intent = `inventory-adjust:${id}`;
     beginWrite();
     if (enableOptimisticUpdates) {
       takeSnapshot();
-      setInventory(prev => prev.map(row => row.id === id ? { ...row, ...updates } : row));
+      setInventory(prev => prev.map(row => row.id !== id ? row
+        : { ...row, ...updates, ...(rename && row.product ? { product: { ...row.product, name: rename } } : {}) }));
     }
     setIsSyncing(true);
     try {
@@ -349,7 +364,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       if (pending && (pending.payload.items[0].quantity !== (updates.quantity ?? item.quantity) || pending.payload.items[0].unit !== (updates.unit ?? item.unit ?? item.product?.unit_type ?? '') ||
         ('location' in updates && pending.payload.items[0].location !== updates.location) || ('expiry_date' in updates && pending.payload.items[0].expiry_date !== (updates.expiry_date || null)) ||
         ('date_kind' in updates && pending.payload.items[0].date_kind!==updates.date_kind) || ('quantity_quality' in updates && pending.payload.items[0].quantity_quality!==updates.quantity_quality) ||
-        ('opened_at' in updates && pending.payload.items[0].opened_at!==(updates.opened_at || null)))) throw new Error('Réessayez la correction précédente avant de modifier sa saisie.');
+        ('opened_at' in updates && pending.payload.items[0].opened_at!==(updates.opened_at || null)) || renamedOtherwise(pending, typedName, rename))) throw new Error('Réessayez la correction précédente avant de modifier sa saisie.');
       const command = pending ?? await commandForIntent('adjust_inventory', intent, { items: [{
         id, quantity: updates.quantity ?? item.quantity,
         unit: updates.unit ?? item.unit ?? item.product?.unit_type ?? '',
@@ -360,6 +375,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
         ...(updates.quantity_quality!==undefined ? { quantity_quality:updates.quantity_quality } : {}),
         // V11-05 E4: the day the lot was opened, or null for « pas encore ouvert ».
         ...(updates.opened_at!==undefined ? { opened_at:updates.opened_at || null } : {}),
+        ...(rename !== undefined ? { product_name: rename } : {}),
       }] });
       const result = await executeStockCommand(command);
       await finishIntent(intent);
@@ -422,50 +438,36 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     } finally { writing.current = false; setIsSyncing(false); }
   };
 
-  const deleteInventoryItem = async (id: string) => {
+  /**
+   * Stock fix 2026-12-06 — a lot entered by mistake, removed in one remove_inventory on the version
+   * read: nothing is counted as eaten or wasted, and undo_stock puts it back whole. A response lost on
+   * the way is replayed as is.
+   */
+  const removeInventoryItem = async (id: string, expectedVersion?: number) => {
+    const item = inventory.find(row => row.id === id);
+    if (!item) throw new Error('Ce lot n’est plus dans ton stock. Actualise le stock.');
+    const intent = `inventory-remove:${id}`;
     beginWrite();
+    if (enableOptimisticUpdates) {
+      takeSnapshot();
+      setInventory(prev => prev.filter(row => row.id !== id));
+      optimisticRef.current.pendingDeletes.add(id);
+    }
     try {
       await requireOwner();
-      // Get item for voice feedback
-      const item = inventory.find(i => i.id === id);
-
-      // Optimistic delete
-      if (enableOptimisticUpdates) {
-        takeSnapshot();
-        setInventory(prev => prev.filter(item => item.id !== id));
-        optimisticRef.current.pendingDeletes.add(id);
-      }
-
-      setIsSyncing(true);
-      const { data: deleted, error: deleteError } = await supabase
-        .from('inventory')
-        .delete()
-        .eq('user_id', user?.id ?? '')
-        .eq('id', id)
-        .eq('stock_version', item?.stock_version ?? 0)
-        .select('id');
-
-      if (deleteError || deleted?.length !== 1) {
-        if (enableOptimisticUpdates) rollback();
-        throw deleteError ?? new Error("Ce lot a changé. Actualisez avant de le supprimer.");
-      }
-
-      // Clear from pending
+      const pending = await pendingIntent(intent);
+      if (pending && pending.command_type !== 'remove_inventory') throw new Error('L’action précédente reste à vérifier.');
+      const command = pending ?? await commandForIntent('remove_inventory', intent, { items: [{ id, expected_version: expectedVersion ?? item.stock_version ?? 0 }] });
+      const result = await executeStockCommand(command);
+      await finishIntent(intent);
       optimisticRef.current.pendingDeletes.delete(id);
-
-      // Voice feedback
-      if (enableVoiceFeedback && item?.product?.name) {
-        voiceOutputService.announceItemRemoved(item.product.name);
-      }
-
-      dispatchAgentDbChanged(["inventory"]);
+      if (enableVoiceFeedback && item.product?.name) voiceOutputService.announceItemRemoved(item.product.name);
+      await fetchInventory();
+      return result;
     } catch (err) {
-      console.error('Error deleting inventory item:', err);
+      if (enableOptimisticUpdates) rollback();
       throw err;
-    } finally {
-      writing.current = false;
-      setIsSyncing(false);
-    }
+    } finally { writing.current = false; setIsSyncing(false); }
   };
 
   /**
@@ -598,7 +600,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     addToInventory,
     updateInventoryItem,
     adjustLots,
-    deleteInventoryItem,
+    removeInventoryItem,
 
     // Enhanced operations
     consumeItem,

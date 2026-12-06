@@ -87,3 +87,50 @@ test('the day of opening is sent only when it changes, never in the future, and 
   await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));
   expect(save.mock.calls[1][1]).toMatchObject({ opened_at:null });
 });
+
+// Stock fix 2026-12-06: the name of the product corrected with the rest; sent only when it names another product.
+test('the name is prefilled, sent only when it names another product, and says which settings the lot takes',async()=>{
+  const save=jest.fn().mockResolvedValue(undefined);
+  const first=render(<QuickStockCorrection item={item} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  expect(screen.getByLabelText('Nom du produit')).toHaveValue('Farine');
+  // The same product, whatever its case or spaces: nothing to rename, nothing said.
+  fireEvent.change(screen.getByLabelText('Nom du produit'),{ target:{ value:' FARINE ' } });
+  expect(screen.queryByText(/prendra les réglages/)).toBeNull();
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][1]).not.toHaveProperty('product_name');
+  first.unmount();localStorage.clear();
+  render(<QuickStockCorrection item={item} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Nom du produit'),{ target:{ value:'Farine de blé T65 ' } });
+  const help=screen.getByText('Ce lot prendra les réglages de « Farine de blé T65 » (minimum, conditionnement).');
+  expect(screen.getByLabelText('Nom du produit')).toHaveAttribute('aria-describedby',help.id);
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1][1]).toMatchObject({ quantity:1,unit:'kg',product_name:'Farine de blé T65' });
+});
+test('an empty name, or punctuation alone, is refused before sending; a correction waiting shows the name it sent',async()=>{
+  const save=jest.fn().mockResolvedValue(undefined);
+  const first=render(<QuickStockCorrection item={item} open onOpenChange={jest.fn()} onSave={save}/>);
+  await waitFor(()=>expect(screen.getByRole('button',{ name:'Confirmer la correction' })).toBeEnabled());
+  expect(screen.getByLabelText('Nom du produit')).toHaveAttribute('maxLength','120');
+  fireEvent.change(screen.getByLabelText('Nom du produit'),{ target:{ value:'   ' } });
+  fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Indique le nom du produit.');
+  // Punctuation alone names no product.
+  for (const value of ['…','!!!','- / -']) {
+    fireEvent.change(screen.getByLabelText('Nom du produit'),{ target:{ value } });
+    fireEvent.click(screen.getByRole('button',{ name:'Confirmer la correction' }));
+    await waitFor(()=>expect(screen.getByRole('alert').textContent).toBe('Le nom du produit doit contenir une lettre ou un chiffre.'));
+  }
+  expect(save).not.toHaveBeenCalled();
+  first.unmount();localStorage.clear();
+  jest.mocked(pendingIntent).mockResolvedValue({ command_id:ID,command_type:'adjust_inventory',payload_version:1,payload:{ items:[{ id:ID,expected_version:0,quantity:1,unit:'kg',product_name:'Farine de seigle' }] } });
+  render(<QuickStockCorrection item={item} open onOpenChange={jest.fn()} onSave={save}/>);
+  await screen.findByRole('button',{ name:'Vérifier la correction' });
+  expect(screen.getByLabelText('Nom du produit')).toHaveValue('Farine de seigle');
+  expect(screen.getByLabelText('Nom du produit')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{ name:'Vérifier la correction' }));
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(ID,expect.objectContaining({ product_name:'Farine de seigle' })));
+});

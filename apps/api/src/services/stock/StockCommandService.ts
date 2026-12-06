@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   allocateRecipeStock, allocateCookingStock, canAddToShoppingList, needsPurchase, StockCommandSchema,
   SHOPPING_COMMAND_TYPES, SHOPPING_COMMANDS_CAPABILITY, MENU_COMMANDS_CAPABILITY, MENU_EDIT_CAPABILITY, RECEIPT_COMMANDS_CAPABILITY, LINE_PRICE_CAPABILITY,
-  REVIEW_INVENTORY_CAPABILITY, LOT_DATES_CAPABILITY, PACKAGING_CAPABILITY, packagingsUsed,
+  REVIEW_INVENTORY_CAPABILITY, LOT_DATES_CAPABILITY, PACKAGING_CAPABILITY, STOCK_EDIT_CAPABILITY, packagingsUsed,
   type RecipeReference, type RecipeStockPreview, type ResolvedStockRecipe,
   type StockCommand, type StockCommandResult, type StockLot,
 } from '@smart/shared';
@@ -166,9 +166,12 @@ export class StockCommandService {
     const requiresLotDates = command.command_type==='adjust_inventory' && command.payload.items.some(item => item.opened_at !== undefined);
     // V11-05 E9: the packagings a cooking preview used, which an older database would not check.
     const requiresPackaging = command.command_type==='consume_recipe' && (command.payload.equivalences?.length ?? 0)>0;
+    // Stock fix 2026-12-06: a lot removed, or renamed (a key an older database would ignore without a word).
+    const requiresStockEdit = command.command_type==='remove_inventory'
+      || command.command_type==='adjust_inventory' && command.payload.items.some(item => item.product_name !== undefined);
     if (requiresRoutine || requiresMetadata || requiresShopping || requiresMenu || requiresMenuEdit || requiresReceipt || requiresLinePrice || requiresReview || requiresLotDates
-      || requiresPackaging) {
-      const required = requiresPackaging ? PACKAGING_CAPABILITY : requiresLotDates ? LOT_DATES_CAPABILITY : requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
+      || requiresPackaging || requiresStockEdit) {
+      const required = requiresStockEdit ? STOCK_EDIT_CAPABILITY : requiresPackaging ? PACKAGING_CAPABILITY : requiresLotDates ? LOT_DATES_CAPABILITY : requiresReview ? REVIEW_INVENTORY_CAPABILITY : requiresLinePrice ? LINE_PRICE_CAPABILITY : requiresReceipt ? RECEIPT_COMMANDS_CAPABILITY : requiresMenuEdit ? MENU_EDIT_CAPABILITY : requiresMenu ? MENU_COMMANDS_CAPABILITY
         : requiresShopping ? SHOPPING_COMMANDS_CAPABILITY : requiresMetadata ? 3 : 2;
       const capabilities = await this.client.rpc('stock_routine_capabilities');
       if (capabilities.error || typeof capabilities.data!=='number' || capabilities.data<required) throw new StockCommandError('MIGRATION_REQUIRED',503);

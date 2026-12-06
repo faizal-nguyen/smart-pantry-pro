@@ -41,6 +41,8 @@ export interface StockRowProps {
   onEmpty: () => void;
   /** V11-05 E4: « Marquer ouvert… », or the day of an opened lot to correct. */
   onOpen: () => void;
+  /** Stock fix 2026-12-06: « Supprimer… », a lot entered by mistake (an empty one too); it opens its confirmation. */
+  onRemove: () => void;
 }
 
 const STEP_TEXT: Record<StockStep, string> = { minus: '−', plus: '+', half: 'La moitié', empty: 'Il n’en reste plus' };
@@ -60,7 +62,7 @@ function stepLabel(step: StockStep, name: string, unit: string): string {
  * its confirmation, never validating by itself.
  */
 export default function StockRow({ item, now, heading: Heading = 'h2', hint, highlighted, photoUrl, quantity, pending, failed, onRetry, disabled,
-  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty, onOpen }: StockRowProps) {
+  selecting, selected, onSelect, onStep, onEdit, onSheet, onShopping, onDiscard, onMove, onEmpty, onOpen, onRemove }: StockRowProps) {
   const name = item.product?.name ?? 'ce produit';
   const unit = item.unit ?? item.product?.unit_type ?? null;
   const steps = stepsFor(quantity, unit);
@@ -128,6 +130,7 @@ export default function StockRow({ item, now, heading: Heading = 'h2', hint, hig
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onOpen}>{item.opened_at ? 'Date d’ouverture…' : 'Marquer ouvert…'}</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onEmpty}>Il n’en reste plus</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={item.quantity <= 0} onSelect={onDiscard}>Déclarer une perte</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={onRemove}>Supprimer…</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

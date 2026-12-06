@@ -98,6 +98,7 @@
     "test:stock:review:db": "python3 scripts/test-stock-review-db.py",
     "test:lot:dates:db": "python3 scripts/test-lot-dates-db.py",
     "test:packaging:db": "python3 scripts/test-packaging-db.py",
+    "test:stock:edit:db": "python3 scripts/test-stock-edit-db.py",
     "test:assistant:memory:db": "python3 scripts/test-assistant-memory-thread-db.py",
     "test:assistant:actions:db": "python3 scripts/test-assistant-action-log-db.py",
     "audit:v10:memory": "node --import tsx scripts/audit-v10-memory.ts",
