@@ -43,3 +43,35 @@ test('the same day is stable, the next day rotates known alternatives, and an em
  const empty=buildFoodGuidance([],{now});expect(empty.daily_foods).toEqual([]);expect(empty.daily_drink).toBeNull();
  expect(empty.facts).toEqual([]);expect(empty.seasonal_ideas.length).toBeGreaterThan(0);
 });
+
+// Home fix 2026-12-06 (iPhone): « Mieux manger aujourd’hui » showed the same thing every day. With one
+// seasonal product in stock, the first food now turns among every eligible fruit and vegetable; the
+// ideas to discover turn through the month's list, three a day.
+describe('the daily rotation',()=>{
+ const on=(date:string)=>new Date(`${date}T11:00:00Z`);
+ const fresh=(name:string,date:string)=>lot(name,{created_at:`${date}T08:00:00Z`,expiry_date:'2026-12-31'});
+ test('one seasonal product and two others: two days in a row lead with different foods',()=>{
+  // December: only the carrot is in season; tomato and aubergine are in stock all the same.
+  const stock=(date:string)=>['Carotte','Tomate','Aubergine'].map(name=>fresh(name,date));
+  const leads=['2026-12-06','2026-12-07','2026-12-08'].map(date=>buildFoodGuidance(stock(date),{now:on(date)}).daily_foods[0]?.name);
+  expect(new Set(leads).size).toBe(3);
+  expect(leads[1]).not.toBe(leads[0]);
+ });
+ test('two seasonal products or more: the lead stays among them',()=>{
+  const stock=(date:string)=>['Carotte','Poireau','Tomate'].map(name=>fresh(name,date));
+  const leads=['2026-12-06','2026-12-07','2026-12-08','2026-12-09'].map(date=>buildFoodGuidance(stock(date),{now:on(date)}).daily_foods[0]?.name);
+  expect(new Set(leads)).toEqual(new Set(['Carotte','Poireau']));
+ });
+ test('a single eligible food stays the same: nothing is invented',()=>{
+  const leads=['2026-12-06','2026-12-07'].map(date=>buildFoodGuidance([fresh('Carotte',date)],{now:on(date)}).daily_foods.map(f=>f.name));
+  expect(leads).toEqual([['Carotte'],['Carotte']]);
+ });
+ test('the ideas to discover change each day, three at a time, never a food in stock',()=>{
+  const week=['2026-12-06','2026-12-07','2026-12-08','2026-12-09','2026-12-10'].map(date=>buildFoodGuidance([fresh('Carotte',date)],{now:on(date)}).seasonal_ideas.map(i=>i.name));
+  for(const ideas of week){expect(ideas).toHaveLength(3);expect(ideas).not.toContain('Carotte');}
+  expect(week[1]).not.toEqual(week[0]);
+  expect(new Set(week.flat()).size).toBeGreaterThan(9);
+  // The same day, the same ideas.
+  expect(buildFoodGuidance([fresh('Carotte','2026-12-06')],{now:new Date('2026-12-06T21:00:00Z')}).seasonal_ideas.map(i=>i.name)).toEqual(week[0]);
+ });
+});

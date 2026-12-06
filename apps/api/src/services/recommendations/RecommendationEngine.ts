@@ -220,11 +220,14 @@ export class RecommendationEngine {
       else if (gaps.length<=threshold) almost.push(view);else recent.push(view);
     }
     const goalRank=(view:RecommendedRecipeView)=>view.goal_evidence?.status==='documented' ? 2 : view.goal_evidence?.status==='not_met' ? 1 : 0;
+    // Home fix 2026-12-06: only a day before today counts (Paris calendar), the latest of them. Shown
+    // today, the meal of the day keeps its rank until midnight instead of changing after one glance.
     const rotationPenalty=(view:RecommendedRecipeView)=>{
-      const shown=(interactions??[]).find(i=>i.metadata?.library_lifecycle===true&&i.metadata.action==='shown'&&i.recipe_reference?.id===view.id&&i.recipe_reference.source===view.reference.source);
-      if(!shown)return 0;
-      const days=(now.getTime()-new Date(shown.created_at).getTime())/86400000;
-      return days<2?15:days<7?7:0;
+      const days=(interactions??[]).filter(i=>i.metadata?.library_lifecycle===true&&i.metadata.action==='shown'&&i.recipe_reference?.id===view.id&&i.recipe_reference.source===view.reference.source)
+        .map(i=>-(calendarDaysUntil(i.created_at,now) ?? 0)).filter(ago=>ago>0);
+      if(!days.length)return 0;
+      const ago=Math.min(...days);
+      return ago<2?15:ago<7?7:0;
     };
     for(const bucket of [cookable,almost,verify,excluded,recent])for(const view of bucket){
       const penalty=rotationPenalty(view);

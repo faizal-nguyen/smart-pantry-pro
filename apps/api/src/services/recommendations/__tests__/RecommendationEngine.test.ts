@@ -552,14 +552,33 @@ test('course filters use classification rather than searching for generic course
  }
 });
 
+// Home fix 2026-12-06: a recipe shown on a day before today ranks lower; one shown today keeps its rank,
+// so the meal of the day does not change in the middle of the day.
+const shownOn=(id:string,at:string)=>({recipe_id:id,recipe_reference:{id,source:'recipes'},interaction_type:'recommended',metadata:{library_lifecycle:true,action:'shown'},created_at:at});
 test('actual recent exposure rotates equally feasible meals, while a sole feasible meal remains available',async()=>{
  const a=makeRecipe({id:'a',name:'A',ings:[{pid:'p',name:'Riz'}]}),b=makeRecipe({id:'b',name:'B',ings:[{pid:'p',name:'Riz'}]});
- const plan={recipes:[a,b],inventory:[{id:'lot',product_id:'p',quantity:100,unit:'g',stock_version:1,products:{name:'Riz'},expiry_date:'2026-06-01',date_kind:'best_before',quantity_quality:'measured'}],interactions:[{recipe_id:'a',recipe_reference:{id:'a',source:'recipes'},interaction_type:'recommended',metadata:{library_lifecycle:true,action:'shown'},created_at:NOW.toISOString()}]};
+ const plan={recipes:[a,b],inventory:[{id:'lot',product_id:'p',quantity:100,unit:'g',stock_version:1,products:{name:'Riz'},expiry_date:'2026-06-01',date_kind:'best_before',quantity_quality:'measured'}],interactions:[shownOn('a','2026-05-16T18:00:00Z')]};
  const engine=new RecommendationEngine();
  const result=await engine.suggestForUser({userId:USER,userClient:makeClient(plan) as unknown as SupabaseClient,now:NOW},{limitPerBucket:1});
  expect(result.cookable_now[0].id).toBe('b');
  const only=await engine.suggestForUser({userId:USER,userClient:makeClient({...plan,recipes:[a]}) as unknown as SupabaseClient,now:NOW},{limitPerBucket:1});
  expect(only.cookable_now[0].id).toBe('a');
+});
+test('a recipe shown today keeps its rank all day; the exposure of a day before still counts behind it',async()=>{
+ const a=makeRecipe({id:'a',name:'A',ings:[{pid:'p',name:'Riz'}]}),b=makeRecipe({id:'b',name:'B',ings:[{pid:'p',name:'Riz'}]});
+ const lots=[{id:'lot',product_id:'p',quantity:100,unit:'g',stock_version:1,products:{name:'Riz'},expiry_date:'2026-06-01',date_kind:'best_before',quantity_quality:'measured'}];
+ const engine=new RecommendationEngine();
+ const run=async(interactions:unknown[])=>(await engine.suggestForUser({userId:USER,userClient:makeClient({recipes:[a,b],inventory:lots,interactions}) as unknown as SupabaseClient,now:NOW},{limitPerBucket:2})).cookable_now;
+ // Shown this morning (Paris), just after midnight: the same order, no « déjà montrée » reason.
+ const today=await run([shownOn('a','2026-05-17T08:00:00Z'),shownOn('a','2026-05-16T22:30:00Z')]);
+ expect(today.map(r=>r.id)).toEqual(['a','b']);
+ expect(today[0].reason_codes.map(r=>r.code)).not.toContain('VARIETY');
+ // Shown today and yesterday evening: the latest exposure of a day before counts.
+ const yesterday=await run([shownOn('a','2026-05-17T08:00:00Z'),shownOn('a','2026-05-16T21:30:00Z')]);
+ expect(yesterday.map(r=>r.id)).toEqual(['b','a']);
+ expect(yesterday[1].reason_codes.map(r=>r.code)).toContain('VARIETY');
+ // A week ago: forgotten.
+ expect((await run([shownOn('a','2026-05-10T08:00:00Z')])).map(r=>r.id)).toEqual(['a','b']);
 });
 
 // V11-01 E4a: the week proposal leaves out the recipes already on the week's menu, before the
