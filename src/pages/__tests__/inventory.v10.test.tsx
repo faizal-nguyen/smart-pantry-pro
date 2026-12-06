@@ -19,6 +19,7 @@ const stock = {
   refetch: jest.fn().mockResolvedValue(undefined), refetchInventory: jest.fn().mockResolvedValue(undefined),
   updateInventoryItem: jest.fn().mockResolvedValue({ command_id: 'cmd-step' }),
   adjustLots: jest.fn().mockResolvedValue({ command_id: 'cmd-bulk' }), consumeItem: jest.fn(),
+  removeInventoryItem: jest.fn().mockResolvedValue({ command_id: 'cmd-remove' }),
 };
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/hooks/useInventory', () => ({ useInventory: () => stock }));
@@ -222,4 +223,58 @@ test('« Marquer ouvert… » from a lot: today by default, one command, said wi
   await waitFor(() => expect(stock.adjustLots).toHaveBeenCalledWith([{ id: 'riz', expected_version: 1, opened_at: '2026-11-30' }]));
   expect(await screen.findByText('1 lot marqué ouvert le 30/11.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Annuler la date d’ouverture' })).toBeTruthy();
+});
+
+// Stock fix 2026-12-06: a lot entered by mistake is removed after a confirmation, and put back in one gesture.
+test('« Supprimer… » asks first, removes the lot on the version read, and the status line puts it back', async () => {
+  const { undoStockCommand } = jest.requireMock('@/services/stockCommands') as { undoStockCommand: jest.Mock };
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Supprimer…' }));
+  const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer Riz du stock ?' });
+  expect(within(dialog).getByText('Pour une erreur de saisie : rien n’est compté comme consommé ni jeté.')).toBeTruthy();
+  expect(within(dialog).getByText('2 paquet · Placard')).toBeTruthy();
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Garder' })).toHaveFocus());
+  // « Garder » leaves the stock as it is.
+  await user.click(within(dialog).getByRole('button', { name: 'Garder' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(stock.removeInventoryItem).not.toHaveBeenCalled();
+  // The focus goes back to the menu of that lot.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Autres actions pour Riz' })).toHaveFocus());
+  await user.click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Supprimer…' }));
+  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+  await waitFor(() => expect(stock.removeInventoryItem).toHaveBeenCalledWith('riz', 1));
+  expect(await screen.findByText('Lot supprimé du stock : Riz.')).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Lot supprimé du stock : Riz.').closest('[role="status"]')));
+  await user.click(screen.getByRole('button', { name: 'Annuler la suppression' }));
+  await waitFor(() => expect(undoStockCommand).toHaveBeenCalledWith('cmd-remove'));
+  expect(await screen.findByText('Lot remis dans le stock.')).toBeTruthy();
+});
+
+test('a lot changed or gone since the confirmation opened is read again, never removed unseen', async () => {
+  const user = userEvent.setup();
+  for (const [code, said] of [['CONFLICT', 'Ce lot a changé entre-temps : vérifie-le avant de le supprimer.'], ['ITEM_NOT_FOUND', 'Ce lot n’est plus dans ton stock.']]) {
+    stock.removeInventoryItem.mockRejectedValueOnce(Object.assign(new Error('Refusé.'), { code, status: 409 }));
+    const page = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Autres actions pour Farine' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Supprimer…' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(said);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(stock.refetchInventory).toHaveBeenCalled();
+    // The lot still on screen: the focus goes back to its menu.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Autres actions pour Farine' })).toHaveFocus());
+    page.unmount();
+  }
+  // Any other refusal stays in the confirmation with its reason.
+  stock.removeInventoryItem.mockRejectedValueOnce(new Error('Reconnecte-toi pour reprendre cette action.'));
+  renderPage();
+  await user.click(screen.getByRole('button', { name: 'Autres actions pour Farine' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Supprimer…' }));
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+  expect((await within(dialog).findByRole('alert')).textContent).toBe('Reconnecte-toi pour reprendre cette action.');
 });

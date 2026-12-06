@@ -181,12 +181,31 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
         const lot=data.inventory.find(row=>row.id===item.id)!;
         if (!lot || item.expected_version!==undefined && lot.stock_version!==item.expected_version) throw new ApiError('Le stock a changé.',{ status:409,code:'CONFLICT' });
         const before=Number(lot.quantity);
-        if (command.command_type==='adjust_inventory') Object.assign(lot,item,{ stock_version:Number(lot.stock_version)+1 });
+        if (command.command_type==='adjust_inventory') {
+          // Stock fix 2026-12-06: a lot renamed moves to the product of that name, found or created (visual QA only).
+          const { product_name:name,...fields }=item;
+          Object.assign(lot,fields,{ stock_version:Number(lot.stock_version)+1 });
+          if (name) {
+            let product=data.products.find(row=>String(row.name).toLowerCase()===name.toLowerCase());
+            if (!product) { const old=data.products.find(row=>row.id===lot.product_id);product={ id:crypto.randomUUID(),name,category:old?.category ?? 'Autres',unit_type:lot.unit };data.products.push(product); }
+            lot.product_id=product.id;
+          }
+        }
         else { lot.quantity=before-convertQuantity(item.quantity,item.unit,String(lot.unit));lot.stock_version=Number(lot.stock_version)+1; }
         lot.updated_at=new Date().toISOString();
         result.changes.push({ id:item.id,before_quantity:before,after_quantity:Number(lot.quantity),unit:String(lot.unit),stock_version:Number(lot.stock_version) });
       }
       result.affected_tables=['inventory'];
+    } else if (command.command_type==='remove_inventory') {
+      // Stock fix 2026-12-06 (visual QA only): lots removed on their version, put back by the undo's snapshot; SQL rules are tested on PostgreSQL.
+      result.changes=command.payload.items.map(item => {
+        const lot=data.inventory.find(row=>row.id===item.id);
+        if (!lot) throw new ApiError('Ce produit ou cet achat n’est plus disponible. Actualise la liste.',{ status:400,code:'ITEM_NOT_FOUND' });
+        if (Number(lot.stock_version)!==item.expected_version) throw new ApiError('Le stock a changé.',{ status:409,code:'CONFLICT' });
+        return { id:item.id,before_quantity:Number(lot.quantity),after_quantity:0,unit:String(lot.unit),stock_version:Number(lot.stock_version) };
+      });
+      data.inventory=data.inventory.filter(row=>!command.payload.items.some(item=>item.id===row.id));
+      result.affected_tables=['inventory'];result.inventory_ids=command.payload.items.map(item=>item.id);
     } else if (command.command_type==='review_inventory') {
       applyReviewFixture(command,result,()=>{ throw new ApiError('Le stock a changé.',{ status:409,code:'CONFLICT' }); });
     } else if (command.command_type==='update_menu') {

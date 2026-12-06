@@ -48,6 +48,8 @@ export const REVIEW_INVENTORY_MAX = 100;
 export const LOT_DATES_CAPABILITY = 10;
 /** V11-05 E9: the packagings a cooking preview used (equivalences of consume_recipe), checked on their version. */
 export const PACKAGING_CAPABILITY = 11;
+/** Stock fix 2026-12-06: remove_inventory (a lot entered by mistake) and the product_name of adjust_inventory. */
+export const STOCK_EDIT_CAPABILITY = 12;
 /** The reasons of a loss, as food_waste_events checks them. */
 export const WasteReasonSchema = z.enum(['expired', 'spoiled', 'leftover', 'other']);
 export type WasteReason = z.infer<typeof WasteReasonSchema>;
@@ -85,6 +87,9 @@ export type MenuOperation = z.infer<typeof menuOperation>;
 export const SHOPPING_NAME_MAX_LENGTH = 120;
 export const SHOPPING_UNIT_MAX_LENGTH = 40;
 const shoppingName = z.string().trim().min(1).max(SHOPPING_NAME_MAX_LENGTH);
+/** Stock fix 2026-12-06: a product name holds a letter or a digit; « … » or « !!! » names nothing. */
+export function namesProduct(name: string): boolean { return /[\p{L}\p{N}]/u.test(name); }
+const lotName = shoppingName.refine(namesProduct, { message: 'a letter or a digit' });
 const shoppingCategory = z.string().trim().min(1).max(60);
 const shoppingUnit = z.string().trim().min(1).max(SHOPPING_UNIT_MAX_LENGTH);
 const shoppingSection = z.string().trim().max(60).nullable();
@@ -144,7 +149,12 @@ export const StockCommandSchema = z.discriminatedUnion('command_type', [
     date_kind:LotDateKindSchema.optional(),quantity_quality:LotQuantityQualitySchema.optional(),
     /** V11-05 E4: the day the lot was opened, or null (not opened); the database refuses a day in the future. */
     opened_at: isoDate.nullable().optional(),
+    /** Stock fix 2026-12-06: the lot renamed; the server finds or creates the product of that name. */
+    product_name: lotName.optional(),
   }).strict()) }).strict()),
+  // Stock fix 2026-12-06: lots entered by mistake, each on its version; nothing counted as eaten or wasted.
+  command('remove_inventory', z.object({ items: boundedItems(z.object({ id: z.string().uuid(), expected_version: version }).strict()) }).strict()
+    .refine(payload => new Set(payload.items.map(item => item.id.toLowerCase())).size === payload.items.length, { message: 'each lot once' })),
   command('undo_stock', z.object({ original_command_id: z.string().uuid() }).strict()),
   command('review_inventory', z.object({ items: z.array(reviewItem).min(1).max(REVIEW_INVENTORY_MAX) }).strict()
     .refine(payload => payload.items.every(wasteAmount), { message: 'a loss: an amount with its unit, or the whole lot' })

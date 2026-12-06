@@ -10,7 +10,7 @@ const lot = (extra: Partial<InventoryItem> = {}): InventoryItem => ({
   product: { id: 'p-1', name: 'Riz', category: 'epicerie', unit_type: 'paquet' }, ...extra,
 } as InventoryItem);
 const renderRow = (props: Partial<StockRowProps> = {}) => {
-  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn(), onOpen: jest.fn() };
+  const handlers = { onStep: jest.fn(), onEdit: jest.fn(), onSheet: jest.fn(), onShopping: jest.fn(), onDiscard: jest.fn(), onMove: jest.fn(), onEmpty: jest.fn(), onOpen: jest.fn(), onRemove: jest.fn() };
   const item = props.item ?? lot();
   render(<MemoryRouter><ul><StockRow item={item} now={NOW} quantity={item.quantity} pending={false} {...handlers} {...props} /></ul></MemoryRouter>);
   return handlers;
@@ -85,4 +85,17 @@ test('a lot without a date shows its marker as an estimation; an opened lot its 
   await userEvent.setup().click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
   await userEvent.setup().click(await screen.findByRole('menuitem', { name: 'Date d’ouverture…' }));
   expect(handlers.onOpen).toHaveBeenCalled();
+});
+
+// Stock fix 2026-12-06: a lot entered by mistake is removed from the menu, an empty one too.
+test('« Supprimer… » is in the menu, also for an empty lot, and opens its confirmation', async () => {
+  const user = userEvent.setup();
+  const handlers = renderRow({ item: lot({ quantity: 0 }), quantity: 0 });
+  await user.click(screen.getByRole('button', { name: 'Autres actions pour Riz' }));
+  expect(await screen.findByRole('menuitem', { name: 'Il n’en reste plus' })).toHaveAttribute('aria-disabled', 'true');
+  const remove = screen.getByRole('menuitem', { name: 'Supprimer…' });
+  expect(remove).not.toHaveAttribute('aria-disabled');
+  await user.click(remove);
+  expect(handlers.onRemove).toHaveBeenCalledTimes(1);
+  expect(handlers.onDiscard).not.toHaveBeenCalled();
 });

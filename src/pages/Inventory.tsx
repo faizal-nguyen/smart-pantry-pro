@@ -23,6 +23,7 @@ import AddToShoppingDialog from '@/components/inventory/AddToShoppingDialog';
 import StockRow from '@/components/inventory/StockRow';
 import StockSelectionBar from '@/components/inventory/StockSelectionBar';
 import BulkStockDialog, { type BulkAction, type BulkChange } from '@/components/inventory/BulkStockDialog';
+import RemoveLotDialog from '@/components/inventory/RemoveLotDialog';
 import { shortDay } from '@/lib/conservationText';
 import { useStockSteps } from '@/hooks/useStockSteps';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
@@ -248,7 +249,7 @@ function categorizeProduct(rawCategory?: string | null, productName?: string | n
 }
 
 /** Kept per account; `sort` and `grouped` (V11-05 E5) may be missing from a filter an older version kept. */
-type UndoKind = 'stock'|'shopping'|'bulk'|'waste'|'open';
+type UndoKind = 'stock'|'shopping'|'bulk'|'waste'|'open'|'remove';
 const UNDO_TEXT: Record<UndoKind,{ action:string; done:string }> = {
   stock:{ action:'Annuler cette correction',done:'Correction annulée.' },
   shopping:{ action:'Annuler l’ajout aux courses',done:'Ajout aux courses annulé.' },
@@ -257,6 +258,8 @@ const UNDO_TEXT: Record<UndoKind,{ action:string; done:string }> = {
   waste:{ action:'Annuler cette perte',done:'Perte annulée : le stock est rétabli.' },
   // V11-05 E4: a day of opening, set or cleared, is undone with its command.
   open:{ action:'Annuler la date d’ouverture',done:'Date d’ouverture rétablie.' },
+  // Stock fix 2026-12-06: a lot removed comes back whole.
+  remove:{ action:'Annuler la suppression',done:'Lot remis dans le stock.' },
 };
 interface Filters { search:string; category:string; zone:string; status:string; sort?:StockSort; grouped?:boolean }
 export default function Inventory() {
@@ -277,7 +280,9 @@ export default function Inventory() {
   const remember = (id:string,kind:UndoKind='stock') => { setLastCommand(id); setLastKind(kind); };
   // V11-05 E5: the selection mode and its bulk edit, on the lots shown.
   const [selecting,setSelecting] = useState(false), [selected,setSelected] = useState<ReadonlySet<string>>(new Set()), [bulk,setBulk] = useState<{ action:BulkAction; ids:string[] }|null>(null);
-  const [discardOpen,setDiscardOpen] = useState(false);
+  const [discardOpen,setDiscardOpen] = useState(false), [removing,setRemoving] = useState<InventoryItem|null>(null);
+  /** The lot of the last confirmation was removed: the status line, not its menu, takes the focus. */
+  const removedRef = useRef(false);
   const [sheet,setSheet] = useState<InventoryItem|null>(null);
   const photos = useProductPhotos(stock.inventory.map(item => item.product_id));
   // V11-05 E4 (D1, D2): the conservation marker of each lot without a date, an estimation; it orders
@@ -343,7 +348,7 @@ export default function Inventory() {
     failed={steps.isFailed(item.id)} onRetry={() => steps.retry(item.id)}
     disabled={undoing} selecting={selecting} selected={selected.has(item.id)} onSelect={value => setSelected(current => { const next = new Set(current); if (value) next.add(item.id); else next.delete(item.id); return next; })}
     onMove={() => afterSteps(() => setBulk({ action:'move',ids:[item.id] }))} onEmpty={() => afterSteps(() => setBulk({ action:'empty',ids:[item.id] }))}
-    onOpen={() => afterSteps(() => setBulk({ action:'open',ids:[item.id] }))}
+    onOpen={() => afterSteps(() => setBulk({ action:'open',ids:[item.id] }))} onRemove={() => afterSteps(() => { removedRef.current = false; setRemoving(fresh(item)); })}
     onStep={step => steps.step(item,step)} onEdit={() => afterSteps(() => setEditing(fresh(item)))} onSheet={() => setSheet(item)}
     onShopping={() => setShoppingFor(item)} onDiscard={() => afterSteps(() => { try { prepareDiscard(user.id,fresh(item));setDiscardOpen(true);setActionError(null); } catch (failure) { fail(failure); } })} />;
   const chosen = rows.filter(item => selected.has(item.id));
@@ -369,6 +374,22 @@ export default function Inventory() {
       if ((failure as { code?:string } | null)?.code !== 'CONFLICT') throw failure;
       await stock.refetchInventory().catch(() => undefined);
       throw new Error('Un des lots a changé : vérifie la sélection et confirme de nouveau.');
+    }
+  };
+  /** Stock fix 2026-12-06: one lot removed on the version read; a lot changed or gone since is read again, never removed unseen. */
+  const confirmRemove = async (lot:InventoryItem) => {
+    try {
+      const result = await stock.removeInventoryItem(lot.id,lot.stock_version ?? 0);
+      removedRef.current = true;
+      setMessage(`Lot supprimé du stock : ${lot.product?.name ?? 'produit'}.`); setActionError(null); remember(result.command_id,'remove'); setRemoving(null);
+      removeOwnedValue(user.id,`correction:${lot.id}`);
+      setTimeout(() => statusRef.current?.focus(), 0);
+    } catch (failure) {
+      const code = (failure as { code?:string } | null)?.code;
+      if (code !== 'CONFLICT' && code !== 'ITEM_NOT_FOUND') throw failure;
+      await stock.refetchInventory().catch(() => undefined);
+      setRemoving(null);
+      setActionError(code==='CONFLICT' ? 'Ce lot a changé entre-temps : vérifie-le avant de le supprimer.' : 'Ce lot n’est plus dans ton stock.');
     }
   };
   const listClass = view==='grid' ? 'kitchen-stock-grid' : 'kitchen-stock-list';
@@ -397,6 +418,13 @@ export default function Inventory() {
       {rows.map(item => renderRow(item))}
     </ul>}
     <QuickStockDialog open={quickOpen} onOpenChange={setQuickOpen} onSaved={() => { setMessage('Les ajouts confirmés sont dans le stock.'); void stock.refetch(); }} />
+    {removing && <RemoveLotDialog key={removing.id} item={removing} onConfirm={confirmRemove} onOpenChange={value => { if (!value) setRemoving(null); }}
+      onCloseAutoFocus={event => {
+        // Opened from a menu that closed first: Radix has nothing to return to. Kept, or changed since: back to that lot's menu.
+        if (removedRef.current) return;
+        const menu = document.getElementById(`stock-${removing.id}`)?.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+        if (menu) { event.preventDefault(); menu.focus(); }
+      }} />}
     {bulk && <BulkStockDialog key={bulk.action} action={bulk.action} lots={bulkLots} today={calendarDate(now) ?? ''} onConfirm={confirmBulk} onOpenChange={value => { if (!value) setBulk(null); }} />}
     {shoppingFor && <AddToShoppingDialog key={shoppingFor.id} item={shoppingFor} lots={stock.inventory} shoppingList={shoppingList}
       listState={shoppingLoading ? 'loading' : shoppingError && !shoppingList.length ? 'error' : 'ready'} open

@@ -90,7 +90,8 @@ def cook(recipe_id: str, lot: str, amount: float, unit: str, equivalences: list 
     return command, [{"ingredient_index": 0, "inventory_id": lot, "quantity": amount, "unit": unit, "expected_version": stock.version(lot)}]
 
 
-def tests() -> None:
+def tests(capability: int = 11) -> None:
+    """The packaging of a product; replayed by later steps with their own capability."""
     def same_conversion_as_typescript():
         for case in CASES:
             equivalence = "NULL" if case["equivalence"] is None else literal(json.dumps(case["equivalence"])) + "::jsonb"
@@ -139,7 +140,7 @@ def tests() -> None:
           a_packaging_is_a_bounded_private_setting)
 
     def cooking_through_the_declared_packaging():
-        equal(run("SELECT stock_routine_capabilities();", owner=A), "11")
+        equal(run("SELECT stock_routine_capabilities();", owner=A), str(capability))
         lot = review.lot("Tomates concassées E9", 2, "boîte", "Placard", product_unit="boîte")
         product = product_of(lot)
         sauce = recipe("Sauce E9", "tomates concassées", 200, "g")
