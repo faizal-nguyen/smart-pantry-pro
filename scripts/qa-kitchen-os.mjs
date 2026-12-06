@@ -159,7 +159,7 @@ try {
   await page.getByRole('button',{name:'J’ai terminé : vérifier les ingrédients',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Ce que tu as utilisé'})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('v10-carnet-fixture-data')).inventory)).toEqual(stockBefore);
-  await page.getByRole('button',{name:'Confirmer et mettre à jour le stock',exact:true}).click();
+  await page.getByRole('button',{name:'Retirer du stock',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Le stock et le journal sont confirmés'})).toBeVisible();
   const stockAfter=await page.evaluate(()=>JSON.parse(localStorage.getItem('v10-carnet-fixture-data')).inventory);
   const courgettes=stockBefore.find(lot=>lot.product_id==='10000000-0000-4000-8000-000000000001');
