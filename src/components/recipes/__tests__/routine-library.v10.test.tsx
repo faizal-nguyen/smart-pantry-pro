@@ -1,9 +1,17 @@
 // The queue action, as a marker naming the reference it acts on.
 jest.mock('../RecipeLibraryActions',()=>({__esModule:true,default:({ recipe,name,queuedAs }:{ recipe:{ id:string;source:string };name:string;queuedAs?:{ id:string;source:string } })=><button>{`À cuisiner bientôt : ${name} (${recipe.source}:${recipe.id})${queuedAs ? ` = ${queuedAs.source}:${queuedAs.id}` : ''}`}</button>}));
 jest.mock('../PersonalizedRecipeSuggestions',()=>({ __esModule:true,default:({ onBrowse }:{ onBrowse?:()=>void })=><button onClick={onBrowse}>Parcourir les recettes</button> }));
-jest.mock('../RoutineRecipeLibraryLegacy',()=>({ __esModule:true,default:()=><p>Ancienne bibliothèque</p> }));
+// The former screen writes its search in the URL at each key, as the real one does.
+const mockLegacy={ mounts:0 };
+jest.mock('../RoutineRecipeLibraryLegacy',()=>({ __esModule:true,default:function Legacy() {
+  const { useSearchParams }=jest.requireActual('react-router-dom'),{ useEffect }=jest.requireActual('react');
+  const [params,setParams]=useSearchParams();
+  useEffect(()=>{ mockLegacy.mounts+=1; },[]);
+  return <><p>Ancienne bibliothèque</p><input aria-label="Recherche de l’ancienne bibliothèque" value={params.get('search') ?? ''}
+    onChange={event=>setParams((previous:URLSearchParams)=>{ const next=new URLSearchParams(previous);next.set('search',event.target.value);return next; },{ replace:true })}/></>;
+} }));
 import { act,fireEvent,render,screen,waitFor,within } from '@testing-library/react';
-import { MemoryRouter,useLocation } from 'react-router-dom';
+import { MemoryRouter,useLocation,useNavigate } from 'react-router-dom';
 import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { RecipeLibraryQuerySchema,recipeLibraryCards,selectRecipeLibraryPage,type RecipeLibraryQueryInput,type RecipeLibraryRows } from '@smart/shared';
 import { ApiError } from '@/lib/apiError';
@@ -23,9 +31,13 @@ const ownRows=():RecipeLibraryRows=>({
 });
 let mockRows=ownRows();
 const serve=async(_owner:string,query:RecipeLibraryQueryInput)=>selectRecipeLibraryPage(recipeLibraryCards(A,mockRows),RecipeLibraryQuerySchema.parse(query),{ owner:A,favorites:[],now:new Date('2026-12-07T12:00:00Z') });
-beforeEach(()=>{ mockRows=ownRows();mockRead.mockReset();mockRead.mockImplementation(serve); });
+beforeEach(()=>{ mockRows=ownRows();mockLegacy.mounts=0;mockRead.mockReset();mockRead.mockImplementation(serve); });
 afterEach(()=>{ jest.useRealTimers(); });
-function Url() { return <output data-testid="url">{useLocation().search}</output>; }
+function Url() {
+  const navigate=useNavigate();
+  return <><output data-testid="url">{useLocation().search}</output>
+    <button onClick={()=>navigate('/kitchen/recipes?search=riz')}>Lien vers riz</button><button onClick={()=>navigate(-1)}>Retour</button></>;
+}
 function show(route='/kitchen/recipes') {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions:{ queries:{ retry:false } } })}><MemoryRouter initialEntries={[route]}><RoutineRecipeLibrary onAdd={jest.fn()} isAdding={false}/><Url/></MemoryRouter></QueryClientProvider>);
 }
@@ -168,12 +180,57 @@ test('a failed read says so and can be retried',async()=>{
   mockRead.mockImplementationOnce(async()=>{ throw new ApiError('Tes recettes ne peuvent pas être lues.',{ status:503,code:'LIBRARY_UNAVAILABLE' }); });
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('Tes recettes ne peuvent pas être lues.');
+  // An unreadable library is not an empty one.
+  expect(screen.queryByText(/^0 recettes?$/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Aucune recette pour cette recherche.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{ name:'Réessayer' }));
   expect(await screen.findByRole('heading',{ name:'Pain maison' })).toBeVisible();
+  expect(screen.getByText(/^\d+ recettes$/)).toBeVisible();
 });
 test('the former library comes back when the server read is switched off',async()=>{
   mockRead.mockImplementation(async()=>{ throw new ApiError('La bibliothèque passe par l’ancien affichage.',{ status:503,code:'LIBRARY_DISABLED' }); });
   show();
   expect(await screen.findByText('Ancienne bibliothèque')).toBeVisible();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+test('in rollback mode, the former screen keeps every key and never flips back to the server read',async()=>{
+  jest.useFakeTimers();
+  mockRead.mockImplementation(async()=>{ throw new ApiError('La bibliothèque passe par l’ancien affichage.',{ status:503,code:'LIBRARY_DISABLED' }); });
+  show();
+  for (const value of ['p','pa','pain']) {
+    fireEvent.change(await screen.findByRole('textbox',{ name:'Recherche de l’ancienne bibliothèque' }),{ target:{ value } });
+    act(()=>{ jest.advanceTimersByTime(400); });
+  }
+  expect(screen.getByRole('textbox',{ name:'Recherche de l’ancienne bibliothèque' })).toHaveValue('pain');
+  expect(screen.getByTestId('url')).toHaveTextContent('search=pain');
+  act(()=>{ dispatchAgentDbChanged(['recipes']);jest.advanceTimersByTime(400); });
+  expect(mockLegacy.mounts).toBe(1);
+  expect(mockRead).toHaveBeenCalledTimes(1);
+});
+test('a link or the back button refills the field, and the former search is never written back',async()=>{
+  jest.useFakeTimers();
+  show();
+  await screen.findByRole('heading',{ name:'Pain maison' });
+  fireEvent.change(screen.getByRole('searchbox'),{ target:{ value:'pain' } });
+  act(()=>{ jest.advanceTimersByTime(400); });
+  expect(screen.getByTestId('url')).toHaveTextContent('search=pain');
+  const before=mockRead.mock.calls.length;
+  fireEvent.click(screen.getByRole('button',{ name:'Lien vers riz' }));
+  // At once, without waiting for the typing pause.
+  expect(screen.getByRole('searchbox')).toHaveValue('riz');
+  expect(screen.getByTestId('url')).toHaveTextContent('search=riz');
+  act(()=>{ jest.advanceTimersByTime(400); });
+  expect(screen.getByTestId('url')).toHaveTextContent('search=riz');
+  await waitFor(()=>expect(queries()[queries().length-1]).toEqual({ origin:'all',q:'riz' }));
+  expect(queries().slice(before)).not.toContainEqual({ origin:'all',q:'pain' });
+  fireEvent.click(screen.getByRole('button',{ name:'Retour' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('pain');
+  expect(screen.getByTestId('url')).toHaveTextContent('search=pain');
+  act(()=>{ jest.advanceTimersByTime(400); });
+  expect(screen.getByTestId('url')).toHaveTextContent('search=pain');
+  // Typing again, before the pause, the search the link replaced is written too.
+  fireEvent.click(screen.getByRole('button',{ name:'Lien vers riz' }));
+  fireEvent.change(screen.getByRole('searchbox'),{ target:{ value:'pain' } });
+  act(()=>{ jest.advanceTimersByTime(400); });
+  expect(screen.getByTestId('url')).toHaveTextContent('search=pain');
 });

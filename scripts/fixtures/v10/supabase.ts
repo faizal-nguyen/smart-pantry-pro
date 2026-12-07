@@ -98,6 +98,7 @@ if (!carnetScene && !data.recipes.some(row=>row.id===absent)) data.recipes.push(
  * V11-06 E0: states for the visual captures, from the address; nothing is saved while one is set:
  * `empty=inventory,shopping_list` empties tables; `fail=food_waste_events` makes their reads fail;
  * `hold=1` keeps every read pending (the loading state).
+ * V11-03 E1: `fail=library` refuses the library read; `fail=library-disabled` answers as with the rollback switch off.
  */
 const states = new URLSearchParams(location.search);
 for (const table of (states.get('empty') ?? '').split(',').filter(Boolean)) data[table] = [];

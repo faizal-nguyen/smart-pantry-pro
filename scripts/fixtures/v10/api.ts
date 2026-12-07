@@ -2,6 +2,7 @@ import {RecipeLibraryCursorError,RecipeLibraryQuerySchema,RecipeLifecycleWriteSc
 import { discoveryFixtureRequest, isDiscoveryFixturePath } from './discovery';
 import { classifyMemoryFact,MemoryCommandSchema,type MemoryWriteResult,emptyNutritionProfile,mapLibraryRecipe,recipeDurationMinutes,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type NutritionProfile,type ProfileWrite,allocateRecipeStock, allocateCookingStock, convertQuantity, packagingsUsed, type RecipeStockPreview, type StockCommand, type StockCommandResult, type StockIngredient, type StockLot } from '@smart/shared';
 import { data, failures, OWNER,persistFixtureData,recordFixtureRequest } from './supabase';
+import { ApiError } from '@/lib/apiError';
 import {modelCatalog,modelReceipt,MODEL_CONVERSATION} from './models';
 import { applyMenuAddMissing, weekShoppingPreview } from './weekShopping';
 import { applyUpdateMenu } from './menuEdit';
@@ -13,10 +14,8 @@ import {buildFoodGuidance} from '@smart/shared';
 // Only for the isolated visual fixture; never supplies a real access token.
 export async function authHeader(): Promise<Record<string,string>> { return {}; }
 
-export class ApiError extends Error {
-  status: number; code?: string;
-  constructor(message: string, opts: { status: number; code?: string }) { super(message); this.status = opts.status; this.code = opts.code; }
-}
+// The application's class: hooks importing it from '@/lib/apiError' recognise the fixture's refusals (V11-03 E1).
+export { ApiError };
 function fixtureRecipe(id:string,source='auto') {
   const legacy=(source==='auto' || source==='recipes') && data.recipes.find(row=>row.id===id);
   if (legacy) return { ...legacy,id,source:'recipes',inlineIngredients:data.recipe_ingredients.filter(row=>row.recipe_id===id) };
@@ -66,6 +65,9 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
   if(path==='/v1/recommendations/library'){
     const query=RecipeLibraryQuerySchema.safeParse(body ?? {});
     if(!query.success)throw new ApiError('Recherche de recettes invalide.',{status:400,code:'INVALID_BODY'});
+    if(failures.holdReads)return new Promise<T>(()=>undefined);
+    if(failures.readErrors.includes('library'))throw new ApiError('Bibliothèque indisponible dans le test local.',{status:503,code:'LIBRARY_UNAVAILABLE'});
+    if(failures.readErrors.includes('library-disabled'))throw new ApiError('Lecture serveur désactivée dans le test local.',{status:503,code:'LIBRARY_DISABLED'});
     const rows={
       recipes:data.recipes.filter(row=>row.user_id===OWNER||row.is_public).map(row=>({...row,recipe_ingredients:data.recipe_ingredients.filter(line=>line.recipe_id===row.id)})),
       userRecipes:data.user_recipes.filter(row=>row.user_id===OWNER).map(row=>({...row,catalog_recipe:data.recipes_catalog.find(catalog=>catalog.id===row.recipe_id) ?? null})),
