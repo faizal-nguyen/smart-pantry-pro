@@ -137,6 +137,8 @@
     --sidebar-ring: 48% 0.105 42;
   }
 
+  /* Colorize 2026-12-07: the dark accent keeps the light theme's terracotta (hue 42), lighter and
+     less saturated for a dark ground, instead of drifting to a bright pumpkin (hue 55, chroma .145). */
   .dark {
     /* ---- Surfaces (Ink) ------------------------------------------ */
     --background: 14% 0.010 80;
@@ -153,10 +155,10 @@
     --popover-foreground: 94% 0.006 80;
 
     /* ---- Primary: Saffron, slightly lifted for dark surfaces ----- */
-    --primary: 74% 0.145 55;
+    --primary: 72% 0.100 42;
     --primary-foreground: 16% 0.012 80;
-    --primary-hover: 78% 0.145 55;
-    --primary-active: 70% 0.145 55;
+    --primary-hover: 76% 0.100 42;
+    --primary-active: 68% 0.100 42;
 
     --secondary: 25% 0.014 60;
     --secondary-foreground: 90% 0.012 60;
@@ -180,7 +182,7 @@
 
     --border: 32% 0.014 80;
     --input: 28% 0.014 80;
-    --ring: 74% 0.145 55;
+    --ring: 72% 0.100 42;
 
     /* ---- Semantic states ----------------------------------------- */
     --success: 72% 0.105 150;
@@ -198,12 +200,12 @@
     /* ---- Sidebar (dark) ------------------------------------------ */
     --sidebar-background: 16% 0.012 80;
     --sidebar-foreground: 90% 0.008 80;
-    --sidebar-primary: 74% 0.145 55;
+    --sidebar-primary: 72% 0.100 42;
     --sidebar-primary-foreground: 16% 0.012 80;
     --sidebar-accent: 23% 0.012 80;
     --sidebar-accent-foreground: 90% 0.008 80;
     --sidebar-border: 30% 0.014 80;
-    --sidebar-ring: 74% 0.145 55;
+    --sidebar-ring: 72% 0.100 42;
   }
 }
 
@@ -689,6 +691,9 @@
   [data-sheet-overlay][data-state] { background-color: rgb(0 0 0 / .32); }
 }
 .sheet-grabber { display: none; }
+/* Colorize 2026-12-07: in the dark theme, sheets and dialogs sit on a raised surface, as on iOS, so they
+   stand apart from the dimmed page behind them; their fields stay on the darker ground, inset. */
+.dark [role="dialog"][data-state] { background-color: oklch(var(--popover)); }
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) {
   [role="dialog"][data-presentation="sheet"][data-state] { animation: none; }
   [role="dialog"][data-presentation="sheet"][data-settling] { transition: none; }
