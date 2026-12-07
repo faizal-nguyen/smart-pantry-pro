@@ -998,7 +998,7 @@
   .kitchen-review-segments > button,.kitchen-review-actions > button { white-space:normal; height:auto; text-align:center; }
   .kitchen-review-lot { @apply bg-card/70; display:grid; gap:8px; padding:12px 14px; border:1px solid oklch(var(--border)); border-radius:12px; min-width:0; overflow-wrap:anywhere; }
   .kitchen-review-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .kitchen-review-drift { font-size:calc(var(--type-base) - 2px); color:oklch(var(--foreground)); background:oklch(var(--warning)/.25); border-inline-start:3px solid oklch(var(--warning)); border-radius:4px; padding:4px 8px; }
+  .kitchen-review-drift { font-size:calc(var(--type-base) - 2px); color:oklch(var(--foreground)); background:oklch(var(--warning)/.25); border:1px solid oklch(var(--warning)/.7); border-radius:6px; padding:4px 8px; }
   .kitchen-review-confirm { @apply bg-card; position:sticky; bottom:calc(var(--mobile-nav-total-height,72px) + 8px); z-index:20; display:grid; gap:8px; padding:12px; border:1px solid oklch(var(--border)); border-radius:12px; box-shadow:0 -6px 18px oklch(0% 0 0/.08); }
   @media (min-width: 640px) {
     .kitchen-review-actions { display:flex; flex-wrap:wrap; }
@@ -1265,12 +1265,15 @@
   .kitchen-proposal-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; }
   .kitchen-proposal-head > h2 { font-family:var(--font-serif); font-size:calc(var(--type-base) + 5.6px); }
   .kitchen-proposal-slots { display:grid; gap:12px; }
-  .kitchen-proposal-slot { @apply bg-card; display:grid; gap:8px; padding:14px 16px; border:1px solid oklch(var(--border)); border-left-width:4px; border-radius:12px; min-width:0; }
+  .kitchen-proposal-slot { @apply bg-card; display:grid; gap:8px; padding:14px 16px; border:1px solid oklch(var(--border)); border-radius:12px; min-width:0; }
   .kitchen-proposal-slot > h3 { @apply text-muted-foreground; font-size:calc(var(--type-base) - 4px); font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
-  .kitchen-proposal-slot[data-availability="in_stock"] { border-left-color:oklch(var(--success)); }
-  .kitchen-proposal-slot[data-availability="to_buy"] { border-left-color:oklch(var(--primary)); }
-  .kitchen-proposal-slot[data-availability="to_check"] { border-left-color:oklch(var(--muted-foreground)); }
-  .kitchen-proposal-slot[data-state="empty"], .kitchen-proposal-slot[data-state="cleared"] { @apply bg-card/50; border-style:dashed; border-left-width:1px; }
+  /* Polish 2026-12-07: the availability shows as a dot before its own words, no longer as a bar down
+     the card's side; the words carry it for those who do not see the colour. */
+  .kitchen-proposal-slot[data-availability] .kitchen-proposal-availability { display:flex; align-items:baseline; gap:.5em; }
+  .kitchen-proposal-slot[data-availability] .kitchen-proposal-availability::before { content:""; flex:none; width:.5em; height:.5em; border-radius:50%; transform:translateY(-.05em); background:oklch(var(--muted-foreground)); }
+  .kitchen-proposal-slot[data-availability="in_stock"] .kitchen-proposal-availability::before { background:oklch(var(--success)); }
+  .kitchen-proposal-slot[data-availability="to_buy"] .kitchen-proposal-availability::before { background:oklch(var(--primary)); }
+  .kitchen-proposal-slot[data-state="empty"], .kitchen-proposal-slot[data-state="cleared"] { @apply bg-card/50; border-style:dashed; }
   .kitchen-proposal-slot[aria-busy="true"] { opacity:.6; }
   .kitchen-proposal-recipe { font-family:var(--font-serif); font-size:calc(var(--type-base) + 2.4px); line-height:1.25; overflow-wrap:anywhere; }
   .kitchen-proposal-recipe > a { text-underline-offset:3px; }
@@ -1316,10 +1319,12 @@
   .kitchen-receipt-head { font-family:var(--font-serif); font-size:calc(var(--type-base) + 1.6px); overflow-wrap:anywhere; }
   .kitchen-receipt-group { display:grid; gap:10px; }
   .kitchen-receipt-group > ul { display:grid; gap:10px; }
-  .kitchen-receipt-line { @apply bg-card; display:grid; gap:8px; padding:12px 14px; border:1px solid oklch(var(--border)); border-left-width:4px; border-left-color:oklch(var(--success)); border-radius:12px; min-width:0; }
-  .kitchen-receipt-line[data-target="new"] { border-left-color:oklch(var(--primary)); }
-  .kitchen-receipt-line[data-target="skip"] { @apply bg-card/50; border-style:dashed; border-left-width:1px; }
-  .kitchen-receipt-line[data-check="true"] { border-left-color:oklch(var(--warning)); border-left-style:double; border-left-width:6px; }
+  /* Polish 2026-12-07: a line's state is its whole border and a light tint, no longer a bar down its
+     side; « Rapprocher de » and « À vérifier » say it in words. */
+  .kitchen-receipt-line { @apply bg-card; display:grid; gap:8px; padding:12px 14px; border:1px solid oklch(var(--border)); border-radius:12px; min-width:0; }
+  .kitchen-receipt-line[data-target="new"] { border-color:oklch(var(--primary)/.45); }
+  .kitchen-receipt-line[data-target="skip"] { @apply bg-card/50; border-style:dashed; }
+  .kitchen-receipt-line[data-check="true"] { border-color:oklch(var(--warning)); background:oklch(var(--warning)/.1); }
   .kitchen-receipt-check > svg { color:oklch(var(--warning-foreground)); }
   .dark .kitchen-receipt-check > svg { color:oklch(var(--warning)); }
   .kitchen-receipt-raw { @apply text-muted-foreground; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:calc(var(--type-base) - 4px); letter-spacing:.02em; overflow-wrap:anywhere; }
