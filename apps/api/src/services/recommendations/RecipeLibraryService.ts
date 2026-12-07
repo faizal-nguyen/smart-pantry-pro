@@ -11,8 +11,9 @@ export const recipeLibraryEnabled = (): boolean => process.env.RECIPE_LIBRARY_SE
 // From MAX rows in one table the library is refused, never truncated.
 const PAGE = 500, MAX = 20_000;
 // The catalogue has neither cuisine_category nor meal_type (V11-03 E0, section 2.2): asking for one would fail the whole read.
-const CATALOG_COLUMNS = 'id,title,photo_url,prep_time,cook_time,rest_time,servings,tags,ingredients_json,created_at,updated_at';
-const RECIPE_COLUMNS = 'id,user_id,name,image_url,prep_time,cook_time,rest_time,servings,cuisine_category,tags,created_at,updated_at,'
+// Its difficulty also serves the saved copies, through the embed.
+const CATALOG_COLUMNS = 'id,title,photo_url,prep_time,cook_time,rest_time,servings,difficulty,tags,ingredients_json,created_at,updated_at';
+const RECIPE_COLUMNS = 'id,user_id,name,image_url,prep_time,cook_time,rest_time,servings,cuisine_category,meal_type,difficulty,tags,created_at,updated_at,'
   + 'recipe_ingredients(ingredient_name,inventory_product_id)';
 const SAVED_COLUMNS = 'id,user_id,is_from_catalog,custom_title,custom_ingredients_json,custom_photo_url,personal_tags,personal_rating,'
   + `custom_modifications,created_at,updated_at,catalog_recipe:recipes_catalog(${CATALOG_COLUMNS})`;

@@ -1,4 +1,4 @@
-import {recipeMatchesCuisine,recipeNameMatchScore} from '@smart/shared';
+import {mealGroupOf,recipeMatchesCuisine,recipeMealKey,recipeNameMatchScore} from '@smart/shared';
 import { createHash } from 'node:crypto';
 import { classifyMemoryFact,ingredientNameTokens,mapLibraryRecipe,resolveRecipeImageUrl,normalizeIngredientName,calendarDaysUntil,calendarDate,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type RecommendationReason } from '@smart/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -27,13 +27,9 @@ const stockFingerprint=(lots:QualifiedLot[]) => fingerprint([...lots].sort((a,b)
 const clamp=(value:number) => Math.max(0,Math.min(1,value));
 /** Every recipe of a library: 200 left 123 of 323 never suggested (audit 2026-11-07). */
 const LIBRARY_POOL=1000;
-// Recipe meal types as typed or imported: lunch and dinner dishes are the same main meals.
-const MEAL_GROUPS:Record<string,'main'|'breakfast'|'snack'>={ dinner:'main',lunch:'main',main:'main',diner:'main',dejeuner:'main',plat:'main',
-  breakfast:'breakfast','petit-dejeuner':'breakfast',petit_dejeuner:'breakfast',brunch:'breakfast',
-  snack:'snack',appetizer:'snack',starter:'snack',entree:'snack',dessert:'snack',drink:'snack',boisson:'snack',gouter:'snack',apero:'snack',
-  side:'snack',side_dish:'snack','side dish':'snack','side-dish':'snack',accompagnement:'snack',sauce:'snack' };
-const mealKey=(value:string|null|undefined) => (value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-const mealGroup=(value:string|null|undefined) => MEAL_GROUPS[mealKey(value)];
+// Lunch and dinner dishes are the same main meals: one grouping for the engine and the library (V11-03 E2).
+const mealKey=recipeMealKey;
+const mealGroup=mealGroupOf;
 
 /** The only scoring pipeline: explicit profile first, constraints before ranking,
  * qualified original lots, structured evidence, and no LLM or inferred-health input. */

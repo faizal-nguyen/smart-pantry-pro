@@ -4,7 +4,7 @@ import { MealContextSchema } from './personalization.js';
 import { ConcreteRecipeReferenceSchema } from './recipe-evaluation.js';
 import { recipeSearchWords, recipeWordMatches } from './recipe-search.js';
 
-/** Recipe library read by the server (PRP V11-03, sections 6 to 8): E1 fields only. */
+/** Recipe library read by the server (PRP V11-03, sections 6 to 8): E1 and E2 fields. */
 export const RECIPE_LIBRARY_PAGE_SIZE = 24;
 /** Shorter words are no search (PRP V11-03, section 10). */
 export const RECIPE_LIBRARY_MIN_WORD_LENGTH = 3;
@@ -13,7 +13,13 @@ export function librarySearchWords(query: string): string[] {
   return recipeSearchWords(query).filter(word => word.length >= RECIPE_LIBRARY_MIN_WORD_LENGTH);
 }
 
-// Fields of later steps (max_minutes, meal, difficulty, protein, diet, collections, other sorts) are refused until delivered.
+/** E2 facets whose value can be unknown: such a recipe leaves the result, and the answer says how many. */
+export const LIBRARY_UNKNOWN_FACETS = ['time', 'meal', 'difficulty', 'protein'] as const;
+export type LibraryUnknownFacet = typeof LIBRARY_UNKNOWN_FACETS[number];
+/** Protein families offered as a filter: `mixte` is a combination of them, not a choice. */
+export const LIBRARY_PROTEINS = ['poulet', 'boeuf', 'agneau', 'poisson', 'fruits_de_mer', 'tofu', 'oeuf'] as const;
+
+// Fields of later steps (collections, other sorts) are refused until delivered.
 export const RecipeLibraryQuerySchema = z.object({
   q: MealContextSchema.shape.query,
   origin: z.enum(['all', 'personal', 'favorites']).default('all'),
@@ -22,6 +28,16 @@ export const RecipeLibraryQuerySchema = z.object({
     product_id: z.string().trim().min(1).max(64).optional(),
     name: z.string().trim().min(1).max(200),
   }).strict().optional(),
+  /** Total time in minutes; a total of 0 or a missing time is unknown. */
+  max_minutes: z.number().int().min(5).max(600).optional(),
+  /** The engine's meal groups: lunch and dinner dishes are one main meal (decision of 7 December 2026). */
+  meal: z.enum(['breakfast', 'main', 'snack']).optional(),
+  /** Difficulty 1–2, 3 and 4–5 (V11-03 E0); a 3 is real. */
+  difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  protein: z.enum(LIBRARY_PROTEINS).optional(),
+  diet: z.enum(['vegetarien', 'vegan']).optional(),
+  /** Keeps the recipes an active facet cannot place. */
+  include_unknown: z.literal(true).optional(),
   sort: z.enum(['relevance', 'added']).optional(),
   cursor: z.string().min(1).max(512).optional(),
 }).strict().superRefine((query, context) => {
@@ -43,15 +59,23 @@ export const RecipeLibraryItemSchema = z.object({
   servings: z.number().finite().positive().nullable(),
   origin: z.enum(['mine', 'public', 'catalog']),
   can_save: z.boolean(),
+  /** With a diet filter only: « verify » when the ingredients cannot tell (no ingredient at all). */
+  diet_status: z.enum(['compatible', 'verify']).optional(),
 }).strict();
 export type RecipeLibraryItem = z.infer<typeof RecipeLibraryItemSchema>;
 
+const count = z.number().int().nonnegative();
 export const RecipeLibraryPageSchema = z.object({
   items: z.array(RecipeLibraryItemSchema).max(RECIPE_LIBRARY_PAGE_SIZE),
-  total: z.number().int().nonnegative(),
+  total: count,
   next_cursor: z.string().nullable(),
   cuisines: z.array(z.object({ key: z.string().min(1), label: z.string().min(1) }).strict()),
   calculated_at: z.string().datetime(),
+  /** With a time, meal, difficulty or protein filter only: recipes left out for an unknown value, each counted once. */
+  hidden_unknown: z.object({
+    count,
+    by_facet: z.object({ time: count.optional(), meal: count.optional(), difficulty: count.optional(), protein: count.optional() }).strict(),
+  }).strict().optional(),
 }).strict();
 export type RecipeLibraryPage = z.infer<typeof RecipeLibraryPageSchema>;
 

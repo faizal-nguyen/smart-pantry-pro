@@ -91,7 +91,7 @@ describe('V11-03 E1: recipe library read', () => {
     const page = jest.spyOn(RecipeLibraryService.prototype, 'page').mockResolvedValue(pageOf());
     await request(appFor(false).app).post('/api/v1/recommendations/library').send({}).expect(401);
     const { app, adminClient, userClient } = appFor();
-    for (const body of [{ user_id: OWNER }, { max_minutes: 30 }, { sort: 'stock' }, { sort: 'relevance' }, { q: 'x'.repeat(201) }]) {
+    for (const body of [{ user_id: OWNER }, { max_minutes: 0 }, { meal: 'lunch' }, { protein: 'mixte' }, { diet: 'sans_porcin' }, { sort: 'stock' }, { sort: 'relevance' }, { q: 'x'.repeat(201) }]) {
       await request(app).post('/api/v1/recommendations/library').send(body).expect(400);
     }
     expect(page).not.toHaveBeenCalled();
@@ -100,6 +100,18 @@ describe('V11-03 E1: recipe library read', () => {
     expect(page).toHaveBeenCalledWith({ q: 'pâtes', origin: 'favorites' });
     expect(page.mock.instances[0]).toMatchObject({ client: userClient, owner: OWNER });
     expect(adminClient.from).not.toHaveBeenCalled();
+  });
+
+  test('passes the E2 facets and answers with the hidden recipes and the diet status', async () => {
+    const { RecipeLibraryService } = await import('../../services/recommendations/RecipeLibraryService.js');
+    const item = { reference: { source: 'recipes', id: '00000000-0000-4000-8000-000000000009' }, name: 'Soupe', image: null, image_origin: null,
+      duration_minutes: null, servings: null, origin: 'mine', can_save: false, diet_status: 'verify' };
+    const answer = pageOf({ items: [item], total: 1, hidden_unknown: { count: 2, by_facet: { time: 1, meal: 2 } } });
+    const page = jest.spyOn(RecipeLibraryService.prototype, 'page').mockResolvedValue(answer as never);
+    const facets = { max_minutes: 30, meal: 'main', difficulty: 'easy', protein: 'poulet', diet: 'vegetarien', include_unknown: true };
+    const result = await request(appFor().app).post('/api/v1/recommendations/library').send(facets).expect(200);
+    expect(page).toHaveBeenCalledWith({ origin: 'all', ...facets });
+    expect(result.body.data).toEqual(answer);
   });
 
   test('keeps a stale cursor, a too large library and a failure distinct, without diagnostics', async () => {

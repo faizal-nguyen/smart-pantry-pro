@@ -69,9 +69,23 @@ describe('RecipeLibraryQuerySchema', () => {
     expect(RecipeLibraryQuerySchema.parse({ ingredient: { name: 'Tomate' }, sort: 'added' })).toEqual({ origin: 'all', ingredient: { name: 'Tomate' }, sort: 'added' });
   });
 
+  it('accepts the E2 facets', () => {
+    const facets = { max_minutes: 30, meal: 'main', difficulty: 'easy', protein: 'fruits_de_mer', diet: 'vegan', include_unknown: true };
+    expect(RecipeLibraryQuerySchema.parse(facets)).toEqual({ origin: 'all', ...facets });
+    for (const meal of ['breakfast', 'main', 'snack']) expect(RecipeLibraryQuerySchema.safeParse({ meal }).success).toBe(true);
+    for (const protein of ['poulet', 'boeuf', 'agneau', 'poisson', 'fruits_de_mer', 'tofu', 'oeuf']) expect(RecipeLibraryQuerySchema.safeParse({ protein }).success).toBe(true);
+  });
+
+  it('refuses unknown facet values', () => {
+    for (const body of [{ max_minutes: 0 }, { max_minutes: 4 }, { max_minutes: 601 }, { max_minutes: 30.5 }, { max_minutes: '30' },
+      { meal: 'lunch' }, { meal: 'dinner' }, { difficulty: 'expert' }, { difficulty: 3 }, { protein: 'mixte' }, { protein: 'porc' },
+      { diet: 'sans_porcin' }, { diet: 'vegetarian' }, { include_unknown: false }, { include_unknown: 'true' }]) {
+      expect([body, RecipeLibraryQuerySchema.safeParse(body).success]).toEqual([body, false]);
+    }
+  });
+
   it('refuses fields and values of steps not yet delivered', () => {
-    for (const body of [{ max_minutes: 30 }, { meal: 'dinner' }, { difficulty: 'easy' }, { protein: 'poulet' }, { diet: 'vegan' },
-      { origin: 'collection:00000000-0000-4000-8000-000000000001' }, { sort: 'stock' }, { sort: 'time' }, { sort: 'cooked_recent' }, { sort: 'never_cooked' }]) {
+    for (const body of [{ origin: 'collection:00000000-0000-4000-8000-000000000001' }, { sort: 'stock' }, { sort: 'time' }, { sort: 'cooked_recent' }, { sort: 'never_cooked' }]) {
       expect(RecipeLibraryQuerySchema.safeParse(body).success).toBe(false);
     }
   });

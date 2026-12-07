@@ -1,7 +1,8 @@
 import { calendarDate } from '@smart/shared';
 
 export const carnetScene = new URLSearchParams(location.search).get('scene') === 'carnet' || new URLSearchParams(location.search).get('scene')==='recipe-life';
-export const fixtureStorageKey = new URLSearchParams(location.search).get('scene')==='recipe-life'?'v10-recipe-life-fixture':carnetScene ? 'v10-carnet-fixture-data' : 'v10-fixture-data';
+export const fixtureStorageKey = new URLSearchParams(location.search).get('scene')==='recipe-life'?'v10-recipe-life-fixture'
+  : new URLSearchParams(location.search).get('scene')==='library-facets' ? 'v10-library-facets-fixture' : carnetScene ? 'v10-carnet-fixture-data' : 'v10-fixture-data';
 
 /** A separate fictional household for judging the approved design, not production seeds. */
 export function seedCarnetScene(data: Record<string, Record<string, unknown>[]>, owner: string, recipe: string) {
