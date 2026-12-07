@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { recipeLibraryErrorCode, useRecipeLibrary, type RecipeLibraryFilters } from '@/hooks/useRecipeLibrary';
 import { useRecipeListReturn } from '@/hooks/useRecipeListReturn';
 import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
@@ -21,21 +20,43 @@ const ORIGIN_LABELS: Record<RecipeLibraryItem['origin'], string> = { mine: 'Mes 
 const ORIGIN_FILTERS = [['all', 'Toutes'], ['personal', 'Mes recettes'], ['favorites', 'Favoris']] as const;
 const RESET_KEYS = ['search', 'ingredient', 'ingredient_name', 'filter', 'cuisine'];
 const MAX_SEARCH_LENGTH = 200;
+const LIBRARY_ALERT = 'flex flex-wrap items-center gap-3 rounded-lg border p-3';
+const HINT_ID = 'recipe-search-hint';
 const cardAnchor = (item: RecipeLibraryItem) => `recipe-card-${item.reference.source}-${item.reference.id}`;
+type LibraryProps = { onAdd: (id: string, name: string) => void; isAdding: boolean };
 
-/** The field follows each key; the request and the URL follow the pause; a URL changed elsewhere refills the field. */
-function useLibrarySearch(params: URLSearchParams, setParams: SetURLSearchParams) {
-  const search = params.get('search') ?? '';
+/**
+ * The field follows each key; the request and the URL follow the pause. A URL changed elsewhere (link,
+ * back button) refills the field and settles at once, so an older search is never written back.
+ */
+function useLibrarySearch(search: string, setParams: SetURLSearchParams) {
   const [text, setText] = useState(search);
-  const debounced = useDebouncedValue(text, LIBRARY_SEARCH_DELAY_MS);
+  const [settled, setSettled] = useState(search);
   const written = useRef(search);
-  useEffect(() => { if (search !== written.current) { written.current = search; setText(search); } }, [search]);
+  // setParams changes with every URL: kept apart so that only a new settled value writes the URL.
+  const write = useRef(setParams);
+  useEffect(() => { write.current = setParams; }, [setParams]);
   useEffect(() => {
-    if (debounced === written.current) return;
-    written.current = debounced;
-    setParams(previous => { const next = new URLSearchParams(previous); if (debounced) next.set('search', debounced); else next.delete('search'); return next; }, { replace: true });
-  }, [debounced, setParams]);
-  return { text, setText, searched: text === search ? search : debounced };
+    if (text === settled) return;
+    const timer = window.setTimeout(() => setSettled(text), LIBRARY_SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [text, settled]);
+  useEffect(() => {
+    if (search === written.current) return;
+    written.current = search;
+    setText(search);
+    setSettled(search);
+  }, [search]);
+  useEffect(() => {
+    if (settled === written.current) return;
+    written.current = settled;
+    write.current(previous => {
+      const next = new URLSearchParams(previous);
+      if (settled) next.set('search', settled); else next.delete('search');
+      return next;
+    }, { replace: true });
+  }, [settled]);
+  return { text, setText, searched: text === search ? search : settled };
 }
 
 /** The current links keep working: search, filter, cuisine, ingredient and ingredient_name. */
@@ -52,41 +73,105 @@ function libraryFilters(params: URLSearchParams, searched: string): RecipeLibrar
   };
 }
 
-export default function RoutineRecipeLibrary({ onAdd, isAdding }: { onAdd: (id: string, name: string) => void; isAdding: boolean }) {
+/**
+ * Rollback switch (PRP V11-03, section 13): once the server says LIBRARY_DISABLED, the former screen
+ * stays for this visit, and the server read stops (its search, its requests and its reloads).
+ */
+export default function RoutineRecipeLibrary(props: LibraryProps) {
+  const [disabled, setDisabled] = useState(false);
+  return disabled ? <RoutineRecipeLibraryLegacy {...props} /> : <ServerRecipeLibrary {...props} onDisabled={() => setDisabled(true)} />;
+}
+
+function ServerRecipeLibrary({ onAdd, isAdding, onDisabled }: LibraryProps & { onDisabled: () => void }) {
   const user = useAuthenticatedUser(), design = useCulinaryDesign(), location = useLocation();
   const [params, setParams] = useSearchParams();
-  const { text, setText, searched } = useLibrarySearch(params, setParams);
+  const { text, setText, searched } = useLibrarySearch(params.get('search') ?? '', setParams);
   const library = useRecipeLibrary(libraryFilters(params, searched));
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null), browseOnClose = useRef(false);
   useEffect(() => { if (location.hash === '#recipe-search') searchRef.current?.focus(); }, [location.hash]);
-  const pages = library.data?.pages ?? [], items = pages.flatMap(page => page.items), total = pages[0]?.total ?? 0;
+  useEffect(() => { if (library.disabled) onDisabled(); }, [library.disabled, onDisabled]);
+  const pages = library.data?.pages ?? [], items = pages.flatMap(page => page.items);
+  // A cursor is refused as soon as the list changes (409), so every accepted page carries the same total.
+  const total = pages[0]?.total ?? 0;
   const savePosition = useRecipeListReturn({ owner: user.id, ready: !library.isPending, renderedKey: items.map(cardAnchor).join('|'), pages: pages.length,
     hasNext: !!library.hasNextPage, fetching: library.isFetchingNextPage, fetchNext: library.fetchNextPage });
-  if (library.disabled) return <RoutineRecipeLibraryLegacy onAdd={onAdd} isAdding={isAdding} />;
+  if (library.disabled) return null;
 
   const filter = params.get('filter') ?? 'all', cuisine = cuisineKey(params.get('cuisine') ?? ''), ingredient = params.get('ingredient');
   const options = pages[0]?.cuisines ?? [];
   const cuisineOptions = cuisine && !options.some(option => option.key === cuisine) ? [...options, { key: cuisine, label: cuisineLabel(cuisine) }] : options;
   const hint = !!searched.trim() && !librarySearchWords(searched).length;
   const failed = library.isError && !library.stale && !library.isFetchNextPageError;
-  const update = (patch: Record<string, string>) => setParams(previous => { const next = new URLSearchParams(previous); for (const [key, value] of Object.entries(patch)) next.set(key, value); return next; }, { replace: true });
-  const clear = (keys: string[]) => setParams(previous => { const next = new URLSearchParams(previous); for (const key of keys) next.delete(key); return next; }, { replace: true });
+  const update = (patch: Record<string, string>) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    for (const [key, value] of Object.entries(patch)) next.set(key, value);
+    return next;
+  }, { replace: true });
+  const clear = (keys: string[]) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    for (const key of keys) next.delete(key);
+    return next;
+  }, { replace: true });
   const returnUrl = location.pathname + location.search;
+  const closeSuggestions = (event: Event) => {
+    if (!browseOnClose.current) return;
+    event.preventDefault();
+    browseOnClose.current = false;
+    searchRef.current?.focus();
+  };
 
   return <section className="kitchen-library" data-culinary-view={design}>
     <div className="kitchen-library-toolbar">
-      <label id="recipe-search" className="kitchen-search">Rechercher parmi toutes les recettes<Input ref={searchRef} type="search" className="h-11" placeholder="Un plat, un ingrédient, une envie…" maxLength={MAX_SEARCH_LENGTH} value={text} onChange={event => setText(event.target.value)} /></label>
-      <label className="kitchen-cuisine-filter text-sm">Type de cuisine<select aria-label="Type de cuisine" className="culinary-select min-h-11" value={cuisine} onChange={event => update({ cuisine: event.target.value })}><option value="">Toutes les cuisines</option>{cuisineOptions.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
-      <Dialog open={suggestionsOpen} onOpenChange={setSuggestionsOpen}><DialogTrigger asChild><Button variant="outline" className="min-h-11">Idées avec mon stock</Button></DialogTrigger><DialogContent className="routine-dialog max-w-3xl" onCloseAutoFocus={event => { if (browseOnClose.current) { event.preventDefault(); browseOnClose.current = false; searchRef.current?.focus(); } }}><DialogHeader><DialogTitle>Idées avec ton stock</DialogTitle><DialogDescription>Des propositions pour ce repas, selon les informations connues.</DialogDescription></DialogHeader><PersonalizedRecipeSuggestions onBrowse={() => { browseOnClose.current = true; setSuggestionsOpen(false); }} /></DialogContent></Dialog>
+      <label id="recipe-search" className="kitchen-search">Rechercher parmi toutes les recettes
+        <Input ref={searchRef} type="search" className="h-11" placeholder="Un plat, un ingrédient, une envie…" maxLength={MAX_SEARCH_LENGTH}
+          aria-describedby={hint ? HINT_ID : undefined} value={text} onChange={event => setText(event.target.value)} />
+      </label>
+      <label className="kitchen-cuisine-filter text-sm">Type de cuisine
+        <select aria-label="Type de cuisine" className="culinary-select min-h-11" value={cuisine} onChange={event => update({ cuisine: event.target.value })}>
+          <option value="">Toutes les cuisines</option>
+          {cuisineOptions.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </select>
+      </label>
+      <Dialog open={suggestionsOpen} onOpenChange={setSuggestionsOpen}>
+        <DialogTrigger asChild><Button variant="outline" className="min-h-11">Idées avec mon stock</Button></DialogTrigger>
+        <DialogContent className="routine-dialog max-w-3xl" onCloseAutoFocus={closeSuggestions}>
+          <DialogHeader><DialogTitle>Idées avec ton stock</DialogTitle><DialogDescription>Des propositions pour ce repas, selon les informations connues.</DialogDescription></DialogHeader>
+          <PersonalizedRecipeSuggestions onBrowse={() => { browseOnClose.current = true; setSuggestionsOpen(false); }} />
+        </DialogContent>
+      </Dialog>
     </div>
-    {hint && <p className="text-sm text-muted-foreground">Tape au moins 3 lettres pour chercher.</p>}
-    <div className="kitchen-library-filters"><div className="kitchen-filter-pills" role="group" aria-label="Origine des recettes">{ORIGIN_FILTERS.map(([value, label]) => <Button key={value} className="min-h-11" aria-pressed={filter === value} variant={filter === value ? 'secondary' : 'ghost'} onClick={() => update({ filter: value })}>{label}</Button>)}</div><p className="kitchen-result-count">{library.isPending ? 'Chargement des recettes…' : `${total} ${total === 1 ? 'recette' : 'recettes'}`}</p></div>
-    {ingredient && <div className="rounded-lg border p-3"><p>Avec l’ingrédient : {params.get('ingredient_name') || 'produit sélectionné'}</p><Button className="min-h-11" variant="ghost" onClick={() => clear(['ingredient', 'ingredient_name'])}>Retirer ce filtre</Button></div>}
-    {failed && <p role="alert">{recipeLibraryErrorCode(library.error) === 'LIBRARY_TOO_LARGE' ? 'Ta bibliothèque dépasse ce que cet écran peut lire.' : 'Tes recettes ne peuvent pas être lues.'}<Button className="min-h-11" variant="outline" onClick={() => void library.refetch()}>Réessayer</Button></p>}
-    {library.isPending ? <p role="status">Chargement des recettes…</p> : failed && !items.length ? null : !items.length ? <div className="rounded-lg bg-muted p-4 space-y-3"><p>Aucune recette pour cette recherche.</p>{(searched || ingredient || cuisine || filter !== 'all') && <Button variant="outline" className="min-h-11" onClick={() => clear(RESET_KEYS)}>Retirer les filtres et la recherche</Button>}<Button variant="outline" className="min-h-11" asChild><Link to="/kitchen/recipes?tab=import">Ajouter une recette</Link></Button></div>
-      : <ul className="culinary-recipe-grid kitchen-library-grid" aria-label="Bibliothèque de recettes" aria-busy={library.isPlaceholderData}>{items.map((item, index) => <LibraryCard key={cardAnchor(item)} item={item} index={index} returnUrl={returnUrl} onOpen={savePosition} onAdd={onAdd} isAdding={isAdding} />)}</ul>}
-    {library.isFetchNextPageError && !library.stale && <p role="alert">Les recettes suivantes ne peuvent pas être lues.<Button className="min-h-11" variant="outline" onClick={() => void library.fetchNextPage()}>Réessayer</Button></p>}
+    {/* Kept in the page, empty and hidden, so that its text is announced when it appears. */}
+    <p id={HINT_ID} role="status" className={hint ? 'text-sm text-muted-foreground' : 'sr-only'}>{hint ? 'Tape au moins 3 lettres pour chercher.' : ''}</p>
+    <div className="kitchen-library-filters">
+      <div className="kitchen-filter-pills" role="group" aria-label="Origine des recettes">
+        {ORIGIN_FILTERS.map(([value, label]) => <Button key={value} className="min-h-11" aria-pressed={filter === value} variant={filter === value ? 'secondary' : 'ghost'} onClick={() => update({ filter: value })}>{label}</Button>)}
+      </div>
+      {/* No total before a first page: an unreadable library has no « 0 recettes ». */}
+      {pages.length > 0 && <p className="kitchen-result-count">{`${total} ${total === 1 ? 'recette' : 'recettes'}`}</p>}
+    </div>
+    {ingredient && <div className="rounded-lg border p-3">
+      <p>Avec l’ingrédient : {params.get('ingredient_name') || 'produit sélectionné'}</p>
+      <Button className="min-h-11" variant="ghost" onClick={() => clear(['ingredient', 'ingredient_name'])}>Retirer ce filtre</Button>
+    </div>}
+    {failed && <div role="alert" className={LIBRARY_ALERT}>
+      <p>{recipeLibraryErrorCode(library.error) === 'LIBRARY_TOO_LARGE' ? 'Ta bibliothèque dépasse ce que cet écran peut lire.' : 'Tes recettes ne peuvent pas être lues.'}</p>
+      <Button className="min-h-11" variant="outline" onClick={() => void library.refetch()}>Réessayer</Button>
+    </div>}
+    {library.isPending ? <p role="status">Chargement des recettes…</p>
+      : failed && !items.length ? null
+      : !items.length ? <div className="rounded-lg bg-muted p-4 space-y-3">
+        <p>Aucune recette pour cette recherche.</p>
+        {(searched || ingredient || cuisine || filter !== 'all') && <Button variant="outline" className="min-h-11" onClick={() => clear(RESET_KEYS)}>Retirer les filtres et la recherche</Button>}
+        <Button variant="outline" className="min-h-11" asChild><Link to="/kitchen/recipes?tab=import">Ajouter une recette</Link></Button>
+      </div>
+      : <ul className="culinary-recipe-grid kitchen-library-grid" aria-label="Bibliothèque de recettes" aria-busy={library.isPlaceholderData}>
+        {items.map((item, index) => <LibraryCard key={cardAnchor(item)} item={item} index={index} returnUrl={returnUrl} onOpen={savePosition} onAdd={onAdd} isAdding={isAdding} />)}
+      </ul>}
+    {library.isFetchNextPageError && !library.stale && <div role="alert" className={LIBRARY_ALERT}>
+      <p>Les recettes suivantes ne peuvent pas être lues.</p>
+      <Button className="min-h-11" variant="outline" onClick={() => void library.fetchNextPage()}>Réessayer</Button>
+    </div>}
     {library.hasNextPage && !library.isFetchNextPageError && <Button className="min-h-11" variant="outline" disabled={library.isFetchingNextPage} onClick={() => void library.fetchNextPage()}>Voir plus de recettes</Button>}
   </section>;
 }
