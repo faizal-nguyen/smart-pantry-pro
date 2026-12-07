@@ -54,6 +54,13 @@ test('the default opens personal inspiration while existing search links still o
  fireEvent.mouseDown(screen.getByRole('tab',{name:'À cuisiner bientôt'}),{button:0,ctrlKey:false});expect(screen.getByText('Envies du test')).toBeVisible();
 });
 
+test('a link carrying only a library filter opens the library (V11-03 E2)', () => {
+  for (const route of ['/kitchen/recipes?meal=main', '/kitchen/recipes?diet=vegan', '/kitchen/recipes?time=30', '/kitchen/recipes?protein=tofu', '/kitchen/recipes?difficulty=easy']) {
+    const view = show(route);
+    expect([route, screen.queryByText('Bibliothèque du test')]).toEqual([route, expect.anything()]);
+    view.unmount();
+  }
+});
 test('only « Pour toi » asks for the profile constraints; the library and the other tabs skip that computation', () => {
   const view = show('/kitchen/recipes');
   expect(mockEligibility[mockEligibility.length - 1]).toBe(true);

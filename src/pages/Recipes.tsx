@@ -63,9 +63,10 @@ const normalizeTab = (raw: string | null): RecipeTab => {
   return (TAB_VALUES as readonly string[]).includes(raw) ? (raw as RecipeTab) : 'library';
 };
 
-// Library links without a tab (search, filter, cuisine, ingredient) keep opening the library.
+// Library links without a tab (search, filter, cuisine, ingredient, and the E2 filters) keep opening the library.
+const LIBRARY_LINK_KEYS = ['search', 'filter', 'cuisine', 'ingredient', 'time', 'meal', 'difficulty', 'diet', 'protein', 'unknown'];
 const tabFromParams = (params: URLSearchParams): RecipeTab =>
-  normalizeTab(params.get('tab') ?? (params.get('search') || params.get('filter') || params.get('cuisine') || params.get('ingredient') ? 'library' : null));
+  normalizeTab(params.get('tab') ?? (LIBRARY_LINK_KEYS.some(key => params.get(key)) ? 'library' : null));
 
 /** V11-03 E1: only « Pour toi » uses the profile constraints, the other tabs skip that computation. */
 export default function Recipes() {

@@ -82,7 +82,7 @@ Aucune n'était validée au 22 novembre 2026. D1, D5, D9 et D12 le sont depuis l
 | D1 | Où filtrer et trier | Une lecture serveur paginée pour les trois origines, sur le périmètre accessible sous RLS (celui de la bibliothèque actuelle), filtres, dédoublonnage et tri appliqués avant la pagination | Garder le filtrage client : charge tout et ne peut pas trier le catalogue par stock. Paginer les candidats du moteur : fait disparaître les recettes publiques et celles au-delà des plafonds | E1 ; validée le 4 décembre 2026 |
 | D2 | Tri par défaut | Avec une recherche : pertinence, puis stock. Sans recherche : « Proches de mon stock ». Départage stable par titre puis référence `(source, id)` | Conserver l'ordre actuel (date d'ajout, puis titre du catalogue) | E3 |
 | D3 | Options de tri | Pertinence (avec recherche), proches de mon stock, plus rapides, ajoutées récemment. Les tris d'historique (cuisinées récemment, jamais cuisinées) sont reportés : E0 a compté 0 cuisine déclarée et 1 entrée de journal. Quand ils viendront, ils liront le même historique que `/library-state` (déclarations et journal non annulé) ; s'il est incomplet, ces tris seront indisponibles et le diront | Lire les 200 dernières entrées du journal chargées par le moteur : « jamais cuisinée » deviendrait faux. Tri par note : reporté tant que la note n'est pas saisie (D7) | E3 ; validée le 7 décembre 2026, tris d'historique reportés |
-| D4 | Régime et allergènes | Le profil reste appliqué par le moteur ; le filtre ajoute un régime pour cette recherche seulement, évalué par `evaluateConstraints` et non par les facettes stockées ; les recettes « à vérifier » restent visibles avec leur mention, les exclusions du profil restent masquées | Filtrer sur `recipe_facets.dietary` : une liste d'ingrédients vide y est végane. Masquer tout ce qui n'est pas « compatible » : cache des recettes sur une donnée incomplète | E2 |
+| D4 | Régime et allergènes | Le profil reste appliqué par le moteur ; le filtre ajoute un régime pour cette recherche seulement, évalué par `evaluateConstraints` et non par les facettes stockées ; les recettes « à vérifier » restent visibles avec leur mention, les exclusions du profil restent masquées | Filtrer sur `recipe_facets.dietary` : une liste d'ingrédients vide y est végane. Masquer tout ce qui n'est pas « compatible » : cache des recettes sur une donnée incomplète | E2 ; écart retenu le 7 décembre 2026 : règle par mots au lieu d'`evaluateConstraints` (§6) ; le profil n'est pas appliqué à la bibliothèque avant E3 |
 | D5 | Favoris | Une seule source, `routine_recipe_favorites`, écrite par commande. Les recettes affichées en favori par la seule règle `personal_rating >= 4` sont comptées en E0, puis proposées une fois à l'utilisateur en conversion confirmée ; la règle n'est retirée qu'après cette proposition. `recipes.is_favorite` et ses routes ne sont pas raccordés | Convertir sans confirmation : écrit à la place de l'utilisateur. Retirer la règle sans proposition : des favoris visibles disparaissent | E0, E4 ; validée le 4 décembre 2026 |
 | D6 | Collections | Listes nommées par compte, référence `(source, id)` ; quota de création appliqué par la commande serveur : 5 collections en gratuit, 100 en premium (7 décembre 2026). Au passage en gratuit, les collections existantes restent lisibles et modifiables, seule la création au-delà du quota est refusée | Tags personnels libres : doublonnent collections et tags. Quota vérifié par l'interface seule : contournable | E4 ; validée le 7 décembre 2026 |
 | D7 | Note | Note de 1 à 5 et texte libre, facultatifs, proposés après cuisson à côté du retour existant ; le texte libre n'est pas `personal_notes`, qui sert de description de repli aux recettes enregistrées. Notes et appartenances historiques reprises par une reprise rejouable (§6) | Remplacer « À refaire / Trop long / Je n'aime pas » par des étoiles : perd la raison du retour | E4 |
@@ -102,10 +102,11 @@ origin       all | personal | favorites                                        E
              collection:<id>                                                   E4
 cuisine      clé de cuisine existante                                          E1 (avancé, 7 décembre 2026)
 max_minutes  durée totale maximale                                             E2
-meal         breakfast | lunch | dinner | snack                                E2
+meal         breakfast | main | snack   (groupes du moteur, 7 décembre 2026)  E2
 difficulty   easy | medium | hard   (valeurs 1–2, 3 et 4–5, regroupement d'E0) E2
-protein      famille de RecipeFacetExtractor                                   E2
-diet         vegetarien | vegan   (évalué par evaluateConstraints)             E2
+protein      famille de RecipeFacetExtractor, sauf mixte                       E2
+diet         vegetarien | vegan   (règle par mots, écart à D4)                 E2
+include_unknown  true : garde les recettes à valeur inconnue (« Les afficher »)  E2
 ingredient   { product_id?, name }  (les deux formes du lien actuel)           E1
 sort         relevance | added                                                 E1
              stock | time                                                      E3
@@ -115,9 +116,15 @@ cursor       pagination opaque                                                 E
 
 Une valeur inconnue est ignorée côté client et refusée côté serveur. Dans la bibliothèque, chaque facette active filtre, avec ou sans texte : la levée du filtre de type de repas en présence de texte, propre aux suggestions du moteur, n'est pas reprise. Une recette dont la durée, le type de repas ou la difficulté est inconnue n'est pas rangée dans une valeur par défaut : elle sort du résultat dès que la facette correspondante est active, et le compteur l'annonce une seule fois par recette, même si plusieurs facettes sont inconnues. E0 a établi qu'aucune recette visible du catalogue ne porte la signature complète des valeurs par défaut. Une difficulté `3` isolée reste indiscernable du défaut SQL : elle est traitée comme réelle (3 recettes du catalogue), par décision du 7 décembre 2026. Une durée totale de 0, absente aujourd'hui, reste traitée comme inconnue.
 
+Précisions d'E2 (8 décembre 2026) :
+- `meal` suit les trois groupes du moteur : « Plat principal » réunit midi, soir et les recettes « plat » ou `main` ; une recette sans type de repas est rangée par ses tags, comme dans le choix du jour.
+- Une protéine est inconnue pour une recette sans aucun ingrédient ; elle entre alors dans le compteur, comme une durée, un type de repas ou une difficulté inconnus.
+- `include_unknown` garde ces recettes dans le résultat, à leur place dans l'ordre ; l'écran l'écrit `unknown=show` et l'affiche en puce « Recettes incomplètes incluses ».
+- Un seul choix par groupe : le choix multiple pourra venir sans casser les liens.
+
 Le filtre `ingredient` garde les deux appariements du lien « Cuisiner avec » : par identifiant de produit sur les lignes `recipe_ingredients`, par nom normalisé sur les ingrédients JSON du catalogue et des recettes enregistrées.
 
-**Facettes.** `RecipeFacetExtractor` reste la seule règle des familles de protéine. Le régime passe par `evaluateConstraints`, qui rend `compatible`, `verify` ou `incompatible` : une recette sans ingrédients est « à vérifier », jamais végane. E0 (7 décembre 2026) : les facettes stockées couvrent 58 % des recettes, et le catalogue comme les recettes enregistrées n'en ont pas ; 98 % des facettes présentes ont été modifiées après leur calcul, un indice de péremption et non une mesure. Les familles de protéine sont donc calculées à la lecture, comme le moteur aujourd'hui, sans migration ni backfill. L'assistant lit et écrit encore `recipes.recipe_facets` : son retrait suppose de migrer ce chemin. Part des 569 cartes dont la valeur est connue : durée 82 %, type de repas 95 % (les 9 recettes « plat » ou `main` sont à ranger en E2), difficulté 71 %, cuisine 88 %.
+**Facettes.** `RecipeFacetExtractor` reste la seule règle des familles de protéine ; elle est passée dans `packages/shared` en E2, et l'API la réexporte. Le régime rend `compatible`, `verify` ou `incompatible` : une recette sans ingrédients est « à vérifier », jamais végane. Écart à D4, retenu le 7 décembre 2026 : `evaluateConstraints` ne reconnaît que des noms exacts, et presque toutes les cartes seraient « à vérifier ». E2 compare donc les mots des ingrédients aux familles de viande, volaille, poisson et fruits de mer, et à une liste versionnée de ce qu'elles ne couvrent pas ; le végétalien y ajoute œufs, laitages et miel. `incompatible` sort du résultat, `verify` reste avec sa mention ([compte rendu](../../docs/implementations/V11-03-E2.md), sections 1.2 et 1.3). E0 (7 décembre 2026) : les facettes stockées couvrent 58 % des recettes, et le catalogue comme les recettes enregistrées n'en ont pas ; 98 % des facettes présentes ont été modifiées après leur calcul, un indice de péremption et non une mesure. Les familles de protéine sont donc calculées à la lecture, comme le moteur aujourd'hui, sans migration ni backfill. L'assistant lit et écrit encore `recipes.recipe_facets` : son retrait suppose de migrer ce chemin. Part des 569 cartes dont la valeur est connue : durée 82 %, type de repas 95 % (les 9 recettes « plat » ou `main` sont à ranger en E2), difficulté 71 %, cuisine 88 %.
 
 **Projection de disponibilité.** Produite par `evaluateAvailability`, sans nouvelle règle, et partagée avec `/evaluate` : portions évaluées, nombre d'essentiels à acheter, nombre d'essentiels incertains (`QUANTITY_UNKNOWN`, `UNIT_UNKNOWN`, `UNIT_INCOMPATIBLE`, lot utilisé de quantité inconnue), présence d'un lot utilisé proche de sa date. Option B de D12, retenue le 7 décembre 2026 : un lot utilisé sans date, de type de date inconnu ou de quantité estimée ne rend pas l'essentiel incertain ; il ajoute une mention, dont le texte se fixe au plan de E3.
 
@@ -145,7 +152,9 @@ Entrée : RecipeLibraryQuery
 Sortie E1 : { items: [{ reference, queue_reference?, name, image, image_origin, duration_minutes,
                        servings, origin: mine | public | catalog, can_save }],
               total, next_cursor, cuisines: [{ key, label }], calculated_at }
-Ajout E2  : hidden_unknown: { count, by_facet }
+Ajout E2  : hidden_unknown: { count, by_facet: { time?, meal?, difficulty?, protein? } },
+            rendu seulement si l'une de ces facettes est active
+            items[].diet_status: compatible | verify, rendu seulement avec diet
 Ajout E3  : items[].availability: { status, servings, missing_count, uncertain_count, near_date }
             items[].constraint_status
             stock_state: available | unavailable, stock_version
@@ -162,6 +171,8 @@ Sortie : l'état de la sélection, sans les contraintes de toute la bibliothèqu
 ```
 
 Livré en E1 (PR 2, [compte rendu](../../docs/implementations/V11-03-E1.md), section 2). `cuisine` est avancé de E2 à E1 : le filtre existe déjà à l'écran. `hidden_unknown` arrive avec les facettes de E2. `cuisines` alimente le sélecteur : les cuisines connues et celles des recettes lues. `queue_reference` est la référence du catalogue d'une copie enregistrée, celle d'« À cuisiner bientôt ».
+
+Livré en E2 ([compte rendu](../../docs/implementations/V11-03-E2.md)). Le serveur garde son schéma strict ; l'application lit la réponse par une variante qui ignore les champs qu'elle ne connaît pas, pour qu'un champ d'E3 ne casse pas un écran resté ouvert. L'empreinte du curseur porte sur la requête normalisée entière : un champ ajouté plus tard ne peut plus y être oublié.
 
 **Périmètre.** Le serveur lit, avec le client de l'utilisateur et donc sous RLS, les recettes accessibles aujourd'hui dans la bibliothèque : propres et publiques de `recipes`, `user_recipes` du compte, catalogue. Il applique filtres, dédoublonnage et tri **avant** la pagination : la copie enregistrée d'une recette du catalogue et la recette elle-même forment une seule carte, rapprochées par `canonicalId`, et la référence concrète `(source, id)` de la copie est celle des écritures. Le total compte les cartes dédoublonnées. Le périmètre des candidats du moteur (recettes propres seulement, plafonds 1000, 1000 et 200 avant filtrage) n'est pas repris ; toute restriction encore nécessaire, par exemple pour le tri par stock, est annoncée à l'écran.
 
@@ -206,6 +217,12 @@ Second temps, E7, conditionnel : un corpus de requêtes fournies volontairement 
 | Recettes masquées par donnée inconnue | Nombre et raison, lien pour les afficher |
 | Erreur | Message, réessai, saisie et filtres conservés |
 
+Réalisé par E2 le 8 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E2.md), section 2), sauf le tri, qui attend E3. Écarts retenus :
+- l'origine reste visible en contrôle segmenté « Toutes | Mes recettes | Favoris », hors de la feuille (7 décembre 2026) ;
+- « Voir n recettes » compte le brouillon après une pause de 250 ms, et X, le glissement vers le bas et Échap ferment sans rien appliquer ;
+- à partir de 900 px, la colonne s'applique tout de suite, sans brouillon ; le compteur de résultats est alors annoncé aux lecteurs d'écran ;
+- l'ingrédient du lien « Cuisiner avec » devient une puce, au lieu de son bandeau.
+
 **Persistance.** Tous les filtres et le tri vivent dans l'URL, avec `replace` comme aujourd'hui, pour ne pas empiler l'historique. Le retour depuis une fiche restaure position et filtres par `useRecipeListReturn`. Les paramètres existants (`search`, `filter`, `cuisine`, `ingredient`, `ingredient_name`) gardent leur sens : les liens profonds depuis le stock continuent de fonctionner.
 
 **Lectures de la page.** E1 migre toutes les lectures déclenchées à l'ouverture de la bibliothèque : la seconde instance de `useRecipes` (recettes et collections), l'appel de `/library-state`, qui relit le périmètre du moteur pour les contraintes, et le `.in()` des ingrédients. L'ajout depuis le catalogue et la confirmation d'import restent fonctionnels. Le nombre de requêtes est mesuré pour l'écran entier, pas pour la seule liste.
@@ -235,7 +252,7 @@ Réalisé par E5 le 4 décembre 2026 ([compte rendu](../../docs/implementations/
 - Stock, profil ou jour modifiés pendant la consultation : relecture au retour au premier plan, au changement de jour, au changement de version du profil et sur les changements de stock reçus par le canal temps réel du compte, comme `useRecipeEvaluation` ; `useAgentDbInvalidation` ne couvre que la fenêtre courante. Une réponse plus ancienne ne remplace pas une plus récente.
 - Changement de compte : caches de recherche, curseurs, contexte de repas, brouillons de note et filtres mémorisés ne suivent pas.
 - Recherche d'un mot d'un seul ou deux caractères, ou de mots de liaison seuls : pas de requête, message d'aide.
-- Filtre de régime demandé alors que le profil en impose déjà un : pas de doublon, la puce indique l'origine.
+- Filtre de régime demandé alors que le profil en impose déjà un : pas de doublon, la puce indique l'origine. Reporté à E3 avec `constraint_status` : en E2, le profil n'est pas appliqué à la bibliothèque.
 - Collection supprimée alors qu'elle filtre la page : retour à « Toutes », avec message.
 - Passage en offre gratuite au-delà du quota de collections : collections conservées, création refusée avec la raison.
 - Deux appareils mettant et retirant le même favori : la commande à version périmée rend un conflit, l'écran relit l'état.
@@ -252,7 +269,7 @@ Chaque étape est livrable seule ; son retrait ne casse pas les précédentes.
 | --- | --- | --- |
 | E0 — Référence | Réalisée le 7 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E0.md)), sans migration. État du disque revalidé (modifications locales du moteur commitées ou écartées par l'utilisateur) ; nombre de recettes par origine dont publiques d'autres comptes ; couverture des facettes, de `search_vector`, des durées et difficultés, provenance des valeurs `0` et `3` ; schéma actif et contenu des deux modèles de collections et des notes ; comptage des favoris dus à la seule règle `personal_rating >= 4` et des `recipes.is_favorite` ; coût d'évaluation en lot, taille de réponse et latence p95, avec seuils retenus ; inventaire des appelants des hooks et routes, y compris consommateurs externes de l'API | Accès à l'environnement de test |
 | E1 — Recherche | Schéma partagé (champs E1), lecture serveur paginée sur le périmètre RLS, dédoublonnage, titre + ingrédients + tags, filtre `ingredient` à deux formes, délai de frappe ; lectures de l'écran migrées. Réalisée le 7 décembre 2026 en trois PR ([compte rendu](../../docs/implementations/V11-03-E1.md)), sans migration ; délai de frappe et lectures de la base à confirmer sur l'iPhone et la production | D1 tranchée sur les mesures E0 |
-| E2 — Filtres | Feuille de filtres, puces, compteur, recettes masquées annoncées, régime par le moteur, URL | E1 |
+| E2 — Filtres | Feuille de filtres, puces, compteur, recettes masquées annoncées, régime, URL. Réalisée le 8 décembre 2026 en deux PR ([compte rendu](../../docs/implementations/V11-03-E2.md)), sans migration ; régime par mots, écart à D4 ; feuille, compteur et puces à confirmer sur l'iPhone | E1 |
 | E3 — Stock et tri | Projection de disponibilité, badge, tris hors historique, `stock_state`, curseur versionné ; tris d'historique et `history_state` reportés le 7 décembre 2026 | E1 ; D2, D3, D12 |
 | E4 — Favoris, collections, note | Commandes SQL, reprise rejouable et proposition de conversion des favoris, quota serveur, note et notes après cuisson, note comme signal de goût, export et effacement ; retrait des écritures directes une fois les clients migrés | Schéma E0 ; D5 à D7 |
 | E5 — Cuisson | Écran allumé, signal de fin avec acquittement, ingrédients par étape, durées détectées. Réalisée le 4 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5.md)), sans migration | Indépendante de E1 à E4 |
@@ -282,7 +299,7 @@ Critères de sortie :
 - [x] E0 : rapport d'inventaire et mesures joints, seuils de complétude, de taille et de latence p95 fixés ; point de départ du moteur établi (#126) ; seuils confirmés par l'utilisateur le 7 décembre 2026.
 - [ ] Aucune recette accessible dans la bibliothèque actuelle ne disparaît du résultat, sur le jeu d'essai E0. Réalisé par E1 et testé sur données fictives ; à valider sur la production.
 - [ ] Sur ce jeu d'essai, une recherche sans accents et par ingrédient rend la liste dédoublonnée attendue, pour chacune des trois origines. Réalisé par E1 et testé sur données fictives ; à valider sur la production.
-- [ ] Chaque facette active est visible en puce, retirable, et présente dans l'URL.
+- [ ] Chaque facette active est visible en puce, retirable, et présente dans l'URL. Réalisé par E2 et testé sur données fictives ; à valider sur l'iPhone.
 - [ ] Aucune carte n'affiche « Tout en stock » quand une quantité ou une unité d'un essentiel n'est pas établie.
 - [ ] L'ouverture de la bibliothèque ne fait aucune requête par carte, mesurée pour l'écran entier. Réalisé par E1 et mesuré sur le banc fictif ; à valider dans Chrome sur la production.
 - [ ] Le filtre Favoris ne dépend plus d'une note que personne ne peut saisir, et aucun favori visible n'a disparu sans proposition.

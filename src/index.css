@@ -1006,6 +1006,26 @@
   .kitchen-library-card .culinary-recipe-copy > span { @apply text-primary; }
   .kitchen-library-origin { @apply text-muted-foreground; padding:12px 16px; border-top:1px solid oklch(var(--border)); font-size:calc(var(--type-base) - 4px); }
   .kitchen-library-card > button { width:calc(100% - 32px); margin:0 16px 16px!important; }
+  /* V11-03 E2: library filters. Under 900 px a sheet, from 900 px a column applied at once. */
+  .kitchen-library-actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
+  .kitchen-library-actions > * { flex:1 1 auto; }
+  .kitchen-library-body,.kitchen-library-results { display:grid; gap:16px; min-width:0; align-content:start; }
+  .kitchen-filter-trigger { gap:8px; }
+  .kitchen-filter-count { @apply bg-primary text-primary-foreground; display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:999px; font-size:calc(var(--type-base) - 4px); font-weight:600; font-variant-numeric:tabular-nums; }
+  /* The origin: the shared segmented control (index.css, `.segmented`), its legend read only. */
+  .kitchen-origin { flex:1 1 18rem; max-width:24rem; }
+  .kitchen-origin > .segmented-legend { @apply sr-only; }
+  .kitchen-active-filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .kitchen-chip-removable { gap:6px; padding-right:10px; }
+  .kitchen-chip-removable svg { opacity:.7; }
+  .kitchen-filter-groups { display:grid; gap:22px; }
+  .kitchen-filter-group { display:grid; gap:10px; min-width:0; }
+  .kitchen-filter-group-title { font-size:calc(var(--type-base) - 2px); font-weight:600; letter-spacing:-.01em; }
+  .kitchen-filter-footer { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; }
+  .kitchen-hidden-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 12px 10px 16px; border:1px dashed oklch(var(--border)); border-radius:12px; font-size:calc(var(--type-base) - 2px); }
+  .kitchen-library-diet { @apply text-muted-foreground; font-size:calc(var(--type-base) - 3.2px); font-style:italic; }
+  .kitchen-library-empty { @apply bg-muted; display:grid; justify-items:start; gap:12px; padding:16px; border-radius:12px; }
+  .kitchen-library-skeleton { height:min(22rem,70vw); border-radius:12px; }
   .kitchen-recipe-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .kitchen-recipe-hero { display:grid; gap:20px; min-width:0; }
   .kitchen-recipe-media-frame { position:relative; width:100%; }
@@ -1445,6 +1465,10 @@
   }
   @media(min-width:900px) {
     .kitchen-library-toolbar { grid-template-columns:minmax(0,1fr) minmax(0,240px) auto; }
+    .kitchen-library[data-filters] .kitchen-library-toolbar { grid-template-columns:minmax(0,1fr) auto; }
+    .kitchen-library[data-filters="column"] .kitchen-library-body { grid-template-columns:minmax(220px,260px) minmax(0,1fr); gap:28px; align-items:start; }
+    .kitchen-filter-column { @apply bg-card/70; position:sticky; top:16px; display:grid; gap:16px; max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; padding:18px; border:1px solid oklch(var(--border)); border-radius:12px; }
+    .kitchen-filter-column-title { font-family:var(--font-serif); font-size:calc(var(--type-base) + 3.2px); font-weight:700; letter-spacing:-.02em; }
     .kitchen-recipe-hero { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:32px; align-items:start; }
     .kitchen-detail-photo { aspect-ratio:4/3; }
     .kitchen-recipe-primary { display:block; }
