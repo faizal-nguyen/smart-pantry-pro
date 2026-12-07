@@ -1,4 +1,4 @@
-import {RecipeLifecycleWriteSchema,foldRecipeLifecycle,type RecipeLifecycleEvent} from '@smart/shared';
+import {RecipeLibraryCursorError,RecipeLibraryQuerySchema,RecipeLifecycleWriteSchema,foldRecipeLifecycle,recipeLibraryCards,selectRecipeLibraryPage,type RecipeLibraryRows,type RecipeLifecycleEvent} from '@smart/shared';
 import { discoveryFixtureRequest, isDiscoveryFixturePath } from './discovery';
 import { classifyMemoryFact,MemoryCommandSchema,type MemoryWriteResult,emptyNutritionProfile,mapLibraryRecipe,recipeDurationMinutes,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type NutritionProfile,type ProfileWrite,allocateRecipeStock, allocateCookingStock, convertQuantity, packagingsUsed, type RecipeStockPreview, type StockCommand, type StockCommandResult, type StockIngredient, type StockLot } from '@smart/shared';
 import { data, failures, OWNER,persistFixtureData } from './supabase';
@@ -61,6 +61,19 @@ let privacy={ hasConsent:false,allowAnalytics:false,saveHistory:true,assistantMe
 const memoryReceipts=new Map<string,MemoryWriteResult>();
 const snapshots = new Map<string,{ inventory:typeof data.inventory;shopping:typeof data.shopping_list;meals?:typeof data.inventory }>(JSON.parse(localStorage.getItem('v10-fixture-snapshots') ?? '[]'));
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  // V11-03 E1: the shared library rules applied to the fixture rows, as the API applies them to the database.
+  if(path==='/v1/recommendations/library'){
+    const query=RecipeLibraryQuerySchema.safeParse(body ?? {});
+    if(!query.success)throw new ApiError('Recherche de recettes invalide.',{status:400,code:'INVALID_BODY'});
+    const rows={
+      recipes:data.recipes.filter(row=>row.user_id===OWNER||row.is_public).map(row=>({...row,recipe_ingredients:data.recipe_ingredients.filter(line=>line.recipe_id===row.id)})),
+      userRecipes:data.user_recipes.filter(row=>row.user_id===OWNER).map(row=>({...row,catalog_recipe:data.recipes_catalog.find(catalog=>catalog.id===row.recipe_id) ?? null})),
+      catalog:data.recipes_catalog,
+    } as unknown as RecipeLibraryRows;
+    const favorites=data.routine_recipe_favorites.filter(row=>row.user_id===OWNER).map(row=>String(row.recipe_id));
+    try{return selectRecipeLibraryPage(recipeLibraryCards(OWNER,rows),query.data,{owner:OWNER,favorites,now:new Date()}) as T;}
+    catch(error){if(error instanceof RecipeLibraryCursorError)throw new ApiError('La liste a changé. Elle repart du début.',{status:409,code:error.code});throw error;}
+  }
   if(path==='/v1/recommendations/library-events'){
     const {commands}=RecipeLifecycleWriteSchema.parse(body);
     for(const c of commands)if(!data.recipe_interactions.some(row=>row.id===c.id))data.recipe_interactions.push({id:c.id,user_id:OWNER,recipe_reference:c.recipe,metadata:{library_lifecycle:true,action:c.action},created_at:new Date().toISOString()});
@@ -301,9 +314,10 @@ export async function apiGet<T>(path:string):Promise<T> {
     try { return receiptFixture(decodeURIComponent(path.split('/').pop()!)) as T; }
     catch (failure) { const known=failure as { message:string;status?:number;code?:string };throw new ApiError(known.message,{ status:known.status ?? 503,code:known.code }); }
   }
-  if(path==='/v1/recommendations/library-state'){
+  if(path.split('?')[0]==='/v1/recommendations/library-state'){
     const events=data.recipe_interactions.filter(r=>(r.metadata as {library_lifecycle?:boolean})?.library_lifecycle).map(r=>({id:r.id,recipe:r.recipe_reference,action:(r.metadata as {action:string}).action,at:r.created_at})) as RecipeLifecycleEvent[];
-    return {...foldRecipeLifecycle(events),eligibility:[...data.recipes.map(r=>({recipe:{id:r.id,source:'recipes'},status:'compatible'})),...data.user_recipes.map(r=>({recipe:{id:r.id,source:'user_recipes'},status:'compatible'}))]} as T;
+    if(path.endsWith('?eligibility=false'))return {...foldRecipeLifecycle(events),eligibility:[],eligibility_included:false} as T;
+    return {...foldRecipeLifecycle(events),eligibility:[...data.recipes.map(r=>({recipe:{id:r.id,source:'recipes'},status:'compatible'})),...data.user_recipes.map(r=>({recipe:{id:r.id,source:'user_recipes'},status:'compatible'}))],eligibility_included:true} as T;
   }
   if(path==='/v1/recommendations/food-guidance')return buildFoodGuidance(data.inventory.map(lot=>({...lot,id:String(lot.id),product_id:String(lot.product_id),quantity:Number(lot.quantity),product_name:String(data.products.find(p=>p.id===lot.product_id)?.name??'')}))) as T;
   if (isDiscoveryFixturePath(path)) return discoveryFixtureRequest('GET', path) as Promise<T>;

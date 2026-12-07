@@ -80,3 +80,59 @@ test('library state and writes are authenticated, strictly validated and use the
  const failed=await request(app.app).post('/api/v1/recommendations/library-events').send({commands:[{id:input.recipe.id,recipe:input.recipe,action:'queue'}]}).expect(503);
  expect(JSON.stringify(failed.body)).not.toContain('private database');
 });
+
+describe('V11-03 E1: recipe library read', () => {
+  const pageOf = (patch: Record<string, unknown> = {}) => ({ items: [], total: 0, next_cursor: null, cuisines: [], calculated_at: '2026-12-07T12:00:00.000Z', ...patch });
+  const previous = process.env.RECIPE_LIBRARY_SERVER_ENABLED;
+  afterEach(() => { if (previous === undefined) delete process.env.RECIPE_LIBRARY_SERVER_ENABLED; else process.env.RECIPE_LIBRARY_SERVER_ENABLED = previous; });
+
+  test('is authenticated, strictly validated and read with the session client only', async () => {
+    const { RecipeLibraryService } = await import('../../services/recommendations/RecipeLibraryService.js');
+    const page = jest.spyOn(RecipeLibraryService.prototype, 'page').mockResolvedValue(pageOf());
+    await request(appFor(false).app).post('/api/v1/recommendations/library').send({}).expect(401);
+    const { app, adminClient, userClient } = appFor();
+    for (const body of [{ user_id: OWNER }, { max_minutes: 30 }, { sort: 'stock' }, { sort: 'relevance' }, { q: 'x'.repeat(201) }]) {
+      await request(app).post('/api/v1/recommendations/library').send(body).expect(400);
+    }
+    expect(page).not.toHaveBeenCalled();
+    const result = await request(app).post('/api/v1/recommendations/library').send({ q: ' pâtes ', origin: 'favorites' }).expect(200);
+    expect(result.body.data).toEqual(pageOf());
+    expect(page).toHaveBeenCalledWith({ q: 'pâtes', origin: 'favorites' });
+    expect(page.mock.instances[0]).toMatchObject({ client: userClient, owner: OWNER });
+    expect(adminClient.from).not.toHaveBeenCalled();
+  });
+
+  test('keeps a stale cursor, a too large library and a failure distinct, without diagnostics', async () => {
+    const { RecipeLibraryService } = await import('../../services/recommendations/RecipeLibraryService.js');
+    const { RecipeLibraryCursorError } = await import('@smart/shared');
+    const page = jest.spyOn(RecipeLibraryService.prototype, 'page');
+    const { app } = appFor();
+    page.mockRejectedValueOnce(new RecipeLibraryCursorError());
+    expect((await request(app).post('/api/v1/recommendations/library').send({ cursor: 'old' }).expect(409)).body.code).toBe('LIBRARY_CURSOR_STALE');
+    page.mockRejectedValueOnce(new ProfileError('LIBRARY_TOO_LARGE', 503));
+    expect((await request(app).post('/api/v1/recommendations/library').send({}).expect(503)).body.code).toBe('LIBRARY_TOO_LARGE');
+    page.mockRejectedValueOnce(new Error('private database details'));
+    const failed = await request(app).post('/api/v1/recommendations/library').send({}).expect(503);
+    expect(failed.body.code).toBe('LIBRARY_UNAVAILABLE');
+    expect(JSON.stringify(failed.body)).not.toContain('private database');
+    page.mockResolvedValueOnce({ ...pageOf(), total: -1 });
+    expect((await request(app).post('/api/v1/recommendations/library').send({}).expect(503)).body.code).toBe('LIBRARY_UNAVAILABLE');
+  });
+
+  test('answers LIBRARY_DISABLED when the server read is switched off', async () => {
+    const { RecipeLibraryService } = await import('../../services/recommendations/RecipeLibraryService.js');
+    const page = jest.spyOn(RecipeLibraryService.prototype, 'page').mockResolvedValue(pageOf());
+    process.env.RECIPE_LIBRARY_SERVER_ENABLED = 'false';
+    expect((await request(appFor().app).post('/api/v1/recommendations/library').send({}).expect(503)).body.code).toBe('LIBRARY_DISABLED');
+    expect(page).not.toHaveBeenCalled();
+  });
+
+  test('library state skips the profile constraints on request only', async () => {
+    const { RecipeLifecycleService } = await import('../../services/recommendations/RecipeLifecycleService.js');
+    const read = jest.spyOn(RecipeLifecycleService.prototype, 'read').mockResolvedValue({ recipes: [], eligibility: [] });
+    const { app } = appFor();
+    await request(app).get('/api/v1/recommendations/library-state?eligibility=false').expect(200);
+    await request(app).get('/api/v1/recommendations/library-state').expect(200);
+    expect(read.mock.calls).toEqual([[{ eligibility: false }], [{ eligibility: true }]]);
+  });
+});

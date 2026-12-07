@@ -12,7 +12,7 @@ export const RecipeLifecycleStateSchema = z.object({
   last_shown_at:z.string().datetime().nullable(),last_viewed_at:z.string().datetime().nullable(),
   last_cooked_at:z.string().datetime().nullable(),cooked_count:z.number().int().nonnegative(),
 });
-export const RecipeLifecycleSnapshotSchema = z.object({recipes:z.array(RecipeLifecycleStateSchema),eligibility:z.array(z.object({recipe:ConcreteRecipeReferenceSchema,status:z.enum(['compatible','incompatible','verify'])})).default([])});
+export const RecipeLifecycleSnapshotSchema = z.object({recipes:z.array(RecipeLifecycleStateSchema),eligibility:z.array(z.object({recipe:ConcreteRecipeReferenceSchema,status:z.enum(['compatible','incompatible','verify'])})).default([]),eligibility_included:z.boolean().optional()});
 export type RecipeLifecycleState = z.infer<typeof RecipeLifecycleStateSchema>;
 export type RecipeLifecycleSnapshot = z.infer<typeof RecipeLifecycleSnapshotSchema>;
 export type RecipeLifecycleEvent = RecipeLifecycleCommand & {at:string};

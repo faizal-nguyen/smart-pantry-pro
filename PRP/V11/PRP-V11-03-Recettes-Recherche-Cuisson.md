@@ -100,7 +100,7 @@ Aucune n'était validée au 22 novembre 2026. D1, D5, D9 et D12 le sont depuis l
 q            texte libre, borné comme MealContext.query                       E1
 origin       all | personal | favorites                                        E1
              collection:<id>                                                   E4
-cuisine      clé de cuisine existante                                          E2
+cuisine      clé de cuisine existante                                          E1 (avancé, 7 décembre 2026)
 max_minutes  durée totale maximale                                             E2
 meal         breakfast | lunch | dinner | snack                                E2
 difficulty   easy | medium | hard   (valeurs 1–2, 3 et 4–5, regroupement d'E0) E2
@@ -142,15 +142,26 @@ Les routes suivent l'enveloppe et les limites de [recommendations.routes](../../
 ```text
 POST /api/v1/recommendations/library
 Entrée : RecipeLibraryQuery
-Sortie E1 : { items: [{ reference, name, image, duration, servings, origin }],
-              total, hidden_unknown: { count, by_facet }, next_cursor, calculated_at }
+Sortie E1 : { items: [{ reference, queue_reference?, name, image, image_origin, duration_minutes,
+                       servings, origin: mine | public | catalog, can_save }],
+              total, next_cursor, cuisines: [{ key, label }], calculated_at }
+Ajout E2  : hidden_unknown: { count, by_facet }
 Ajout E3  : items[].availability: { status, servings, missing_count, uncertain_count, near_date }
             items[].constraint_status
             stock_state: available | unavailable, stock_version
 Reporté   : items[].last_cooked_at, items[].cooked_count, history_state: complete | incomplete
             (avec les tris d'historique, 7 décembre 2026)
 Effet  : aucun ; lecture seule
+Erreurs : 400 INVALID_BODY, 409 LIBRARY_CURSOR_STALE, 503 LIBRARY_TOO_LARGE (20 000 lignes ou plus
+          dans une table), 503 LIBRARY_UNAVAILABLE, 503 LIBRARY_DISABLED (réglage
+          RECIPE_LIBRARY_SERVER_ENABLED=false, retour à l'ancien écran)
+
+GET /api/v1/recommendations/library-state?eligibility=false
+Sortie : l'état de la sélection, sans les contraintes de toute la bibliothèque :
+         eligibility: [], eligibility_included: false. Sans le paramètre, réponse inchangée.
 ```
+
+Livré en E1 (PR 2, [compte rendu](../../docs/implementations/V11-03-E1.md), section 2). `cuisine` est avancé de E2 à E1 : le filtre existe déjà à l'écran. `hidden_unknown` arrive avec les facettes de E2. `cuisines` alimente le sélecteur : les cuisines connues et celles des recettes lues. `queue_reference` est la référence du catalogue d'une copie enregistrée, celle d'« À cuisiner bientôt ».
 
 **Périmètre.** Le serveur lit, avec le client de l'utilisateur et donc sous RLS, les recettes accessibles aujourd'hui dans la bibliothèque : propres et publiques de `recipes`, `user_recipes` du compte, catalogue. Il applique filtres, dédoublonnage et tri **avant** la pagination : la copie enregistrée d'une recette du catalogue et la recette elle-même forment une seule carte, rapprochées par `canonicalId`, et la référence concrète `(source, id)` de la copie est celle des écritures. Le total compte les cartes dédoublonnées. Le périmètre des candidats du moteur (recettes propres seulement, plafonds 1000, 1000 et 200 avant filtrage) n'est pas repris ; toute restriction encore nécessaire, par exemple pour le tri par stock, est annoncée à l'écran.
 

@@ -14,7 +14,8 @@
  *   - Explicit versioned profile; inferred preferences never override it.
  */
 import { Router } from 'express';
-import {RecipeLifecycleWriteSchema} from '@smart/shared';
+import {RecipeLibraryCursorError,RecipeLibraryPageSchema,RecipeLibraryQuerySchema,RecipeLifecycleWriteSchema} from '@smart/shared';
+import {RecipeLibraryService,recipeLibraryEnabled} from '../services/recommendations/RecipeLibraryService.js';
 import {RecipeLifecycleService} from '../services/recommendations/RecipeLifecycleService.js';
 import { MealContextSchema,RecommendationFeedbackSchema,RecipeEvaluationInputSchema,RecipeEvaluationSchema } from '@smart/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -52,8 +53,22 @@ export function createRecommendationsRouter(
   const libraryWriteLimit=userRateLimit({key:'recipes.lifecycle.write',freeMax:600,premiumMax:2400,windowMs:HOUR});
   router.get('/library-state',libraryReadLimit,async(req,res)=>{
     if(!req.user?.id||!req.supabaseClient)return fail(res,'Unauthorized',401,'UNAUTHORIZED');
-    try{return ok(res,await new RecipeLifecycleService(req.supabaseClient,req.user.id).read(),'OK','LIBRARY_STATE_OK');}
+    try{return ok(res,await new RecipeLifecycleService(req.supabaseClient,req.user.id).read({eligibility:req.query.eligibility!=='false'}),'OK','LIBRARY_STATE_OK');}
     catch{return fail(res,'Ta sélection et ton historique ne peuvent pas être relus. Réessaie.',503,'LIBRARY_HISTORY_UNAVAILABLE');}
+  });
+  // V11-03 E1: the library, read, filtered and paged by the server. Typing sends several requests, hence the higher limit.
+  const libraryPageLimit=userRateLimit({key:'recipes.library.read',freeMax:600,premiumMax:3600,windowMs:HOUR});
+  router.post('/library',libraryPageLimit,async(req,res)=>{
+    if(!req.user?.id||!req.supabaseClient)return fail(res,'Unauthorized',401,'UNAUTHORIZED');
+    if(!recipeLibraryEnabled())return fail(res,'La bibliothèque passe par l’ancien affichage.',503,'LIBRARY_DISABLED');
+    const parsed=RecipeLibraryQuerySchema.safeParse(req.body);
+    if(!parsed.success)return fail(res,'Recherche de recettes invalide.',400,'INVALID_BODY');
+    try{return ok(res,RecipeLibraryPageSchema.parse(await new RecipeLibraryService(req.supabaseClient,req.user.id).page(parsed.data)),'OK','LIBRARY_PAGE_OK');}
+    catch(error){
+      if(error instanceof RecipeLibraryCursorError)return fail(res,'La liste a changé. Elle repart du début.',409,error.code);
+      if(error instanceof ProfileError&&error.code==='LIBRARY_TOO_LARGE')return fail(res,'Ta bibliothèque dépasse ce que cet écran peut lire.',503,error.code);
+      return fail(res,'Tes recettes ne peuvent pas être lues. Réessaie.',503,'LIBRARY_UNAVAILABLE');
+    }
   });
   router.post('/library-events',libraryWriteLimit,async(req,res)=>{
     if(!req.user?.id||!req.supabaseClient)return fail(res,'Unauthorized',401,'UNAUTHORIZED');
