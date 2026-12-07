@@ -6,7 +6,7 @@ export default function AssistantMemoryNotice({ result }: { result: Pick<Assista
   return <div className="space-y-2 rounded-lg border p-3 text-sm" aria-live="polite">
     {receipts.map(receipt => <p key={receipt.command_id}>{receipt.status === 'saved'
       ? receipt.operation === 'forget' ? 'Souvenir oublié.' : receipt.operation === 'reject' ? 'Proposition rejetée.' : receipt.destination === 'profile' ? 'Profil alimentaire confirmé.' : 'Souvenir enregistré.'
-      : receipt.status === 'awaiting_confirmation' ? 'Proposition enregistrée : elle attend votre confirmation.'
+      : receipt.status === 'awaiting_confirmation' ? 'Proposition enregistrée : elle attend ta confirmation.'
       : receipt.status === 'disabled' ? 'Mémoire désactivée : aucun souvenir enregistré.'
       : receipt.status === 'verification_required' ? 'L’enregistrement reste à vérifier. Une nouvelle tentative doit garder la même demande.'
       : 'Ce souvenir n’a pas été enregistré.'}</p>)}

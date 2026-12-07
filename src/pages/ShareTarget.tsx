@@ -15,7 +15,7 @@ export default function ShareTarget() {
       let draft = user ? bindShareCapture(user.id) : readShareCapture('anonymous');
       if (url && (!draft || draft.source!==url)) draft = beginShareCapture(url,user?.id);
       setCapture(draft);
-      if (!draft) setError('Aucun lien détecté. Revenez au partage ou collez un lien dans Cuisiner.');
+      if (!draft) setError('Aucun lien détecté. Reviens au partage ou colle un lien dans Cuisiner.');
     } catch (failure) {
       setError((failure as Error).message);
       try { setCapture(readShareCapture(user?.id ?? 'anonymous')); } catch { /* Keep the storage error visible. */ }
@@ -28,14 +28,14 @@ export default function ShareTarget() {
     finally { setBusy(false); }
   };
   const returnTo = '/share-target';
-  return <div className="mx-auto max-w-lg min-h-screen p-5 flex flex-col justify-center gap-4"><h1 className="text-2xl font-semibold">Votre lien de recette</h1>
+  return <div className="mx-auto max-w-lg min-h-screen p-5 flex flex-col justify-center gap-4"><h1 className="text-2xl font-semibold">Ton lien de recette</h1>
     {isLoading && <p role="status">Vérification de la connexion…</p>}
     {capture && <><p className="break-all rounded-lg border p-3">{capture.source}</p><p className="text-sm text-muted-foreground">Le lien est conservé sur cet appareil jusqu’à confirmation.</p></>}
     {(error || capture?.error) && <p role="alert" className="text-destructive">{error || capture?.error}</p>}
     {capture && !user && <Button className="min-h-11" asChild><Link to={`/auth?returnTo=${encodeURIComponent(returnTo)}`}>Me connecter pour reprendre ce partage</Link></Button>}
     {capture && user && !['captured','saved'].includes(capture.status) && <Button className="min-h-11" disabled={busy} onClick={() => void run()}>{busy ? 'Capture…' : capture.status==='failed' ? 'Réessayer la capture' : 'Ajouter ce lien à mes recettes'}</Button>}
-    {capture && ['captured','saved'].includes(capture.status) && <><p role="status">{capture.duplicate ? 'Cette source était déjà enregistrée. Ouvrez la recette ou son brouillon existant.' : capture.status==='saved' ? 'Recette enregistrée.' : 'Lien ajouté. Le brouillon peut être complété dans les imports.'}</p><Button className="min-h-11" asChild><Link to={capture.destination}>{capture.status==='saved' ? 'Ouvrir la recette' : 'Ouvrir ce brouillon'}</Link></Button></>}
-    {capture && <Button variant="outline" className="min-h-11" onClick={() => { void navigator.clipboard.writeText(capture.source).catch(() => setError('Copie impossible. Sélectionnez le lien affiché pour le copier.')); }}>Copier le lien</Button>}
+    {capture && ['captured','saved'].includes(capture.status) && <><p role="status">{capture.duplicate ? 'Cette source était déjà enregistrée. Ouvre la recette ou son brouillon existant.' : capture.status==='saved' ? 'Recette enregistrée.' : 'Lien ajouté. Le brouillon peut être complété dans les imports.'}</p><Button className="min-h-11" asChild><Link to={capture.destination}>{capture.status==='saved' ? 'Ouvrir la recette' : 'Ouvrir ce brouillon'}</Link></Button></>}
+    {capture && <Button variant="outline" className="min-h-11" onClick={() => { void navigator.clipboard.writeText(capture.source).catch(() => setError('Copie impossible. Sélectionne le lien affiché pour le copier.')); }}>Copier le lien</Button>}
     <Button variant="ghost" className="min-h-11" asChild><Link to="/kitchen">Reprendre plus tard</Link></Button>
   </div>;
 }

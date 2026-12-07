@@ -76,7 +76,7 @@ describe('V10-03 hard constraints on ingredients and provenance',()=>{
   test('ambiguous legacy preferences require confirmation while known exclusions already apply',async()=>{
     const result=await suggest({ nutrition_profiles:null,user_meal_preferences:{ dietary_restrictions:['Végétarien','régime historique inconnu'] },recipes:[recipe('rice','Riz','Riz'),recipe('chicken','Poulet','Poulet')],inventory:[lot('rice'),lot('chicken')] });
     expect(result.cookable_now).toEqual([]);
-    expect(result.verify_suggestions![0].constraints.limitations.join(' ')).toContain('Confirmez');
+    expect(result.verify_suggestions![0].constraints.limitations.join(' ')).toContain('Confirme');
     expect(result.excluded_suggestions![0].id).toBe('chicken');
   });
 });
@@ -316,7 +316,7 @@ describe('old preferences without restrictions',()=>{
   test('an old allergy still asks to confirm the profile',async()=>{
     const result=await suggest({ nutrition_profiles:null,user_meal_preferences:{ ...old,allergies:['arachide'] },recipes:[recipe('quick','Riz','Riz','riz')],inventory:[lot('riz')] });
     expect(result.cookable_now).toEqual([]);
-    expect(result.verify_suggestions![0].constraints.limitations.join(' ')).toContain('Confirmez');
+    expect(result.verify_suggestions![0].constraints.limitations.join(' ')).toContain('Confirme');
   });
 });
 

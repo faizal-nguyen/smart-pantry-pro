@@ -12,7 +12,7 @@ const base = { command_id: '10000000-0000-4000-8000-000000000001', operation: 's
 
 test.each([
   ['saved', 'Souvenir enregistré.'],
-  ['awaiting_confirmation', 'Proposition enregistrée : elle attend votre confirmation.'],
+  ['awaiting_confirmation', 'Proposition enregistrée : elle attend ta confirmation.'],
   ['disabled', 'Mémoire désactivée : aucun souvenir enregistré.'],
   ['not_saved', 'Ce souvenir n’a pas été enregistré.'],
   ['verification_required', 'L’enregistrement reste à vérifier. Une nouvelle tentative doit garder la même demande.'],

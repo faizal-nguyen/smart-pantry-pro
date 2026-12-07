@@ -6,7 +6,7 @@ import type { PersonalizationData } from '@/types/onboarding';
 
 const intent='nutrition-profile-write';
 async function requireOwner(owner:string) {
-  if ((await supabase.auth.getSession()).data.session?.user.id!==owner) throw new ApiError('Le compte a changé. Reprenez avec son propriétaire.',{ status:401,code:'AUTH_CHANGED' });
+  if ((await supabase.auth.getSession()).data.session?.user.id!==owner) throw new ApiError('Le compte a changé. Reprends avec son propriétaire.',{ status:401,code:'AUTH_CHANGED' });
 }
 export async function getNutritionProfile(owner:string):Promise<NutritionProfileRead> {
   const result=await apiGet<NutritionProfileRead>('/v1/settings/nutrition-profile',undefined,{ expectedUserId:owner });
@@ -24,14 +24,14 @@ export async function writeNutritionProfile(owner:string,settings:NutritionProfi
   await requireOwner(owner);
   const previous=pendingProfileWrite(owner);
   const candidate=ProfileWriteSchema.parse({ command_id:previous?.command_id ?? crypto.randomUUID(),expected_version:expectedVersion,operation,settings,origin });
-  if (previous && JSON.stringify(candidate)!==JSON.stringify(previous)) throw new ApiError('Une sauvegarde reste à vérifier. Reprenez les valeurs envoyées avant de modifier le profil.',{ status:409,code:'PROFILE_PENDING' });
+  if (previous && JSON.stringify(candidate)!==JSON.stringify(previous)) throw new ApiError('Une sauvegarde reste à vérifier. Reprends les valeurs envoyées avant de modifier le profil.',{ status:409,code:'PROFILE_PENDING' });
   const command=previous ?? candidate;
   // A pending request is frozen; the caller retries the exact command, never a fresh UUID.
   if (!previous) writeOwnedValue(owner,intent,command);
   const result=await apiPost<ProfileWriteResult>('/v1/settings/nutrition-profile',command,{ expectedUserId:owner });
   await requireOwner(owner);
   const profile=NutritionProfileSchema.parse(result.profile);
-  if (profile.user_id!==owner || profile.version<result.applied_version) throw new Error('La sauvegarde n’a pas pu être relue. Réessayez.');
+  if (profile.user_id!==owner || profile.version<result.applied_version) throw new Error('La sauvegarde n’a pas pu être relue. Réessaie.');
   removeOwnedValue(owner,intent);
   if (command.operation==='clear') {
     localStorage.removeItem(`v10-personalization:${owner}:cooking`);

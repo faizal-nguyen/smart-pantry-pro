@@ -271,9 +271,9 @@ describe('suggestions (V11-05 E7)',()=>{
     expect(screen.getByText('Riz')).toBeInTheDocument();
   });
   test('a list that cannot be read is said to the suggestions, which then wait; a refused write on a read list is not',()=>{
-    mockList=[];mockShoppingError='Impossible de charger les courses. Réessayez.';
+    mockList=[];mockShoppingError='Impossible de charger les courses. Réessaie.';
     const { unmount }=render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);
-    expect(mockSuggestionsInput).toEqual(expect.objectContaining({ error:'Impossible de charger les courses. Réessayez.' }));
+    expect(mockSuggestionsInput).toEqual(expect.objectContaining({ error:'Impossible de charger les courses. Réessaie.' }));
     unmount();
     mockList=[FLOUR];mockShoppingError='Action non confirmée.';
     render(<MemoryRouter><SmartShoppingList /></MemoryRouter>);

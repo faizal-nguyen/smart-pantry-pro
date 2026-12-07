@@ -23,6 +23,6 @@ test('a duplicate opens the existing saved recipe and never erases the source on
 test('an unresolved capture cannot be silently replaced or captured by a different account',async()=>{
   mockOwner=A;beginShareCapture('https://example.com/one',A);
   expect(()=>beginShareCapture('https://example.com/two',A)).toThrow('précédent');
-  mockOwner=B;await expect(captureSharedRecipe(A)).rejects.toThrow('Reconnectez');
+  mockOwner=B;await expect(captureSharedRecipe(A)).rejects.toThrow('Reconnecte-toi');
   expect(importsApi.capture).not.toHaveBeenCalled();
 });

@@ -234,7 +234,7 @@ export class SocialImportService {
       throw new ImportReviewError('REVISION_REQUIRED', 'La révision du brouillon est nécessaire.', 409);
     }
     if (options.expectedRevision !== undefined && options.expectedRevision !== current.version) {
-      throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Rechargez sa version actuelle.', 409);
+      throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Recharge sa version actuelle.', 409);
     }
     const edited = options.draft === undefined ? stored : ImportedRecipeDraftSchema.safeParse(options.draft);
     if (!edited.success) throw new SaveFailedError('Le brouillon corrigé est incomplet ou invalide.');
@@ -446,7 +446,7 @@ export class SocialImportService {
         quality: parsed.success ? assessImportedRecipeQuality(parsed.data, { sourceReviewed: receipt.metadata.source_reviewed === true }) : null };
     }
     if (existing.status === 'saved') {
-      throw new ImportReviewError('SAVE_RECEIPT_MISSING', 'La recette sauvegardée ne peut pas être confirmée. Réessayez après vérification.', 409);
+      throw new ImportReviewError('SAVE_RECEIPT_MISSING', 'La recette sauvegardée ne peut pas être confirmée. Réessaie après vérification.', 409);
     }
     if (existing.status === 'archived') throw new ImportInvalidStateError(existing.status);
     if (existing.status === 'extracting' || existing.status === 'video_processing') {
@@ -457,10 +457,10 @@ export class SocialImportService {
     const stored = ImportedRecipeDraftSchema.safeParse(current.draft_json);
     if (!stored.success) throw new SaveFailedError('Le brouillon enregistré ne peut pas être relu.');
     if (options.draft !== undefined && options.expectedRevision === undefined) {
-      throw new ImportReviewError('REVISION_REQUIRED', 'La révision du brouillon est nécessaire pour conserver votre correction.', 409);
+      throw new ImportReviewError('REVISION_REQUIRED', 'La révision du brouillon est nécessaire pour conserver ta correction.', 409);
     }
     if (options.expectedRevision !== undefined && current.version !== options.expectedRevision) {
-      throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Rechargez sa version actuelle avant de confirmer.', 409);
+      throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Recharge sa version actuelle avant de confirmer.', 409);
     }
     let draft: ImportedRecipeDraft = stored.data;
     if (options.draft !== undefined) {
@@ -482,7 +482,7 @@ export class SocialImportService {
     const policy = sanitizeImportedDraft(draft);
     const adaptations = importAdaptations(draft, stored.data);
     if (adaptations.length > 0 && options.acknowledgeAdaptations !== true) {
-      throw new ImportReviewError('ADAPTATIONS_REVIEW_REQUIRED', 'Des substitutions alimentaires sont nécessaires. Vérifiez la version adaptée avant de confirmer.');
+      throw new ImportReviewError('ADAPTATIONS_REVIEW_REQUIRED', 'Des substitutions alimentaires sont nécessaires. Vérifie la version adaptée avant de confirmer.');
     }
     if (policy.hasChanges) {
       draft = policy.sanitized;
@@ -490,13 +490,13 @@ export class SocialImportService {
 
     const quality = assessImportedRecipeQuality(draft, { sourceReviewed: options.sourceReviewed === true });
     if (options.sourceReviewed !== true) {
-      throw new ImportReviewError('SOURCE_REVIEW_REQUIRED', 'Relisez les ingrédients et les étapes dans la source avant de confirmer.');
+      throw new ImportReviewError('SOURCE_REVIEW_REQUIRED', 'Relis les ingrédients et les étapes dans la source avant de confirmer.');
     }
     if (!quality.can_save) {
       throw new ImportReviewError('RECIPE_INCOMPLETE', 'Des ingrédients et des étapes sont nécessaires pour ajouter une recette.');
     }
     if (quality.requires_acknowledgement && options.acknowledgeUnknowns !== true) {
-      throw new ImportReviewError('UNKNOWN_FIELDS_REVIEW_REQUIRED', 'Vérifiez les informations inconnues avant de confirmer.');
+      throw new ImportReviewError('UNKNOWN_FIELDS_REVIEW_REQUIRED', 'Vérifie les informations inconnues avant de confirmer.');
     }
     const edits = editedRecipeFields(stored.data, draft);
     const remoteImage = draft.imageUrl ?? draft.source.thumbnailUrl;
@@ -525,12 +525,12 @@ export class SocialImportService {
       recipeId = await this.saveImportedDraftAsRecipe(client, userId, draft, saveOpts);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Save failed';
-      if (message.includes('REVISION_CONFLICT')) throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Rechargez sa version actuelle.', 409);
-      if (message.includes('SOURCE_REVIEW_REQUIRED')) throw new ImportReviewError('SOURCE_REVIEW_REQUIRED', 'Relisez les ingrédients et les étapes dans la source avant de confirmer.');
+      if (message.includes('REVISION_CONFLICT')) throw new ImportReviewError('REVISION_CONFLICT', 'Ce brouillon a changé. Recharge sa version actuelle.', 409);
+      if (message.includes('SOURCE_REVIEW_REQUIRED')) throw new ImportReviewError('SOURCE_REVIEW_REQUIRED', 'Relis les ingrédients et les étapes dans la source avant de confirmer.');
       if (message.includes('RECIPE_INCOMPLETE')) throw new ImportReviewError('RECIPE_INCOMPLETE', 'Des ingrédients et des étapes sont nécessaires pour ajouter une recette.');
-      if (message.includes('UNKNOWN_FIELDS_REVIEW_REQUIRED')) throw new ImportReviewError('UNKNOWN_FIELDS_REVIEW_REQUIRED', 'Vérifiez les informations inconnues avant de confirmer.');
-      if (message.includes('ADAPTATIONS_REVIEW_REQUIRED')) throw new ImportReviewError('ADAPTATIONS_REVIEW_REQUIRED', 'Vérifiez les substitutions alimentaires avant de confirmer.');
-      if (message.includes('DIETARY_REVIEW_REQUIRED')) throw new ImportReviewError('DIETARY_REVIEW_REQUIRED', 'Un ingrédient à base de porc ou d’alcool reste présent. Corrigez la recette avant de confirmer.');
+      if (message.includes('UNKNOWN_FIELDS_REVIEW_REQUIRED')) throw new ImportReviewError('UNKNOWN_FIELDS_REVIEW_REQUIRED', 'Vérifie les informations inconnues avant de confirmer.');
+      if (message.includes('ADAPTATIONS_REVIEW_REQUIRED')) throw new ImportReviewError('ADAPTATIONS_REVIEW_REQUIRED', 'Vérifie les substitutions alimentaires avant de confirmer.');
+      if (message.includes('DIETARY_REVIEW_REQUIRED')) throw new ImportReviewError('DIETARY_REVIEW_REQUIRED', 'Un ingrédient à base de porc ou d’alcool reste présent. Corrige la recette avant de confirmer.');
       throw new SaveFailedError(message, error);
     }
 

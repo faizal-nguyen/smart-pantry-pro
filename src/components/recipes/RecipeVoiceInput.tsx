@@ -129,7 +129,7 @@ const RecipeVoiceInput = ({ open, onOpenChange, onRecipeValidated }: RecipeVoice
     } else {
       if (!isSupported) {
         toast.error("Non supporté", {
-          description: "La reconnaissance vocale n'est pas supportée par votre navigateur",
+          description: "La reconnaissance vocale n'est pas supportée par ton navigateur",
         });
         return;
       }
@@ -252,7 +252,7 @@ const RecipeVoiceInput = ({ open, onOpenChange, onRecipeValidated }: RecipeVoice
             <div className="space-y-4">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">🎤 Dictez votre recette</CardTitle>
+                  <CardTitle className="text-lg">🎤 Dicte ta recette</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {speechError && (
@@ -282,8 +282,8 @@ const RecipeVoiceInput = ({ open, onOpenChange, onRecipeValidated }: RecipeVoice
                   
                   <p className="text-center text-sm text-muted-foreground">
                     {isListening 
-                      ? "🔴 Parlez maintenant... Cliquez pour arrêter"
-                      : "Cliquez pour commencer la dictée"
+                      ? "🔴 Parle maintenant... Touche pour arrêter"
+                      : "Touche pour commencer la dictée"
                     }
                   </p>
                   

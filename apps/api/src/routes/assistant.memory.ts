@@ -209,7 +209,7 @@ export function createAssistantMemoryRouter(
     }
   });
   for (const path of ['/memories', '/memories/:id/forget', '/memories/:id/promote']) {
-    router.post(path, (_req, res) => fail(res, 'Mettez l’application à jour pour modifier la mémoire.', 426, 'COMMAND_REQUIRED'));
+    router.post(path, (_req, res) => fail(res, 'Mets l’application à jour pour modifier la mémoire.', 426, 'COMMAND_REQUIRED'));
   }
   router.patch('/memories/:id', (_req, res) => fail(res, 'Une commande versionnée est nécessaire.', 426, 'COMMAND_REQUIRED'));
 

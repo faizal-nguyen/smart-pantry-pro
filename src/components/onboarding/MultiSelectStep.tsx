@@ -50,7 +50,7 @@ const MultiSelectStep: React.FC<MultiSelectStepProps> = ({
         transition={{ delay: 0.3, duration: 0.6 }}
         className="text-gray-600 dark:text-gray-300 text-center"
       >
-        Sélectionnez toutes les options qui vous correspondent
+        Sélectionne toutes les options qui te correspondent
       </motion.p>
 
       {/* Options Grid */}

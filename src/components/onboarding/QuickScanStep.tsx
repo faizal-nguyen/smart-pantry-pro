@@ -63,7 +63,7 @@ const QuickScanStep: React.FC<QuickScanStepProps> = ({
             Parfait !
           </h2>
           <p className="text-gray-600 dark:text-gray-300">
-            Nous avons scanné vos premiers produits. Vous pourrez en ajouter d'autres plus tard.
+            Nous avons scanné tes premiers produits. Tu pourras en ajouter d'autres plus tard.
           </p>
         </motion.div>
 
@@ -76,7 +76,7 @@ const QuickScanStep: React.FC<QuickScanStepProps> = ({
           <Card className="p-4 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
             <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
               <Check className="w-4 h-4" />
-              <span className="text-sm font-medium">3 produits ajoutés à votre inventaire</span>
+              <span className="text-sm font-medium">3 produits ajoutés à ton inventaire</span>
             </div>
           </Card>
         </motion.div>
@@ -168,7 +168,7 @@ const QuickScanStep: React.FC<QuickScanStepProps> = ({
       >
         <Card className="p-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
           <p className="text-sm text-blue-700 dark:text-blue-300">
-            💡 <strong>Astuce:</strong> Prenez une photo de votre frigo ou de vos placards pour un scan rapide
+            💡 <strong>Astuce:</strong> Prends une photo de ton frigo ou de tes placards pour un scan rapide
           </p>
         </Card>
       </motion.div>

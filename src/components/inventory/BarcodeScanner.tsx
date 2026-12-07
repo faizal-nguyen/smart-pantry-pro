@@ -47,7 +47,7 @@ const BarcodeScanner = ({ isOpen, onClose, onScan }: BarcodeScannerProps) => {
         ?.query({ name: 'camera' as PermissionName })
         .catch(() => null);
       if (permission?.state === 'denied') {
-        setError('Accès à la caméra refusé. Veuillez autoriser l\'accès dans les paramètres.');
+        setError('Accès à la caméra refusé. Autorise l\'accès dans les paramètres.');
         return;
       }
 
@@ -91,7 +91,7 @@ const BarcodeScanner = ({ isOpen, onClose, onScan }: BarcodeScannerProps) => {
 
     } catch (err) {
       console.error('Error starting camera:', err);
-      setError('Impossible d\'accéder à la caméra. Vérifiez les permissions.');
+      setError('Impossible d\'accéder à la caméra. Vérifie les permissions.');
     }
   };
 
@@ -197,7 +197,7 @@ const BarcodeScanner = ({ isOpen, onClose, onScan }: BarcodeScannerProps) => {
 
         <div className="p-4 pt-2">
           <p className="text-sm text-muted-foreground text-center">
-            Pointez la caméra vers le code-barres du produit
+            Pointe la caméra vers le code-barres du produit
           </p>
         </div>
       </DialogContent>

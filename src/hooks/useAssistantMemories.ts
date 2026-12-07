@@ -22,7 +22,7 @@ export function useAssistantMemories(opts: { status?: AssistantMemoryStatus; kin
     setPending(null); setStorageError(null); busyRef.current = false; setBusyOwner(null);
     if (!owner) return;
     try { const command = readPendingMemoryCommand(owner); if (command) setPending({ owner, command }); }
-    catch { setStorageError('La commande précédente ne peut pas être relue. Vérifiez la mémoire avant une nouvelle modification.'); }
+    catch { setStorageError('La commande précédente ne peut pas être relue. Vérifie la mémoire avant une nouvelle modification.'); }
   }, [owner]);
   const query = useInfiniteQuery({
     queryKey: ['assistant-memories', owner, opts.status ?? 'visible', opts.kind ?? 'all'],
@@ -45,7 +45,7 @@ export function useAssistantMemories(opts: { status?: AssistantMemoryStatus; kin
     const actor = owner;
     const epoch = ownerEpoch.current.value;
     const current = () => ownerRef.current === actor && ownerEpoch.current.value === epoch;
-    if (!actor || ownerRef.current !== actor) throw new Error('Connectez-vous pour modifier la mémoire.');
+    if (!actor || ownerRef.current !== actor) throw new Error('Connecte-toi pour modifier la mémoire.');
     if (busyRef.current) throw new Error('Vérification déjà en cours.');
     busyRef.current = true; setBusyOwner(actor);
     try {
@@ -64,11 +64,11 @@ export function useAssistantMemories(opts: { status?: AssistantMemoryStatus; kin
     } finally { if (current()) { busyRef.current = false; setBusyOwner(null); } }
   };
   const execute = (memory: AssistantMemoryItem, operation: Exclude<MemoryCommand['operation'],'save'>, content?: string) => {
-    if (!owner || storageError) throw new Error(storageError ?? 'Connectez-vous.');
+    if (!owner || storageError) throw new Error(storageError ?? 'Connecte-toi.');
     const previous = readPendingMemoryCommand(owner);
     if (previous) {
       if (previous.memory_id !== memory.id || previous.operation !== operation || previous.payload?.content !== content)
-        throw new Error('Vérifiez la commande en attente avant une autre modification.');
+        throw new Error('Vérifie la commande en attente avant une autre modification.');
       return run(previous);
     }
     if (!policy.data) throw new Error('Les autorisations mémoire doivent être relues.');

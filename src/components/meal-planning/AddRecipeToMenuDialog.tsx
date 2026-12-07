@@ -112,14 +112,14 @@ export default function AddRecipeToMenuDialog({
       if (!active) return;
       setResults(raw.map(toSearchable).filter((r): r is SearchableRecipe => r !== null));
       setHasSearched(true);
-    })().catch(error => { if (active) setSearchError(error instanceof Error ? error.message : 'Recherche impossible. Réessayez.'); });
+    })().catch(error => { if (active) setSearchError(error instanceof Error ? error.message : 'Recherche impossible. Réessaie.'); });
     return () => {
       active = false;
     };
   }, [open, debouncedQuery, searchRecipes]);
 
   const handleSelect = async (recipeId: string) => {
-    try { await onSelect(recipeId); } catch (error) { setSearchError(error instanceof Error ? error.message : 'Ajout non confirmé. Réessayez.'); }
+    try { await onSelect(recipeId); } catch (error) { setSearchError(error instanceof Error ? error.message : 'Ajout non confirmé. Réessaie.'); }
   };
 
   const handleImport = () => {

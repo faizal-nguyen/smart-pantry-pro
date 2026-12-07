@@ -37,12 +37,12 @@ test('up and down move an aisle, keep the focus on it and say where it is; the d
 });
 
 test('the order is saved as keys, the default one as none; a refusal stays in the dialog', async () => {
-  const onSave = jest.fn().mockRejectedValueOnce(new Error('Choix non enregistré. Réessayez.')).mockResolvedValue(undefined);
+  const onSave = jest.fn().mockRejectedValueOnce(new Error('Choix non enregistré. Réessaie.')).mockResolvedValue(undefined);
   const onOpenChange = jest.fn();
   const { rerender } = render(<AisleOrderDialog open onOpenChange={onOpenChange} order={null} onSave={onSave} />);
   fireEvent.click(screen.getByRole('button', { name: 'Monter Autres' }));
   fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’ordre' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Choix non enregistré. Réessayez.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Choix non enregistré. Réessaie.');
   expect(onSave).toHaveBeenLastCalledWith([...DEFAULT_KEYS.slice(0, 10), 'autres', 'maison-entretien']);
   expect(onOpenChange).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Revenir à l’ordre par défaut' }));

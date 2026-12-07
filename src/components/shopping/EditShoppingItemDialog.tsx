@@ -106,7 +106,7 @@ const EditShoppingItemDialog = ({
     setSaving(true); setSaveError(null);
     try {
       const quantity=Number(formData.quantity.replace(',','.'));
-      if (!formData.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9) throw new Error('Indiquez une quantité positive.');
+      if (!formData.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9) throw new Error('Indique une quantité positive.');
       // The line price is sent only when it was changed: left as it is, a row to review stays so, and the
       // base clears a price that a new quantity or unit no longer matches.
       const priceChanged = formData.linePrice.trim() !== fresh.linePrice;

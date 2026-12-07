@@ -610,7 +610,7 @@ const RecipeEdit = () => {
                   <Textarea
                     value={instruction}
                     onChange={(e) => updateInstruction(index, e.target.value)}
-                    placeholder="Décrivez cette étape..."
+                    placeholder="Décris cette étape..."
                     rows={2}
                     className="flex-1"
                   />

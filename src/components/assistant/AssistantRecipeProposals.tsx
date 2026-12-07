@@ -240,7 +240,7 @@ function RecipeCard({ recipe: r, showCookabilityBadge, showActions }: RecipeCard
           </span>
         </CardContent>
       </Link>
-      {stale && <p className="px-3 pb-2 text-sm">Le profil a changé ou doit être relu. Recalculez ces idées avant de choisir.</p>}
+      {stale && <p className="px-3 pb-2 text-sm">Le profil a changé ou doit être relu. Recalcule ces idées avant de choisir.</p>}
       {evidence && <div className="px-3"><RecommendationEvidenceDetails recipe={r as RecommendedRecipeView}/></div>}
       {(stale || r.constraints?.status==='verify') && <Button className="min-h-11 mx-3 mb-2" variant="ghost" asChild><Link to="/settings?section=cooking">Vérifier mon profil</Link></Button>}
       {showActions && !stale && evidence && r.constraints?.status==='compatible' && r.availability?.status!=='verify' && (

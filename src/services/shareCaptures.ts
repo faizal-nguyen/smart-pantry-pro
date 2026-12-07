@@ -32,18 +32,18 @@ export function bindShareCapture(owner:string): ShareCapture|null {
 export async function captureSharedRecipe(owner:string): Promise<ShareCapture> {
   const previous = readShareCapture(owner);
   if (!previous) throw new Error('Aucun lien sauvegardé à reprendre.');
-  if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnectez-vous au compte de ce partage.');
+  if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnecte-toi au compte de ce partage.');
   if (['captured','saved'].includes(previous.status)) return previous;
   writeOwnedValue(owner,'share-capture',{ ...previous,status:'capturing',error:null });
   try {
     const response = await importsApi.capture(previous.source,'share_target',owner);
-    if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Le compte a changé. Reprenez le partage avec son propriétaire.');
+    if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Le compte a changé. Reprends le partage avec son propriétaire.');
     const capture:ShareCapture = { ...previous,status:response.import.recipe_id ? 'saved' : 'captured',import_id:response.import.id,recipe_id:response.import.recipe_id,
       duplicate:response.duplicate,destination:response.import.recipe_id ? `/kitchen/recipes/${response.import.recipe_id}` : `/kitchen/recipes?tab=import&import=${response.import.id}`,error:null };
     writeOwnedValue(owner,'share-capture',capture);
     return capture;
   } catch (failure) {
-    const error = failure instanceof Error ? failure.message : 'Capture impossible. Votre lien reste conservé.';
+    const error = failure instanceof Error ? failure.message : 'Capture impossible. Ton lien reste conservé.';
     writeOwnedValue(owner,'share-capture',{ ...previous,status:'failed',error }); throw failure;
   }
 }

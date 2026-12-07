@@ -15,7 +15,7 @@ export function discoverySelectionKey(now = new Date()): string {
 }
 
 export function discoveryContentEvidence(draft: ImportedRecipeDraft | null, profile: NutritionProfileSettings | null) {
-  if (!draft || !draft.ingredients.length) return { constraints: 'unknown' as const, reasons: ['Ingrédients à compléter avant de vérifier votre profil.'], tasteScore: 0 };
+  if (!draft || !draft.ingredients.length) return { constraints: 'unknown' as const, reasons: ['Ingrédients à compléter avant de vérifier ton profil.'], tasteScore: 0 };
   const content: RecipeWithIngredients = {
     id: '', name: draft.title, description: draft.description ?? null,
     prep_time: draft.prepTimeMinutes ?? null, cook_time: draft.cookTimeMinutes ?? null,
@@ -33,7 +33,7 @@ export function discoveryContentEvidence(draft: ImportedRecipeDraft | null, prof
     constraints: constraints.status === 'incompatible' ? 'incompatible' as const : profile ? constraints.status : 'verify' as const,
     reasons: [...constraints.findings.slice(0, 2).map(finding => finding.message),
       ...(profile ? taste.reasons.slice(0, 2) : ['Profil indisponible : contraintes à vérifier.']),
-      ...(constraints.status === 'compatible' && profile ? ['Ingrédients connus comparés à votre profil ; traces non certifiées.'] : [])],
+      ...(constraints.status === 'compatible' && profile ? ['Ingrédients connus comparés à ton profil ; traces non certifiées.'] : [])],
     tasteScore: taste.score,
   };
 }

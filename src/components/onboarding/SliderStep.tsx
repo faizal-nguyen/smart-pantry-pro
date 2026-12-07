@@ -111,17 +111,17 @@ const SliderStep: React.FC<SliderStepProps> = ({
       >
         {value <= 0.33 && (
           <p className="text-sm text-gray-600 dark:text-gray-300 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl">
-            💡 Parfait ! Nous vous proposerons des recettes simples et rapides
+            💡 Parfait ! Nous te proposerons des recettes simples et rapides
           </p>
         )}
         {value > 0.33 && value <= 0.66 && (
           <p className="text-sm text-gray-600 dark:text-gray-300 bg-orange-50 dark:bg-orange-900/20 p-3 rounded-xl">
-            👨‍🍳 Super ! Vous aurez accès à une variété de recettes intéressantes
+            👨‍🍳 Super ! Tu auras accès à une variété de recettes intéressantes
           </p>
         )}
         {value > 0.66 && (
           <p className="text-sm text-gray-600 dark:text-gray-300 bg-green-50 dark:bg-green-900/20 p-3 rounded-xl">
-            ⭐ Excellent ! Nous vous défirons avec des recettes créatives
+            ⭐ Excellent ! Nous te défierons avec des recettes créatives
           </p>
         )}
       </motion.div>

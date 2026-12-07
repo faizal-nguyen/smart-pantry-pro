@@ -101,7 +101,7 @@ export class DiscoveryService {
   }
   private async profile(): Promise<{ settings: NutritionProfileSettings | null; error?: string }> {
     try { return { settings: (await new NutritionProfileService(this.client).read(this.owner)).profile.settings }; }
-    catch { return { settings: null, error: 'Votre profil n’a pas pu être vérifié. Aucune compatibilité n’est annoncée.' }; }
+    catch { return { settings: null, error: 'Ton profil n’a pas pu être vérifié. Aucune compatibilité n’est annoncée.' }; }
   }
   private async allItems(id?: string): Promise<{ items: DiscoveryItem[]; errors: string[] }> {
     const rawItems = await this.rows('recipe_discovery_items', q => id ? q.eq('id', id) : q.order('created_at', { ascending: false }));

@@ -117,7 +117,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
   };
   const requireOwner = async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.id !== user?.id) throw new Error('Reconnectez-vous au compte qui a commencé cette action.');
+    if (!session || session.user.id !== user?.id) throw new Error('Reconnecte-toi au compte qui a commencé cette action.');
   };
 
   // Track optimistic state for rollback
@@ -278,7 +278,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
     beginWrite();
     try {
       const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user || userData.user.id !== user?.id) throw new Error('Reconnectez-vous à ce compte pour ajouter ce lot.');
+      if (!userData.user || userData.user.id !== user?.id) throw new Error('Reconnecte-toi à ce compte pour ajouter ce lot.');
       const topUp = await topUpExistingLot(userData.user.id, { ...inventoryData, unit: inventoryData.unit ?? products.find(p => p.id === inventoryData.product_id)?.unit_type });
       if (topUp) return topUp;
 
@@ -345,7 +345,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
   const updateInventoryItem = async (id: string, edit: Partial<InventoryItem> & { product_name?: string },
     options: { expectedVersion?: number; reportError?: boolean } = {}) => {
     const item = inventory.find(row => row.id === id);
-    if (!item) throw new Error('Ce lot n’est plus disponible. Actualisez le stock.');
+    if (!item) throw new Error('Ce lot n’est plus disponible. Actualise le stock.');
     const { product_name: typedName, ...updates } = edit;
     const rename = typedName !== undefined && normalizeIngredientName(typedName) !== normalizeIngredientName(item.product?.name ?? '')
       ? typedName.trim() : undefined;
@@ -364,7 +364,7 @@ export const useInventory = (options: UseInventoryOptions = {}) => {
       if (pending && (pending.payload.items[0].quantity !== (updates.quantity ?? item.quantity) || pending.payload.items[0].unit !== (updates.unit ?? item.unit ?? item.product?.unit_type ?? '') ||
         ('location' in updates && pending.payload.items[0].location !== updates.location) || ('expiry_date' in updates && pending.payload.items[0].expiry_date !== (updates.expiry_date || null)) ||
         ('date_kind' in updates && pending.payload.items[0].date_kind!==updates.date_kind) || ('quantity_quality' in updates && pending.payload.items[0].quantity_quality!==updates.quantity_quality) ||
-        ('opened_at' in updates && pending.payload.items[0].opened_at!==(updates.opened_at || null)) || renamedOtherwise(pending, typedName, rename))) throw new Error('Réessayez la correction précédente avant de modifier sa saisie.');
+        ('opened_at' in updates && pending.payload.items[0].opened_at!==(updates.opened_at || null)) || renamedOtherwise(pending, typedName, rename))) throw new Error('Réessaie la correction précédente avant de modifier sa saisie.');
       const command = pending ?? await commandForIntent('adjust_inventory', intent, { items: [{
         id, quantity: updates.quantity ?? item.quantity,
         unit: updates.unit ?? item.unit ?? item.product?.unit_type ?? '',

@@ -83,7 +83,7 @@ export function evaluateConstraints(recipe:Pick<RecipeWithIngredients,'name'|'re
     for (const allergy of profile.allergies) {
       const code=allergyAliases[norm(allergy)];
       const named=code ? foods.some(value => value.allergens.includes(code) && value.aliases.some(alias => contains(name,alias))) : contains(name,allergy);
-      if (named || (code && (food?.allergens.includes(code) || declared.includes(code)))) add('DECLARED_ALLERGY',name,'Un ingrédient ou une trace signalée est exclu par votre profil.',true);
+      if (named || (code && (food?.allergens.includes(code) || declared.includes(code)))) add('DECLARED_ALLERGY',name,'Un ingrédient ou une trace signalée est exclu par ton profil.',true);
     }
     for (const excluded of profile.excludedIngredients) if (aliasesFor(excluded).some(alias=>contains(name,alias))) add('EXCLUDED_INGREDIENT',name,'Cet ingrédient est explicitement exclu.',true);
     for (const diet of profile.diets) {
@@ -182,7 +182,7 @@ export function scoreExplicitTaste(recipe:RecipeWithIngredients,profile:Nutritio
   const cuisines=profile.cuisines.filter(term=>contains(recipe.cuisine_category ?? '',term));
   return { score:Math.max(-1,Math.min(1,(liked.length+cuisines.length)*0.4-avoided.length*0.8)),
     available:profile.likedIngredients.length+profile.avoidedIngredients.length+profile.cuisines.length>0,
-    reasons:[...liked.map(term=>`Ingrédient apprécié : ${term}.`),...cuisines.map(term=>`Cuisine appréciée : ${term}.`),...avoided.map(term=>`Ingrédient que vous préférez éviter : ${term}.`)] };
+    reasons:[...liked.map(term=>`Ingrédient apprécié : ${term}.`),...cuisines.map(term=>`Cuisine appréciée : ${term}.`),...avoided.map(term=>`Ingrédient que tu préfères éviter : ${term}.`)] };
 }
 export function scoreNutritionGoal(estimate:NutritionEstimate,profile:NutritionProfileSettings,goal?:string):number|null {
   if (estimate.coverage!==1 || !['known','estimated'].includes(estimate.status)) return null;

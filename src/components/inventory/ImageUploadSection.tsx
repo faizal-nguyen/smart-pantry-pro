@@ -135,12 +135,12 @@ export const ImageUploadSection = ({
                     }
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Tap pour ajouter une photo de votre produit
+                    Touche pour ajouter une photo de ton produit
                   </p>
                 </div>
                 {showPhotoEncouragement && (
                   <Badge variant="outline" className="border-amber-400 text-amber-700">
-                    Suggestion: Prenez une photo pour mieux identifier ce produit
+                    Suggestion: Prends une photo pour mieux identifier ce produit
                   </Badge>
                 )}
               </div>

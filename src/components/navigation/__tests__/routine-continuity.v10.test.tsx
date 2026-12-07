@@ -11,7 +11,7 @@ jest.mock('@/hooks/useDictation',()=>({...jest.requireActual('@/hooks/useDictati
   useDictation:(options:UseDictationOptions)=>{mockDictation=options;return {status:'idle',recordingMs:0,error:null,toggle:jest.fn(),cancel:mockCancel};}}));
 const page=()=> <MemoryRouter initialEntries={['/inventory']}><RoutineHeader /></MemoryRouter>;
 const reply=(id?:string,revision=4)=>({message:'Réponse fictive',conversation_id:id,memory_revision:revision});
-async function ask(text:string) {fireEvent.change(screen.getByRole('textbox',{name:'Votre question'}),{target:{value:text}});fireEvent.click(screen.getByRole('button',{name:'Demander'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Demander'})).toBeEnabled());}
+async function ask(text:string) {fireEvent.change(screen.getByRole('textbox',{name:'Ta question'}),{target:{value:text}});fireEvent.click(screen.getByRole('button',{name:'Demander'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Demander'})).toBeEnabled());}
 beforeEach(()=>{localStorage.clear();mockOwner='owner-a';mockSequence=0;mockPost.mockReset();});
 test('two questions continue one owned task conversation; new conversation is explicit',async()=>{
   mockPost.mockResolvedValue(reply('conversation-a'));render(page());fireEvent.click(screen.getByRole('button',{name:'Aide'}));
@@ -44,9 +44,9 @@ test('changing accounts never reuses the previous account conversation or reply'
 test('a dictated question is shown for review and asked with the same read-only scope',async()=>{
   mockPost.mockResolvedValue(reply('conversation-a'));render(page());fireEvent.click(screen.getByRole('button',{name:'Aide'}));
   expect(mockDictation?.owner).toBe('owner-a');
-  fireEvent.change(screen.getByRole('textbox',{name:'Votre question'}),{target:{value:'Ce lait,'}});
+  fireEvent.change(screen.getByRole('textbox',{name:'Ta question'}),{target:{value:'Ce lait,'}});
   act(()=>mockDictation?.onTranscript('il se garde combien de temps ?'));
-  expect(screen.getByRole('textbox',{name:'Votre question'})).toHaveValue('Ce lait, il se garde combien de temps ?');expect(mockPost).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox',{name:'Ta question'})).toHaveValue('Ce lait, il se garde combien de temps ?');expect(mockPost).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Demander'}));await waitFor(()=>expect(mockPost).toHaveBeenCalledTimes(1));
   expect(mockPost.mock.calls[0][0].text).toContain('Ce lait, il se garde combien de temps ?');
   expect(mockPost.mock.calls[0][0].allowedTools).toEqual(['read_inventory','read_shopping_list','search_recipes','suggest_recipes_for_context','read_user_memories','ask_clarification']);

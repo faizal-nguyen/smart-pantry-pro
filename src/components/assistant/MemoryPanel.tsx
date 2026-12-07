@@ -11,19 +11,19 @@ import { useAssistantMemories } from '@/hooks/useAssistantMemories';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import type { AssistantMemoryItem } from '@/services/assistantApi';
 
-const origins = { user_explicit: 'Votre demande', assistant_inferred: 'Proposition de l’assistant',
-  recipe_feedback: 'Votre retour sur une recette', imported: 'Import', system: 'Ancien réglage' };
+const origins = { user_explicit: 'Ta demande', assistant_inferred: 'Proposition de l’assistant',
+  recipe_feedback: 'Ton retour sur une recette', imported: 'Import', system: 'Ancien réglage' };
 const destinations = { memory: 'Souvenir', profile: 'Profil alimentaire', feedback: 'Retour recette', session: 'Ce repas' };
 const date = (value: string) => formatDate(value, 'dayMonthShortYear');
 function resultText(receipt: MemoryWriteResult): string {
   if (receipt.status === 'verification_required') return 'Résultat à vérifier. La même commande sera utilisée.';
-  if (receipt.status === 'disabled') return 'La mémoire est désactivée. Activez-la pour confirmer ou corriger un souvenir.';
+  if (receipt.status === 'disabled') return 'La mémoire est désactivée. Active-la pour confirmer ou corriger un souvenir.';
   if (receipt.status === 'not_saved') return 'Modification non enregistrée. Cette information doit être gérée dans sa destination.';
   if (receipt.status === 'awaiting_confirmation') return receipt.reason === 'profile_consent_required'
-    ? 'Confirmez d’abord l’enregistrement de votre profil alimentaire, puis cette proposition.'
-    : receipt.reason === 'open_profile' ? 'Modifiez cette information dans votre profil alimentaire.' : 'Proposition enregistrée, à confirmer.';
+    ? 'Confirme d’abord l’enregistrement de ton profil alimentaire, puis cette proposition.'
+    : receipt.reason === 'open_profile' ? 'Modifie cette information dans ton profil alimentaire.' : 'Proposition enregistrée, à confirmer.';
   if (receipt.operation === 'forget') return receipt.destination === 'profile'
-    ? 'Référence oubliée. Le réglage confirmé reste dans votre profil alimentaire.' : 'Souvenir oublié.';
+    ? 'Référence oubliée. Le réglage confirmé reste dans ton profil alimentaire.' : 'Souvenir oublié.';
   if (receipt.operation === 'reject') return 'Proposition rejetée.';
   return receipt.destination === 'profile' ? 'Profil alimentaire mis à jour.' : 'Souvenir enregistré.';
 }
@@ -64,13 +64,13 @@ export default function MemoryPanel({ presentation = 'center' }: { presentation?
   const groups = [ { label: 'À confirmer', rows: filtered.filter(candidate) }, { label: 'Souvenirs enregistrés', rows: filtered.filter(row => !candidate(row)) } ];
   const actionsDisabled = isBusy || !!pendingCommand || !!storageError || !policy;
   return <div className="space-y-4">
-    {(policyError || storageError) && <div role="alert" className="rounded-lg border p-3 text-sm"><p>{storageError ?? 'Les autorisations mémoire ne peuvent pas être relues. Vos souvenirs restent consultables.'}</p><Button variant="outline" className="mt-2 min-h-11" onClick={() => void memory.refetch()}>Relire les autorisations</Button></div>}
+    {(policyError || storageError) && <div role="alert" className="rounded-lg border p-3 text-sm"><p>{storageError ?? 'Les autorisations mémoire ne peuvent pas être relues. Tes souvenirs restent consultables.'}</p><Button variant="outline" className="mt-2 min-h-11" onClick={() => void memory.refetch()}>Relire les autorisations</Button></div>}
     {policy && !policy.memoryEnabled && <p className="text-sm text-muted-foreground">Mémoire désactivée : ces souvenirs restent consultables et supprimables. Ils ne sont pas réutilisés par l’assistant.</p>}
-    {pendingCommand && <div role="status" className="space-y-2 rounded-lg border p-3 text-sm"><p>Une modification attend sa vérification. Vérifiez-la avant d’en envoyer une autre.</p><Button variant="outline" className="min-h-11" disabled={isBusy} onClick={() => void act(memory.verifyPending)}>Vérifier puis réessayer</Button></div>}
+    {pendingCommand && <div role="status" className="space-y-2 rounded-lg border p-3 text-sm"><p>Une modification attend sa vérification. Vérifie-la avant d’en envoyer une autre.</p><Button variant="outline" className="min-h-11" disabled={isBusy} onClick={() => void act(memory.verifyPending)}>Vérifier puis réessayer</Button></div>}
     {!visibleEditor && notice?.owner === owner && notice && <p role={notice.error ? 'alert' : 'status'} className="text-sm">{notice.message}</p>}
     {memories.length > 0 && <label className="block space-y-2 text-sm"><span className="flex items-center gap-2"><Search className="h-4 w-4" aria-hidden="true" />Rechercher un souvenir</span><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Un goût, une habitude…" className="min-h-11" /></label>}
-    {memories.length === 0 && <Card><CardContent className="space-y-2 p-5"><BookOpen className="h-5 w-5" aria-hidden="true" /><h3 className="font-semibold">Pas encore de mémoire</h3><p className="text-sm text-muted-foreground">Activez la mémoire, puis dites par exemple « Souviens-toi que je préfère les plats épicés ». Vous pourrez corriger ou oublier ce qui a été retenu.</p></CardContent></Card>}
-    {memories.length > 0 && filtered.length === 0 && <p role="status" className="text-sm">Aucun souvenir chargé ne correspond à votre recherche.</p>}
+    {memories.length === 0 && <Card><CardContent className="space-y-2 p-5"><BookOpen className="h-5 w-5" aria-hidden="true" /><h3 className="font-semibold">Pas encore de mémoire</h3><p className="text-sm text-muted-foreground">Active la mémoire, puis dis par exemple « Souviens-toi que je préfère les plats épicés ». Tu pourras corriger ou oublier ce qui a été retenu.</p></CardContent></Card>}
+    {memories.length > 0 && filtered.length === 0 && <p role="status" className="text-sm">Aucun souvenir chargé ne correspond à ta recherche.</p>}
     {groups.filter(group => group.rows.length).map(group => <Card key={group.label}><CardContent className="p-4 sm:p-5"><h3 className="mb-2 font-semibold">{group.label} ({group.rows.length})</h3><div className="divide-y divide-border">
       {group.rows.map(row => {
         const fact = classifyMemoryFact(row.content, { kind: row.kind });
@@ -95,8 +95,8 @@ export default function MemoryPanel({ presentation = 'center' }: { presentation?
     </div></CardContent></Card>)}
     {memory.hasMore && <Button variant="outline" className="min-h-11" disabled={memory.isLoadingMore || isBusy} onClick={() => void memory.loadMore()}>{memory.isLoadingMore ? 'Chargement des souvenirs…' : 'Charger les souvenirs suivants'}</Button>}
     <Dialog open={!!visibleEditor} onOpenChange={open => { if (!open && !isBusy) setEditor(null); }}><DialogContent className="routine-dialog min-w-0 [&>button:last-child]:min-w-11" presentation={presentation} {...returnFocus}><DialogHeader><DialogTitle>Corriger ce souvenir</DialogTitle><DialogDescription>Le texte sera reclassé. Un changement destiné au profil attendra sa confirmation.</DialogDescription></DialogHeader>
-      {visibleEditor && <><label className="space-y-2 text-sm">Votre correction<Textarea value={visibleEditor.text} maxLength={2000} onChange={e => setEditor(previous => previous ? { ...previous, text: e.target.value } : null)} /></label>
-        {visibleEditor.conflict && <div role="alert" className="min-w-0 space-y-2 rounded-lg border p-3 text-sm"><p>Un autre appareil a changé ce souvenir. Votre texte est conservé.</p><p className="break-words">Version actuelle : {memories.find(row => row.id === visibleEditor.memory.id)?.content ?? 'Souvenir retiré'}</p><Button variant="outline" className="min-h-11 h-auto w-full whitespace-normal px-3 py-3 text-left" onClick={() => void reloadEditor()}>Relire la version actuelle et garder mon texte</Button></div>}
+      {visibleEditor && <><label className="space-y-2 text-sm">Ta correction<Textarea value={visibleEditor.text} maxLength={2000} onChange={e => setEditor(previous => previous ? { ...previous, text: e.target.value } : null)} /></label>
+        {visibleEditor.conflict && <div role="alert" className="min-w-0 space-y-2 rounded-lg border p-3 text-sm"><p>Un autre appareil a changé ce souvenir. Ton texte est conservé.</p><p className="break-words">Version actuelle : {memories.find(row => row.id === visibleEditor.memory.id)?.content ?? 'Souvenir retiré'}</p><Button variant="outline" className="min-h-11 h-auto w-full whitespace-normal px-3 py-3 text-left" onClick={() => void reloadEditor()}>Relire la version actuelle et garder mon texte</Button></div>}
         {!visibleEditor.conflict && notice?.owner === owner && notice && <p role={notice.error ? 'alert' : 'status'} className="text-sm">{notice.message}</p>}
         {pendingCommand && <Button variant="outline" className="min-h-11" disabled={isBusy} onClick={() => void act(memory.verifyPending)}>Vérifier puis réessayer</Button>}
         <Button className="min-h-11" disabled={actionsDisabled || visibleEditor.conflict || !visibleEditor.text.trim()} onClick={() => void act(() => memory.execute(visibleEditor.memory, 'correct', visibleEditor.text.trim()))}>{isBusy ? 'Vérification…' : 'Enregistrer la correction'}</Button>

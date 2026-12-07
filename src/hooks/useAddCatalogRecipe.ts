@@ -21,7 +21,7 @@ export function useAddCatalogRecipe() {
     mutationFn: async ({ catalogRecipeId, collections = [], personalNotes }: AddCatalogRecipeInput) => {
       const intent = `catalog-add:${catalogRecipeId}`;
       const { data: { session } } = await supabase.auth.getSession();
-      if (!user || session?.user.id !== user.id) throw new Error('Reconnectez-vous à ce compte pour ajouter cette recette.');
+      if (!user || session?.user.id !== user.id) throw new Error('Reconnecte-toi à ce compte pour ajouter cette recette.');
       const pending = await pendingIntent(intent);
       if (pending && pending.command_type !== 'add_catalog_recipe') throw new Error('L’ajout précédent reste à vérifier.');
       const command = pending ?? await commandForIntent('add_catalog_recipe', intent, {
@@ -30,7 +30,7 @@ export function useAddCatalogRecipe() {
       const result = await executeStockCommand(command);
       const { data, error } = await supabase.from('user_recipes').select('*, catalog_recipe:recipes_catalog(*)')
         .eq('user_id', user.id).eq('id', result.user_recipe_id!).single();
-      if (error || !data) throw error ?? new Error('L’ajout reste à vérifier. Réessayez.');
+      if (error || !data) throw error ?? new Error('L’ajout reste à vérifier. Réessaie.');
       await finishIntent(intent);
       return data;
     },

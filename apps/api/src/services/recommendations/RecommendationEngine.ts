@@ -155,9 +155,9 @@ export class RecommendationEngine {
       const latest=matching.find(item=>!!item.feedback);
       const daysAgo=latest ? Math.max(0,(now.getTime()-new Date(latest.created_at).getTime())/86400000) : Infinity;
       let feedbackScore=0;
-      if (latest?.feedback==='repeat') { feedbackScore=0.6;reasons.push({ code:'FEEDBACK',text:'Vous avez choisi « à refaire ».' }); }
-      if (latest?.feedback==='dislike') { feedbackScore=-1;reasons.push({ code:'FEEDBACK',text:'Vous avez indiqué ne pas aimer cette recette.' }); }
-      if (latest?.feedback==='too_long' && daysAgo<=30) { feedbackScore=effectiveTime ? -0.8 : -0.4;reasons.push({ code:'FEEDBACK',text:'Vous avez trouvé cette recette trop longue.' }); }
+      if (latest?.feedback==='repeat') { feedbackScore=0.6;reasons.push({ code:'FEEDBACK',text:'Tu as choisi « à refaire ».' }); }
+      if (latest?.feedback==='dislike') { feedbackScore=-1;reasons.push({ code:'FEEDBACK',text:'Tu as indiqué ne pas aimer cette recette.' }); }
+      if (latest?.feedback==='too_long' && daysAgo<=30) { feedbackScore=effectiveTime ? -0.8 : -0.4;reasons.push({ code:'FEEDBACK',text:'Tu as trouvé cette recette trop longue.' }); }
       const declaredCooks=matching.filter(i=>i.interaction_type==='cooked'&&i.metadata?.library_lifecycle===true&&i.metadata.action==='cooked').map(i=>({cooked_at:i.created_at}));
       const cooked=[...declaredCooks,...(history ?? []).filter(item=>item.adjustments?.recipe_reference ? item.adjustments.recipe_reference.id===recipe.id && item.adjustments.recipe_reference.source===recipe.source : recipe.source==='recipes' && item.recipe_id===recipe.id)].sort((a,b)=>b.cooked_at.localeCompare(a.cooked_at));
       const hasHistory=!!history?.length||!!interactions?.some(i=>i.metadata?.library_lifecycle===true&&i.metadata.action==='cooked');
@@ -169,12 +169,12 @@ export class RecommendationEngine {
       if (settings.equipment.length && !recipe.required_equipment) { unavailable.push('equipment');reasons.push({ code:'EQUIPMENT_UNKNOWN',text:'Matériel de la recette non renseigné.' }); }
       const missingEquipment=recipe.required_equipment?.filter(item=>!settings.equipment.some(value=>normalizeEquipment(value)===normalizeEquipment(item))) ?? [];
       const craving=input.craving && input.craving!=='any' && recipe.meal_style===input.craving;
-      if (craving) reasons.push({ code:'CRAVING',text:'Style du repas renseigné correspondant à votre envie.' });
+      if (craving) reasons.push({ code:'CRAVING',text:'Style du repas renseigné correspondant à ton envie.' });
       const effort=settings.skill && recipe.difficulty ? clamp(1-Math.max(0,recipe.difficulty-(settings.skill==='beginner' ? 2 : settings.skill==='intermediate' ? 4 : 5))/3) : 0;
       if (!settings.skill || !recipe.difficulty) unavailable.push('skill');
       if (input.mealType && !recipe.meal_type) unavailable.push('meal_type');
       const mealFit=input.mealType && recipe.meal_type ? mealKey(recipe.meal_type)===mealKey(input.mealType) || (mealKey(recipe.meal_type)==='diner' && input.mealType==='dinner') || (mealKey(recipe.meal_type)==='dejeuner' && input.mealType==='lunch') ? 1 : 0 : 0;
-      if (interactions===null) { unavailable.push('feedback');availability.uncertainties.push('Vos retours précédents ne peuvent pas être vérifiés.'); }
+      if (interactions===null) { unavailable.push('feedback');availability.uncertainties.push('Tes retours précédents ne peuvent pas être vérifiés.'); }
       const vegetables=vegetableCriterion(recipe);
       if (settings.goals.includes('vegetables')) reasons.push({ code:'KNOWN_VEGETABLES',text:vegetables.names.length ? `Contient ${vegetables.names.length} légume(s) identifié(s) dans les ingrédients : ${vegetables.names.join(', ')}.` : 'Aucun légume identifié dans la liste connue ; aucun apport végétal inventé.' });
       const parts:RecommendationScoreParts={ cookability:stockScore,expiryUrgency:expiry,preferenceMatch:Math.max(-1,Math.min(1,taste.score+rememberedTaste.score+feedbackScore)),timeFit:minutes===null ? 0 : effectiveTime ? clamp(1-minutes/(effectiveTime*2)) : clamp(1-minutes/180),novelty,nutritionFit,effortFit:effort,missingPenalty:threshold>0 ? Math.min(1,gaps.length/threshold) : gaps.length ? 1 : 0 };
@@ -213,7 +213,7 @@ export class RecommendationEngine {
       }
       if (interactions===null || constraints.status==='verify' || (hardTime && minutes===null) || missingEquipment.length || (latest?.feedback==='not_today' && daysAgo<1)) {
         if (missingEquipment.length) view.availability.uncertainties.push(`Matériel manquant : ${missingEquipment.join(', ')}.`);
-        if (latest?.feedback==='not_today' && daysAgo<1) view.reason_codes.push({ code:'FEEDBACK',text:'Vous avez choisi « pas aujourd’hui » ; suggestion suspendue pendant 24 h.' });
+        if (latest?.feedback==='not_today' && daysAgo<1) view.reason_codes.push({ code:'FEEDBACK',text:'Tu as choisi « pas aujourd’hui » ; suggestion suspendue pendant 24 h.' });
         verify.push(view);continue;
       }
       if (!essential.length || availability.status==='verify') { verify.push(view);continue; }

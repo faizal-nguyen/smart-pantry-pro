@@ -48,7 +48,7 @@ test('a lost reply is checked before the same command is sent again; the loss is
   mockLostStockReply=true;
   await expect(confirmDiscard(A)).rejects.toThrow('Réseau');
   expect(readDiscardDraft(A)?.command?.command_id).toBe(ID);
-  expect(()=>editDiscard(A,{ quantity:'1',reason:'other',notes:'',cost:'' })).toThrow('Vérifiez');
+  expect(()=>editDiscard(A,{ quantity:'1',reason:'other',notes:'',cost:'' })).toThrow('Vérifie');
   await expect(confirmDiscard(A)).resolves.toEqual({ commandId:ID });
   expect(getStockCommandResult).toHaveBeenCalledWith(ID,A);
   expect(debits).toBe(1);expect(mockInsert).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ test('a declaration begun before E8 is finished by its former path: stock debite
 });
 
 test('account changes, receipt read failures and local storage refusal prevent an additional write',async()=>{
-  mockOwner=B;await expect(confirmDiscard(A)).rejects.toThrow('Reconnectez');expect(debits).toBe(0);
+  mockOwner=B;await expect(confirmDiscard(A)).rejects.toThrow('Reconnecte-toi');expect(debits).toBe(0);
   mockOwner=A;mockLostStockReply=true;await expect(confirmDiscard(A)).rejects.toThrow();
   jest.mocked(getStockCommandResult).mockRejectedValueOnce(new ApiError('Indisponible',{ status:503,code:'MIGRATION_REQUIRED' }));
   await expect(confirmDiscard(A)).rejects.toThrow('Indisponible');expect(debits).toBe(1);
@@ -113,7 +113,7 @@ test('another product cannot replace an unresolved declaration, and an invalid a
 test('a lot gone when a conflict is read again: the declaration waits no more and can be abandoned',async()=>{
   jest.mocked(executeStockCommand).mockRejectedValueOnce(new ApiError('Conflit',{ status:409,code:'CONFLICT' }));
   mockLot=null;
-  await expect(confirmDiscard(A)).rejects.toThrow('Ce lot n’est plus dans votre stock');
+  await expect(confirmDiscard(A)).rejects.toThrow('Ce lot n’est plus dans ton stock');
   expect(readDiscardDraft(A)?.command).toBeNull();
   expect(()=>abandonDiscardDraft(A)).not.toThrow();
   expect(readDiscardDraft(A)).toBeNull();

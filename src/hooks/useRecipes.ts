@@ -236,7 +236,7 @@ export const useRecipes = () => {
     try {
       const recipe = await fetchUnifiedRecipe(id, source);
       const { data: { user } } = await supabase.auth.getUser();
-      if (!recipe || !user || recipe.user_id !== user.id || recipe.source === 'recipes_catalog') throw new Error('Cette recette ne peut pas être supprimée de votre bibliothèque.');
+      if (!recipe || !user || recipe.user_id !== user.id || recipe.source === 'recipes_catalog') throw new Error('Cette recette ne peut pas être supprimée de ta bibliothèque.');
       const { data, error } = await supabase.from(recipe.source === 'user_recipes' ? 'user_recipes' : 'recipes')
         .delete().eq('user_id',user.id).eq('id',id).select('id');
       if (error || data?.length !== 1) throw error ?? new Error('Suppression non confirmée.');

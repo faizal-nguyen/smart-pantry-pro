@@ -6,7 +6,7 @@ export const ONBOARDING_STEPS: OnboardingStepData[] = [
     type: 'splash',
     index: 0,
     content: {
-      title: "Bienvenue dans votre cuisine intelligente",
+      title: "Bienvenue dans ta cuisine intelligente",
       subtitle: "Réduisons le gaspillage ensemble",
       animation: 'lottie-kitchen',
       icon: '🍳'
@@ -44,7 +44,7 @@ export const ONBOARDING_STEPS: OnboardingStepData[] = [
     id: 'cooking-level',
     type: 'slider',
     index: 3,
-    question: "Quel est votre niveau en cuisine ?",
+    question: "Quel est ton niveau en cuisine ?",
     range: {
       min: { label: 'Débutant', emoji: '🍳' },
       mid: { label: 'Intermédiaire', emoji: '👨‍🍳' },
@@ -55,7 +55,7 @@ export const ONBOARDING_STEPS: OnboardingStepData[] = [
     id: 'goals',
     type: 'priority-ranking',
     index: 4,
-    question: "Qu'est-ce qui compte le plus pour vous ?",
+    question: "Qu'est-ce qui compte le plus pour toi ?",
     items: [
       'Réduire le gaspillage',
       'Économiser de l\'argent',
@@ -68,8 +68,8 @@ export const ONBOARDING_STEPS: OnboardingStepData[] = [
     id: 'initial-inventory',
     type: 'quick-scan',
     index: 5,
-    title: "Commençons par votre frigo",
-    subtitle: "Prenez une photo ou scannez quelques produits",
+    title: "Commençons par ton frigo",
+    subtitle: "Prends une photo ou scanne quelques produits",
     skipable: true
   }
 ];

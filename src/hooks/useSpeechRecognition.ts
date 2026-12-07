@@ -95,7 +95,7 @@ export const useSpeechRecognition = (
       let errorMessage = 'Erreur de reconnaissance vocale';
       switch (event.error) {
         case 'no-speech':
-          errorMessage = 'Aucune parole détectée. Réessayez.';
+          errorMessage = 'Aucune parole détectée. Réessaie.';
           break;
         case 'audio-capture':
           errorMessage = 'Problème avec le microphone.';
@@ -126,7 +126,7 @@ export const useSpeechRecognition = (
   const startListening = useCallback(() => {
     if (!isSupported) {
       toast.error("Non supporté", {
-        description: "La reconnaissance vocale n'est pas supportée par votre navigateur.",
+        description: "La reconnaissance vocale n'est pas supportée par ton navigateur.",
       });
       return;
     }

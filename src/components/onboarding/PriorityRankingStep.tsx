@@ -64,7 +64,7 @@ const PriorityRankingStep: React.FC<PriorityRankingStepProps> = ({
         transition={{ delay: 0.3, duration: 0.6 }}
         className="text-gray-600 dark:text-gray-300 text-center"
       >
-        Glissez-déposez pour organiser par ordre de priorité
+        Glisse-dépose pour organiser par ordre de priorité
       </motion.p>
 
       {/* Ranked Items */}
@@ -76,7 +76,7 @@ const PriorityRankingStep: React.FC<PriorityRankingStepProps> = ({
           className="space-y-3"
         >
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-            Vos priorités (par ordre d'importance)
+            Tes priorités (par ordre d'importance)
           </h3>
           
           <Reorder.Group
@@ -133,7 +133,7 @@ const PriorityRankingStep: React.FC<PriorityRankingStepProps> = ({
           className="space-y-3"
         >
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-            {ranked.length > 0 ? 'Autres options' : 'Cliquez pour ajouter à vos priorités'}
+            {ranked.length > 0 ? 'Autres options' : 'Touche pour ajouter à tes priorités'}
           </h3>
           
           <div className="grid gap-2">

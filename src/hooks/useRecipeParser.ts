@@ -76,13 +76,13 @@ export const useRecipeParser = () => {
       
       if (err instanceof Error) {
         if (err.name === 'AbortError') {
-          errorMessage = 'L\'extraction prend plus de temps que prévu. Veuillez patienter ou réessayer avec une URL différente.';
+          errorMessage = 'L\'extraction prend plus de temps que prévu. Patiente ou réessaie avec une URL différente.';
         } else if (err.message.includes('signal timed out')) {
           errorMessage = 'Temps d\'extraction dépassé (60s). La recette est peut-être trop complexe ou le site est lent.';
         } else if (err.message.includes('Failed to fetch')) {
-          errorMessage = 'Erreur de connexion. Vérifiez votre connexion internet.';
+          errorMessage = 'Erreur de connexion. Vérifie ta connexion internet.';
         } else if (err.message.includes('CORS')) {
-          errorMessage = 'Erreur de configuration. Rechargez la page et réessayez.';
+          errorMessage = 'Erreur de configuration. Recharge la page et réessaie.';
         } else {
           errorMessage = err.message;
         }

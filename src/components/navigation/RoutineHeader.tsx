@@ -67,7 +67,7 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
         session:result.conversation_id ? [] : [...(keepsSessionTurns(current.revision, result) ? current.session : []),
           { role:'user',content:question.slice(0,500) },{ role:'assistant',content:result.message.slice(0,500) }].slice(-8) as AssistantSessionMessage[] });
     } catch (failure) {
-      if (active.current === key) setState({ ...current,busy:false,error:failure instanceof Error ? failure.message : 'Aide indisponible. Votre question reste conservée.' });
+      if (active.current === key) setState({ ...current,busy:false,error:failure instanceof Error ? failure.message : 'Aide indisponible. Ta question reste conservée.' });
     }
   };
   const startNew = () => {
@@ -109,9 +109,9 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
       </div>
       </div>
     </header>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="routine-dialog" presentation="sheet" onCloseAutoFocus={event=>{const trigger=isHome ? profileTrigger.current:helpTrigger.current;if(trigger?.isConnected){event.preventDefault();trigger.focus();}}}><DialogHeader><DialogTitle>Aide pour cette tâche</DialogTitle><DialogDescription>{recipe ? 'Cette recette accompagne votre question.' : product ? 'Ce lot accompagne votre question.' : 'Votre question sera accompagnée de la page ouverte.'} Vous pouvez poursuivre cet échange.</DialogDescription></DialogHeader>
-      <label className="space-y-2">Votre question<Textarea value={question} disabled={dictating} onChange={e => editQuestion(e.target.value)} placeholder="Par quoi remplacer cet ingrédient ?" /></label>
-      <div className="flex items-center gap-2"><DictationMicButton dictation={dictation} disabled={current.busy || !!storageError || !!handleError} /><DictationStatusLine dictation={dictation} className="flex-1" />{dictation.status === 'idle' && <span className="text-sm text-muted-foreground">Dictez, relisez, puis demandez.</span>}</div>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="routine-dialog" presentation="sheet" onCloseAutoFocus={event=>{const trigger=isHome ? profileTrigger.current:helpTrigger.current;if(trigger?.isConnected){event.preventDefault();trigger.focus();}}}><DialogHeader><DialogTitle>Aide pour cette tâche</DialogTitle><DialogDescription>{recipe ? 'Cette recette accompagne ta question.' : product ? 'Ce lot accompagne ta question.' : 'Ta question sera accompagnée de la page ouverte.'} Tu peux poursuivre cet échange.</DialogDescription></DialogHeader>
+      <label className="space-y-2">Ta question<Textarea value={question} disabled={dictating} onChange={e => editQuestion(e.target.value)} placeholder="Par quoi remplacer cet ingrédient ?" /></label>
+      <div className="flex items-center gap-2"><DictationMicButton dictation={dictation} disabled={current.busy || !!storageError || !!handleError} /><DictationStatusLine dictation={dictation} className="flex-1" />{dictation.status === 'idle' && <span className="text-sm text-muted-foreground">Dicte, relis, puis demande.</span>}</div>
       {(current.error || storageError || handleError) && <p role="alert" className="text-destructive">{current.error || storageError || handleError}</p>}
       <Button className="min-h-11" disabled={current.busy || dictating || !question.trim() || !!storageError || !!handleError} onClick={() => void ask()}>{current.busy ? 'Recherche…' : 'Demander'}</Button>
       {current.answer && <p role="status" className="whitespace-pre-wrap text-sm">{current.answer}</p>}

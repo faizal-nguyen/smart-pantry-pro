@@ -209,7 +209,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
           setInstructions(draft.instructions ?? ''); setImageUrl(draft.image_url ?? '');
           setTags(draft.tags ?? []); if (Array.isArray(draft.ingredients)) setIngredients(draft.ingredients);
         }
-      } catch { setSaveError('Le brouillon sauvegardé est illisible. Vérifiez les champs avant de réessayer.'); }
+      } catch { setSaveError('Le brouillon sauvegardé est illisible. Vérifie les champs avant de réessayer.'); }
     }
     setDraftReady(true);
     void restorePendingSave().catch(() => undefined);
@@ -224,7 +224,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
         prep_time: prepTime, cook_time: cookTime, servings, difficulty, instructions,
         image_url: imageUrl, tags, ingredients,
       }));
-    } catch { setSaveError('Le brouillon ne peut pas être conservé sur cet appareil. Gardez ce formulaire ouvert en cas d’erreur.'); }
+    } catch { setSaveError('Le brouillon ne peut pas être conservé sur cet appareil. Garde ce formulaire ouvert en cas d’erreur.'); }
   }, [draftReady, user?.id, open, recipeName, description, cuisineCategory, mealType, prepTime, cookTime, servings, difficulty, instructions, imageUrl, tags, ingredients]);
 
   const resetForm = () => {
@@ -284,7 +284,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
     setUrlError(null);
     
     if (!recipeUrl.trim()) {
-      setUrlError("Veuillez entrer une URL de recette");
+      setUrlError("Entre l’adresse d’une recette");
       return;
     }
 
@@ -340,13 +340,13 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
       
       // Afficher des suggestions pour résoudre le problème
       if (errorMessage.includes('404') || errorMessage.includes('not found')) {
-        setUrlError("URL introuvable. Vérifiez que le lien est correct.");
+        setUrlError("URL introuvable. Vérifie que le lien est correct.");
       } else if (errorMessage.includes('timeout')) {
         setUrlError("Délai d'attente dépassé. Le site est peut-être lent ou indisponible.");
       } else if (errorMessage.includes('HTTP')) {
-        setUrlError("Erreur de connexion au site. Réessayez dans quelques instants.");
+        setUrlError("Erreur de connexion au site. Réessaie dans quelques instants.");
       } else {
-        setUrlError(`Erreur: ${errorMessage}. Essayez de copier-coller le texte manuellement.`);
+        setUrlError(`Erreur: ${errorMessage}. Essaie de copier-coller le texte manuellement.`);
       }
     }
   };
@@ -419,25 +419,25 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
   const handleSubmit = async () => {
     if (!recipeName.trim()) {
       toast.error("Nom manquant", {
-        description: "Veuillez entrer un nom pour la recette",
+        description: "Donne un nom à la recette",
       });
       return;
     }
 
     if (ingredients.filter(ing => ing.name.trim()).length === 0) {
       toast.error("Ingrédients manquants", {
-        description: "Veuillez ajouter au moins un ingrédient",
+        description: "Ajoute au moins un ingrédient",
       });
       return;
     }
 
     if (loading) return;
-    if (!instructions.trim()) { setSaveError('Ajoutez les instructions de préparation.'); return; }
+    if (!instructions.trim()) { setSaveError('Ajoute les instructions de préparation.'); return; }
     if (![prepTime, cookTime].every(value => value.trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 10080)) {
       setSaveError('Les temps doivent être des nombres entiers de minutes entre 0 et 10080.'); return;
     }
-    if (!Number.isInteger(Number(servings)) || Number(servings) < 1 || Number(servings) > 100) { setSaveError('Choisissez un nombre entier de portions entre 1 et 100.'); return; }
-    if (ingredients.some(ingredient => ingredient.name.trim() && (!Number.isFinite(ingredient.quantity) || ingredient.quantity < 0))) { setSaveError('Corrigez les quantités d’ingrédients négatives ou invalides.'); return; }
+    if (!Number.isInteger(Number(servings)) || Number(servings) < 1 || Number(servings) > 100) { setSaveError('Choisis un nombre entier de portions entre 1 et 100.'); return; }
+    if (ingredients.some(ingredient => ingredient.name.trim() && (!Number.isFinite(ingredient.quantity) || ingredient.quantity < 0))) { setSaveError('Corrige les quantités d’ingrédients négatives ou invalides.'); return; }
     setSaveError(null);
     setLoading(true);
     try {
@@ -469,11 +469,11 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
       resetForm();
       
       toast("Recette ajoutée !", {
-        description: `${recipeName} a été ajoutée à votre collection`,
+        description: `${recipeName} a été ajoutée à ta collection`,
       });
       
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Impossible de sauvegarder. Votre saisie est conservée.';
+      const message = error instanceof Error ? error.message : 'Impossible de sauvegarder. Ta saisie est conservée.';
       setSaveError(message);
       await restorePendingSave().catch(() => undefined);
       toast.error("Sauvegarde non confirmée", {
@@ -494,7 +494,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
           </DialogTitle>
         </DialogHeader>
         
-        {saveError && <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{saveError} Votre saisie est conservée. Réessayez après correction ou reconnexion.</p>}
+        {saveError && <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{saveError} Ta saisie est conservée. Réessaie après correction ou reconnexion.</p>}
         {pendingSave && <div role="status" className="rounded-md border p-3 text-sm">
           <p>Cette sauvegarde attend confirmation. La saisie reste conservée pendant la vérification.</p>
           <Button className="mt-2" disabled={loading} onClick={handleSubmit}>{loading ? 'Vérification…' : 'Vérifier la sauvegarde'}</Button>
@@ -711,7 +711,7 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
               <div>
                 <h3 className="font-semibold text-lg">Dictée de Recette</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Dictez votre recette avec ingrédients, quantités et instructions
+                  Dicte ta recette avec ingrédients, quantités et instructions
                 </p>
               </div>
               
@@ -725,8 +725,8 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
               </Button>
               
               <div className="text-xs text-muted-foreground">
-                <p>• Parlez clairement et distinctement</p>
-                <p>• Mentionnez les quantités et unités</p>
+                <p>• Parle clairement et distinctement</p>
+                <p>• Mentionne les quantités et unités</p>
                 <p>• Le système reconnaît le vocabulaire culinaire français</p>
               </div>
             </div>

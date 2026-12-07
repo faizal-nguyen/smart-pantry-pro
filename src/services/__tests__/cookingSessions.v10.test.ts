@@ -34,7 +34,7 @@ test('a lost reply freezes the same command; reload checks the receipt without s
   jest.mocked(executeStockCommand).mockRejectedValueOnce(new Error('Réseau coupé'));
   await expect(confirmCookingSession(A,session.id,preview)).rejects.toThrow('Réseau coupé');
   expect(readCookingSessions(A)[0].state).toBe('pending');
-  expect(()=>patchCookingSession(A,session.id,{ servings:2 })).toThrow('Vérifiez');
+  expect(()=>patchCookingSession(A,session.id,{ servings:2 })).toThrow('Vérifie');
   jest.mocked(getStockCommandResult).mockResolvedValueOnce(confirmed);
   expect(await recoverCookingConfirmation(A,session.id)).toMatchObject({ state:'done',journal_id:'journal' });
   await confirmCookingSession(A,session.id);
@@ -66,7 +66,7 @@ test('a rolled-back conflict unlocks corrections; auth expiry keeps the original
   await expect(confirmCookingSession(A,session.id,preview)).rejects.toThrow();
   expect(readCookingSessions(A)[0].state).toBe('pending');
   mockOwner=B;
-  await expect(confirmCookingSession(A,session.id)).rejects.toThrow('Reconnectez');
+  await expect(confirmCookingSession(A,session.id)).rejects.toThrow('Reconnecte-toi');
   expect(readCookingSessions(B)).toEqual([]);
 });
 test('a rate-limited confirmation stays pending and is checked by its receipt before any resend',async()=>{
@@ -219,7 +219,7 @@ describe('timers',()=>{
     expect(readCookingSessions(A)[0].state).toBe('pending');
     expect(()=>patchCookingSession(A,session.id,{ timers:[createTimer({ id:T,step:0,durationMs:1000,now:0 })] })).not.toThrow();
     expect(readCookingSessions(A)[0].timers).toHaveLength(1);
-    expect(()=>patchCookingSession(A,session.id,{ adjustments:[] })).toThrow('Vérifiez la confirmation envoyée');
+    expect(()=>patchCookingSession(A,session.id,{ adjustments:[] })).toThrow('Vérifie la confirmation envoyée');
   });
   test('a refused confirmation keeps a timer acknowledged while it was sent',async()=>{
     patchCookingSession(A,session.id,{ timers:[createTimer({ id:T,step:0,durationMs:1000,now:0 })] });
