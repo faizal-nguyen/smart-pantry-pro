@@ -84,7 +84,7 @@ export default function KitchenDashboard() {
       cookings={checks.length ? checks.map(item => <CookingCheck key={item.id} id={item.id} name={item.name} started={cookingStarted(item.created_at,now)} abandoned={item.id===abandoned?.id} onAbandon={() => abandon(item.id)} onUndo={undoAbandon} />) : undefined} />
     <LazyFold heading summary="Mieux manger aujourd’hui"><DailyFoodGuidance now={now} heading={false} /></LazyFold>
     {intro && !['done','skipped'].includes(intro) && <details className="kitchen-onboarding"><summary>Prendre tes repères</summary><div><p className="text-sm text-muted-foreground">Ajoute quelques ingrédients, puis choisis un repas. Ton profil peut attendre.</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" onClick={()=>setAdd(true)}>Ajouter des ingrédients</Button><Button variant="outline" className="min-h-11" asChild><Link to="/kitchen/recipes">Choisir une recette</Link></Button><Button variant="ghost" className="min-h-11" disabled={saving} onClick={()=>void advance('skipped')}>Passer l’introduction</Button><Button variant="ghost" className="min-h-11" disabled={saving} onClick={()=>void advance('done')}>J’ai pris mes repères</Button></div></div></details>}
-    <MealContextSheet value={context} onChange={setContext} open={mealOpen} onOpenChange={setMealOpen} opener={mealOpener} fallbackFocus={tonightRegion} />
+    <MealContextSheet value={context} onChange={setContext} open={mealOpen} onOpenChange={setMealOpen} opener={mealOpener} fallbackFocus={tonightRegion} defaults={mealDefaults} />
     <QuickStockDialog firstUse presentation="sheet" open={add} onOpenChange={setAdd} onSaved={() => { void advance('recipe'); void stock.refetch(); setAdd(false); }} />
   </div>;
 }

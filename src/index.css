@@ -694,6 +694,59 @@
   [role="dialog"][data-presentation="sheet"][data-settling] { transition: none; }
 }
 
+/* Sheets 2026-12-07: an iOS sheet that edits something carries « Annuler / OK » in a bar at its top,
+   the title centred between them, in place of the round close button. */
+.sheet-nav-header { gap: .5rem; text-align: start; }
+.sheet-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .5rem; margin-inline: -.5rem; }
+/* Like iOS bars, the bar's text grows with the setting only up to a point, so the three still fit. */
+.sheet-nav-action { justify-self: start; min-height: 44px; padding-inline: .5rem; font-size: min(calc(var(--type-base) + 1px), 1.1875rem); font-weight: 400; color: oklch(var(--primary)); }
+.sheet-nav-action:hover { background-color: oklch(var(--primary) / .08); color: oklch(var(--primary)); }
+.sheet-nav-confirm { justify-self: end; font-weight: 600; }
+.sheet-nav-title { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: min(calc(var(--type-base) + 1px), 1.1875rem); line-height: 1.3; }
+@media (max-width: 899px) {
+  /* The bar takes the place of the round button: the grabber's room above it is enough. */
+  [role="dialog"][data-presentation="sheet"]:has(> .sheet-nav-header) { padding-top: 1.75rem; }
+  [role="dialog"][data-presentation="sheet"]:has(> .sheet-nav-header) > .sheet-grabber { margin: -1.75rem 0 calc(1.75rem - 24px); top: -1.75rem; }
+}
+
+/* Sheets 2026-12-07: iOS segmented control (segmented-control.tsx). The selected segment is a raised
+   thumb that slides under the labels; 40 px segments in a 2 px track keep a 44 px target. */
+.segmented { min-width: 0; margin: 0; padding: 0; border: 0; }
+.segmented-legend { margin-bottom: .25rem; padding: 0; font-size: calc(var(--type-base) - 2px); line-height: 1.4286; }
+.segmented-body { container-type: inline-size; }
+.segmented-track { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 2px; border-radius: 9px; background: oklch(var(--foreground) / .07); }
+.segmented-thumb {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--segments));
+  transform: translateX(calc(var(--index) * 100%)); border-radius: 7px; background: oklch(var(--background));
+  box-shadow: 0 3px 8px oklch(0% 0 0 / .12), 0 3px 1px oklch(0% 0 0 / .04);
+  transition: transform .3s cubic-bezier(.32, .72, 0, 1);
+}
+.dark .segmented-thumb { background: oklch(var(--foreground) / .2); box-shadow: none; }
+.segmented-option { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 40px; padding: .25rem .5rem; border-radius: 7px; text-align: center; font-size: calc(var(--type-base) - 2px); line-height: 1.25; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.segmented-option:has(input:checked) { font-weight: 600; }
+.segmented-option:has(input:focus-visible) { outline: 2px solid oklch(var(--ring)); outline-offset: 1px; }
+/* Large text: three labels of up to nine letters need about 15em side by side; below, they stack. */
+@container (max-width: 15em) {
+  .segmented-track { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
+  .segmented-thumb { right: 2px; bottom: auto; width: auto; height: calc((100% - 4px) / var(--segments)); transform: translateY(calc(var(--index) * 100%)); }
+  .segmented-option { justify-content: flex-start; padding-inline: .75rem; text-align: start; }
+}
+
+/* Sheets 2026-12-07: iOS stepper (stepper.tsx), − and + in one pill beside the count. */
+.stepper { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+/* With large text the count needs the whole row: − and + then go below it. */
+.stepper-text { flex: 1 1 9.5em; min-width: 0; }
+.stepper-label { display: block; font-size: calc(var(--type-base) - 2px); line-height: 1.4286; }
+.stepper-value { display: block; font-size: var(--type-base); line-height: 1.5; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stepper-control { display: inline-flex; flex: none; align-items: center; border-radius: 9px; background: oklch(var(--foreground) / .07); }
+.stepper-button { display: flex; align-items: center; justify-content: center; width: 48px; min-height: 44px; border-radius: 9px; color: oklch(var(--foreground)); -webkit-tap-highlight-color: transparent; }
+.stepper-button > svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.stepper-button:active:not(:disabled) { background: oklch(var(--foreground) / .1); }
+.stepper-button:disabled { color: oklch(var(--foreground) / .28); cursor: default; }
+.stepper-button:focus-visible { outline: 2px solid oklch(var(--ring)); outline-offset: 1px; }
+.stepper-divider { width: 1px; height: 18px; background: oklch(var(--foreground) / .15); }
+@media (prefers-reduced-motion: reduce) { .segmented-thumb { transition: none; } }
+
 /* Two executable culinary layouts, shared data and interactions. */
 @layer components {
   .culinary-title { @apply text-2xl md:text-3xl font-semibold tracking-tight leading-tight break-words; }
