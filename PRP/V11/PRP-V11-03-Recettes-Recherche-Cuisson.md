@@ -251,7 +251,7 @@ Chaque étape est livrable seule ; son retrait ne casse pas les précédentes.
 | Étape | Livrable | Condition de démarrage |
 | --- | --- | --- |
 | E0 — Référence | Réalisée le 7 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E0.md)), sans migration. État du disque revalidé (modifications locales du moteur commitées ou écartées par l'utilisateur) ; nombre de recettes par origine dont publiques d'autres comptes ; couverture des facettes, de `search_vector`, des durées et difficultés, provenance des valeurs `0` et `3` ; schéma actif et contenu des deux modèles de collections et des notes ; comptage des favoris dus à la seule règle `personal_rating >= 4` et des `recipes.is_favorite` ; coût d'évaluation en lot, taille de réponse et latence p95, avec seuils retenus ; inventaire des appelants des hooks et routes, y compris consommateurs externes de l'API | Accès à l'environnement de test |
-| E1 — Recherche | Schéma partagé (champs E1), lecture serveur paginée sur le périmètre RLS, dédoublonnage, titre + ingrédients + tags, filtre `ingredient` à deux formes, délai de frappe ; lectures de l'écran migrées | D1 tranchée sur les mesures E0 |
+| E1 — Recherche | Schéma partagé (champs E1), lecture serveur paginée sur le périmètre RLS, dédoublonnage, titre + ingrédients + tags, filtre `ingredient` à deux formes, délai de frappe ; lectures de l'écran migrées. Réalisée le 7 décembre 2026 en trois PR ([compte rendu](../../docs/implementations/V11-03-E1.md)), sans migration ; délai de frappe et lectures de la base à confirmer sur l'iPhone et la production | D1 tranchée sur les mesures E0 |
 | E2 — Filtres | Feuille de filtres, puces, compteur, recettes masquées annoncées, régime par le moteur, URL | E1 |
 | E3 — Stock et tri | Projection de disponibilité, badge, tris hors historique, `stock_state`, curseur versionné ; tris d'historique et `history_state` reportés le 7 décembre 2026 | E1 ; D2, D3, D12 |
 | E4 — Favoris, collections, note | Commandes SQL, reprise rejouable et proposition de conversion des favoris, quota serveur, note et notes après cuisson, note comme signal de goût, export et effacement ; retrait des écritures directes une fois les clients migrés | Schéma E0 ; D5 à D7 |
@@ -280,11 +280,11 @@ Tests à écrire d'abord, selon les conventions du dépôt (`*.v10.test.tsx` cô
 Critères de sortie :
 
 - [x] E0 : rapport d'inventaire et mesures joints, seuils de complétude, de taille et de latence p95 fixés ; point de départ du moteur établi (#126) ; seuils confirmés par l'utilisateur le 7 décembre 2026.
-- [ ] Aucune recette accessible dans la bibliothèque actuelle ne disparaît du résultat, sur le jeu d'essai E0.
-- [ ] Sur ce jeu d'essai, une recherche sans accents et par ingrédient rend la liste dédoublonnée attendue, pour chacune des trois origines.
+- [ ] Aucune recette accessible dans la bibliothèque actuelle ne disparaît du résultat, sur le jeu d'essai E0. Réalisé par E1 et testé sur données fictives ; à valider sur la production.
+- [ ] Sur ce jeu d'essai, une recherche sans accents et par ingrédient rend la liste dédoublonnée attendue, pour chacune des trois origines. Réalisé par E1 et testé sur données fictives ; à valider sur la production.
 - [ ] Chaque facette active est visible en puce, retirable, et présente dans l'URL.
 - [ ] Aucune carte n'affiche « Tout en stock » quand une quantité ou une unité d'un essentiel n'est pas établie.
-- [ ] L'ouverture de la bibliothèque ne fait aucune requête par carte, mesurée pour l'écran entier.
+- [ ] L'ouverture de la bibliothèque ne fait aucune requête par carte, mesurée pour l'écran entier. Réalisé par E1 et mesuré sur le banc fictif ; à valider dans Chrome sur la production.
 - [ ] Le filtre Favoris ne dépend plus d'une note que personne ne peut saisir, et aucun favori visible n'a disparu sans proposition.
 - [ ] Favoris, notes et collections ne s'écrivent que par commande vérifiée en base ; ils se relisent après reconnexion et restent privés au compte.
 - [ ] L'écran reste allumé en cuisine quand la plateforme l'autorise, et l'application le dit quand elle ne le peut pas. Réalisé par E5 ; à valider sur l'iPhone.
