@@ -34,10 +34,22 @@ jest.mock('@/services/shareCaptures', () => ({ readShareCapture: () => share }))
 jest.mock('@/services/cookingSessions', () => ({ CookingSessionSchema: { safeParse: () => ({ success: false }) } }));
 jest.mock('@/components/recipes/PersonalizedRecipeSuggestions', () => ({ __esModule: true, default: ({ featured }: { featured?: boolean }) => <div data-testid="suggestions">{featured ? 'Suggestion mise en avant' : 'Liste des suggestions'}</div> }));
 jest.mock('@/components/recipes/DailyFoodGuidance', () => ({ __esModule: true, default: ({ heading }: { heading?: boolean }) => <div>Contenu du conseil {heading === false ? 'sans titre' : 'avec titre'}</div> }));
-jest.mock('@/components/recipes/MealContextPanel', () => ({ __esModule: true, default: ({ value, onChange }: { value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void }) => <>
-  <button onClick={() => onChange({ ...value, occasion: 'lunch' })}>Régler sur midi</button>
-  <button onClick={() => onChange({ ...value, occasion: 'snack' })}>Régler sur la pause</button>
-</> }));
+let mockSheetMounts = 0;
+// The line of the meal settings moves with the ideas it changes; its sheet stays at one place.
+jest.mock('@/components/recipes/MealContextPanel', () => {
+  const { forwardRef, useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    __esModule: true,
+    MealContextPrompt: forwardRef<HTMLButtonElement>(function Prompt(_props, ref) { return <button ref={ref}>Réglage du repas</button>; }),
+    MealContextSheet: function Sheet({ value, onChange }: { value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void }) {
+      useEffect(() => { mockSheetMounts += 1; }, []);
+      return <>
+        <button onClick={() => onChange({ ...value, occasion: 'lunch' })}>Régler sur midi</button>
+        <button onClick={() => onChange({ ...value, occasion: 'snack' })}>Régler sur la pause</button>
+      </>;
+    },
+  };
+});
 jest.mock('@/components/inventory/QuickStockDialog', () => ({ __esModule: true, default: () => null }));
 jest.mock('@smart/shared', () => ({ ...jest.requireActual('@smart/shared'), produceReview: (lot: { id: string }) => (lot.id.startsWith('produce') ? { days: 4, interval: 3 } : null) }));
 
@@ -54,6 +66,7 @@ const toggle = (summary: string) => {
   fireEvent(fold, new Event('toggle'));
 };
 const renderHome = () => render(<MemoryRouter><KitchenDashboard /></MemoryRouter>);
+const keepMeal = (value: Record<string, string>) => localStorage.setItem(`v10-routine:${OWNER}:meal-context`, JSON.stringify({ day: '2026-11-25', value: { minutes: '', query: '', occasion: 'dinner', servings: '', craving: 'any', ...value } }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -67,6 +80,62 @@ beforeEach(() => {
   share = null;
   nowValue = new Date('2026-11-25T10:00:00+01:00');
   jest.clearAllMocks();
+});
+
+describe('home: the meal settings', () => {
+  test('without a planned meal, they sit right above the suggestion they change, before the folded advice', () => {
+    renderHome();
+    const settings = screen.getByRole('button', { name: 'Réglage du repas' });
+    expect(settings.compareDocumentPosition(tonight()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(settings.compareDocumentPosition(screen.getByText('Mieux manger aujourd’hui')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('under a planned meal, they head « Autres idées », never stated above the planned portions', () => {
+    planned(entry('dinner', 2, 'dinner'));
+    resolved();
+    renderHome();
+    expect(screen.queryByRole('button', { name: 'Réglage du repas' })).not.toBeInTheDocument();
+    toggle('Autres idées');
+    const fold = screen.getByText('Autres idées').closest('details')!;
+    const settings = within(fold).getByRole('button', { name: 'Réglage du repas' });
+    expect(settings.compareDocumentPosition(within(fold).getByTestId('suggestions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test('while the menus are read, they wait with the ideas instead of jumping once the menu is known', () => {
+    Object.assign(menu, { isLoading: true, data: undefined });
+    renderHome();
+    expect(screen.queryByRole('button', { name: 'Réglage du repas' })).not.toBeInTheDocument();
+  });
+
+  test('their sheet stays open while a changed meal moves the line into « Autres idées »', () => {
+    planned(entry('lunch', 2, 'lunch', { recipe_name: 'Salade de lentilles' }));
+    resolved();
+    renderHome();
+    expect(screen.getByRole('button', { name: 'Réglage du repas' })).toBeInTheDocument(); // nothing planned tonight
+    const mounts = mockSheetMounts;
+    fireEvent.click(screen.getByRole('button', { name: 'Régler sur midi' })); // the lunch is planned
+    expect(screen.queryByRole('button', { name: 'Réglage du repas' })).not.toBeInTheDocument(); // in the closed fold
+    expect(mockSheetMounts).toBe(mounts);
+    expect(tonight()).toHaveAttribute('tabindex', '-1'); // where the sheet gives the focus back
+  });
+
+  test('they stay for the day after leaving the page, and the next day starts afresh', () => {
+    const first = renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Régler sur midi' }));
+    first.unmount();
+    const back = renderHome();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ce midi, on cuisine ?');
+    back.unmount();
+    nowValue = new Date('2026-11-26T10:00:00+01:00');
+    renderHome();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ce soir, on cuisine ?');
+  });
+
+  test('they stay with their account', () => {
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Régler sur midi' }));
+    expect(JSON.parse(localStorage.getItem(`v10-routine:${OWNER}:meal-context`)!)).toMatchObject({ day: '2026-11-25', value: { occasion: 'lunch' } });
+  });
 });
 
 describe('home: the planned meal of today', () => {
@@ -181,8 +250,8 @@ describe('home: the planned meal of today', () => {
 
   test('while the menus are read for a pause, the status names it correctly', () => {
     Object.assign(menu, { isLoading: true, data: undefined });
+    keepMeal({ occasion: 'snack' }); // the pause chosen earlier today
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Régler sur la pause' }));
     expect(within(tonight()).getByRole('status')).toHaveTextContent('Chargement de ta pause…');
   });
 

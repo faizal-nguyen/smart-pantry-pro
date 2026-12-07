@@ -735,8 +735,13 @@
   .kitchen-stock-symbol { @apply text-primary; position:relative; display:flex; align-items:center; justify-content:center; flex:0 0 32px; height:32px; }
   .kitchen-stock-symbol svg { width:24px; height:24px; }
   .kitchen-stock-symbol img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-  .kitchen-meal-prompt { @apply rounded-lg border bg-card/30 text-muted-foreground; display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:10px 14px; text-align:left; font-size:.875rem; }
-  .kitchen-meal-prompt:hover { @apply border-primary/40 text-foreground; }
+  /* Home fix 2026-12-07: the meal settings, stated as a line right above the ideas they change. */
+  .kitchen-tonight { display:grid; grid-template-rows:auto 1fr; gap:4px; min-width:0; }
+  .kitchen-meal-context-summary { @apply text-foreground; flex:1 1 auto; min-width:0; overflow-wrap:anywhere; font-size:.9375rem; font-weight:500; line-height:1.35; }
+  .kitchen-meal-context-action { @apply text-primary; flex:0 1 auto; text-align:right; font-size:.9375rem; font-weight:600; line-height:1.35; text-underline-offset:3px; }
+  .kitchen-meal-context-action:only-child { text-align:left; }
+  .kitchen-meal-context:hover .kitchen-meal-context-action { text-decoration:underline; }
+  .kitchen-meal-context:active .kitchen-meal-context-action { color:oklch(var(--primary-active)); }
   .kitchen-next > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; padding:12px 16px; }
   .kitchen-next h2 { font-weight:600; font-size:.9rem; }
   .kitchen-next p { @apply text-muted-foreground; font-size:.8rem; margin-top:4px; }
@@ -789,7 +794,6 @@
     .kitchen-stock-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .kitchen-stock-item { border:0; border-left:1px solid oklch(var(--border)); padding:0 14px; font-size:.8rem; }
     .kitchen-stock-strip > li:first-child > a { border-left:0; }
-    .kitchen-meal-prompt { min-height:44px; padding-block:8px; }
   }
   @media (prefers-reduced-motion:reduce) { .kitchen-shell *, .kitchen-shell *::before, .kitchen-shell *::after { scroll-behavior:auto; } }
 }

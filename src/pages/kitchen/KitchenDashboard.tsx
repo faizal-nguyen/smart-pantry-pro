@@ -1,5 +1,5 @@
 import { readShareCapture } from '@/services/shareCaptures';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import KitchenWeekPreview from '@/components/meal-planning/KitchenWeekPreview';
 import { formatDate, calendarWeekStart, produceReview } from '@smart/shared';
@@ -14,8 +14,8 @@ import { CookingSessionSchema, type CookingSession } from '@/services/cookingSes
 import { Button } from '@/components/ui/button';
 import QuickStockDialog from '@/components/inventory/QuickStockDialog';
 import type { SuggestRecommendationsInput } from '@/services/recommendationsApi';
-import MealContextPanel from '@/components/recipes/MealContextPanel';
-import { defaultMealContext } from '@/lib/mealContext';
+import { MealContextPrompt, MealContextSheet } from '@/components/recipes/MealContextPanel';
+import { useDayMealContext } from '@/hooks/useDayMealContext';
 import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
 import { useNutritionProfile } from '@/hooks/useNutritionProfile';
 import DailyFoodGuidance from '@/components/recipes/DailyFoodGuidance';
@@ -27,19 +27,19 @@ import ToCheckFold from '@/components/kitchen/today/ToCheckFold';
 import LazyFold from '@/components/kitchen/today/LazyFold';
 
 /**
- * The home (PRP V11-06, section 8): resume, one alert, the meal of tonight (planned, else suggested),
+ * The home (PRP V11-06, section 8): resume, one alert, the meal of tonight (planned, else suggested) with
+ * the settings of its ideas, kept for the day,
  * the week on a computer, the stock to use soon, then what is left to check and the advice, folded.
  */
 export default function KitchenDashboard() {
   const user = useAuthenticatedUser(), stock = useInventory(), shopping = useShoppingList(), preferences = useRoutinePreferences(), now = useCalendarNow();
   const menu = useWeeklyMenu(calendarWeekStart(now)!);
   const [saved,,sessionsError] = useOwnedValue<CookingSession[]>(user.id,'cooking-sessions',[]);
-  const emptyContext=defaultMealContext;
   const design=useCulinaryDesign();
   const profile=useNutritionProfile();
-  const [meal,setMeal]=useState({ owner:user.id,value:emptyContext });
-  const context=meal.owner===user.id ? meal.value : emptyContext;
-  const setContext=(value:typeof emptyContext)=>setMeal({ owner:user.id,value });
+  const [context,setContext]=useDayMealContext(user.id,now);
+  const [mealOpen,setMealOpen]=useState(false), mealOpener=useRef<HTMLButtonElement>(null), tonightRegion=useRef<HTMLElement>(null);
+  const mealDefaults=profile.error ? undefined : { minutes:profile.data?.profile.settings.usualTimeMinutes,servings:profile.data?.profile.settings.usualServings };
   const [add,setAdd] = useState(false), [error,setError] = useState<string|null>(null), [saving,setSaving] = useState(false);
   const input:SuggestRecommendationsInput = { goal:'tonight',...(context.minutes ? { timeLimitMinutes:Number(context.minutes) } : {}),mealType:context.occasion as 'lunch'|'dinner'|'snack',...(context.query ? { query:context.query } : {}),...(context.servings ? { servings:Number(context.servings) } : {}),craving:context.craving as SuggestRecommendationsInput['craving'] };
   let share = null;
@@ -54,7 +54,6 @@ export default function KitchenDashboard() {
   const retryReads = () => { void menu.refetch(); void stock.refetch(); void shopping.refetch().catch(() => undefined); };
   const advance = async (introduction:'stock'|'recipe'|'done'|'skipped') => { if (saving) return; setSaving(true); setError(null); try { await preferences.update({ introduction }); } catch (failure) { setError((failure as Error).message); } finally { setSaving(false); } };
   const intro = preferences.data?.introduction;
-  const updateContext = (values:Partial<typeof context>) => { try { setContext({ ...context,...values }); } catch (failure) { setError((failure as Error).message); } };
   const mealType = input.mealType ?? 'dinner';
   return <div className="culinary-page kitchen-today" data-culinary-view={design}>
     <header className="kitchen-today-heading">
@@ -65,14 +64,14 @@ export default function KitchenDashboard() {
     <TodayAlert failures={failures} onRetry={menu.isError || stock.error || shopping.error ? retryReads : undefined} />
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <div className="kitchen-today-grid">
-      <TonightBlock menu={menu} now={now} mealType={mealType} input={input} owner={user.id} onAddStock={()=>setAdd(true)} />
+      <TonightBlock menu={menu} now={now} mealType={mealType} input={input} owner={user.id} onAddStock={()=>setAdd(true)} regionRef={tonightRegion} settings={<MealContextPrompt ref={mealOpener} value={context} defaults={mealDefaults} open={mealOpen} onOpen={()=>setMealOpen(true)} />} />
       <KitchenWeekPreview now={now} mealType={mealType} menu={menu} />
     </div>
     <UseSoonStrip inventory={stock.inventory} loading={stock.loading} failed={!!stock.error} now={now} />
     <ToCheckFold sharePending={!!share && !['saved','captured'].includes(share.status)} produceCount={produceChecks.length} />
     <LazyFold heading summary="Mieux manger aujourd’hui"><DailyFoodGuidance now={now} heading={false} /></LazyFold>
-    <MealContextPanel variant="prompt" value={context} onChange={value=>updateContext(value)} defaults={profile.error ? undefined : { minutes:profile.data?.profile.settings.usualTimeMinutes,servings:profile.data?.profile.settings.usualServings }} />
     {intro && !['done','skipped'].includes(intro) && <details className="kitchen-onboarding"><summary>Prendre tes repères</summary><div><p className="text-sm text-muted-foreground">Ajoute quelques ingrédients, puis choisis un repas. Ton profil peut attendre.</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" onClick={()=>setAdd(true)}>Ajouter des ingrédients</Button><Button variant="outline" className="min-h-11" asChild><Link to="/kitchen/recipes">Choisir une recette</Link></Button><Button variant="ghost" className="min-h-11" disabled={saving} onClick={()=>void advance('skipped')}>Passer l’introduction</Button><Button variant="ghost" className="min-h-11" disabled={saving} onClick={()=>void advance('done')}>J’ai pris mes repères</Button></div></div></details>}
+    <MealContextSheet value={context} onChange={setContext} open={mealOpen} onOpenChange={setMealOpen} opener={mealOpener} fallbackFocus={tonightRegion} />
     <QuickStockDialog firstUse presentation="sheet" open={add} onOpenChange={setAdd} onSaved={() => { void advance('recipe'); void stock.refetch(); setAdd(false); }} />
   </div>;
 }
