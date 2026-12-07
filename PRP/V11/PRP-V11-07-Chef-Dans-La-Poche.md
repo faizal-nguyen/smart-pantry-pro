@@ -1,6 +1,6 @@
 # PRP V11-07 — Un chef dans la poche : il enseigne, fait progresser, planifie et achète bien
 
-> Statut : Brouillon. Trois décisions validées par l'utilisateur le 7 décembre 2026 (D1 à D3) ; les autres sont proposées.
+> Statut : Brouillon. Décisions D1 à D3 et D5 validées par l'utilisateur le 7 décembre 2026, ainsi que l'extraction de `propose_week_plan` hors de V11-04 ; les autres sont proposées. E1a réalisée le 7 décembre 2026 (section 5.1).
 > Date : 2026-12-07.
 > Priorité : P1 pour le plan de semaine rédigé par le chef (E1) et « le plus du chef » (E2) ; P2 pour la progression (E3, E4) et les prix tirés des tickets (E5) ; P3, exploratoire, pour les prix des autres enseignes (E6, E7).
 > Dépendances : proposition de semaine et outils `propose_week_plan`, `apply_week_plan`, `add_week_missing` de [V11-04](PRP-V11-04-Assistant-Chef.md) E5, eux-mêmes fondés sur [V11-01](PRP-V11-01-Boucle-Menus-Courses.md) ; plafond de dépense de V11-04 E2 ; prix payés `purchase_prices` de V11-01 E5 ; configuration des modèles de [V10-03D](../V10/PRP-V10-03D-Agent-Modeles.md) ; politique mémoire de [V10-03C](../V10/PRP-V10-03C-Memoire-Fiable.md).
@@ -58,7 +58,7 @@ Non-objectifs : dégrader la qualité des réponses selon l'abonnement ; faire �
 | D2 | Tant que le propriétaire est le seul utilisateur, son compte a tous les droits. Les droits de fonction existent dès E0, tous accordés | Validée le 7 décembre 2026 | Tester l'ensemble sans construire la vente | E0 |
 | D3 | Plan de semaine en deux couches : le serveur calcule et détient la proposition, le chef la rédige et la justifie | Validée le 7 décembre 2026 | Un texte libre ne se range ni dans le menu ni dans les courses ; une proposition seule n'explique rien | E1 |
 | D4 | Le chef peut ajouter au plan des plats hors bibliothèque (une envie sans fiche) ; ils sont marqués comme idées et ne s'appliquent au menu qu'après enregistrement comme recette | Proposée | La demande réelle mêlait fiches et envies ; le contrat de V11-04 interdit au modèle de recopier une recette dans une écriture | E1 |
-| D5 | Nouveau rôle `planning` : `gpt-6.1-sol`, sortie jusqu'à 4 000 tokens, 60 s, plafond par demande propre fixé en E0 (ordre de grandeur 0,40 USD de réservation). Les bornes des autres rôles ne changent pas | Proposée ; révise le non-objectif « ne pas relever les limites » de V11-04 pour ce seul rôle | Mesuré : la référence ne tient ni dans 1 500 tokens ni dans 20 s | E0, E1 |
+| D5 | Nouveau rôle `planning` : `gpt-6.1-sol`, sortie jusqu'à 4 000 tokens, 60 s par appel, 90 s et 0,40 USD de réservation par demande. Les bornes des autres rôles ne changent pas | Validée le 7 décembre 2026 ; révise le non-objectif « ne pas relever les limites » de V11-04 pour ce seul rôle | Mesuré : la référence ne tient ni dans 1 500 tokens ni dans 20 s | E0, E1 |
 | D6 | « Le plus du chef » : au plus une ligne par réponse, facultative, limitée à la technique et au pourquoi. L'histoire et la culture d'un plat ne viennent que d'un référentiel éditorial sourcé | Proposée | Le modèle est fiable sur la technique (4,6 à 4,8) ; une anecdote historique inventée ne se vérifie pas | E2 |
 | D7 | Progression calculée sans modèle à partir du journal de cuisine et d'un référentiel de techniques rattaché aux recettes | Proposée | Vérifiable, sans coût, cohérent avec « rien n'est affirmé sans données » | E3 |
 | D8 | Aucune position n'est demandée avant E6. Les magasins de la personne sont ceux de ses tickets | Proposée | Les tickets suffisent pour E5 ; la géolocalisation est aujourd'hui interdite par l'en-tête de sécurité | E5, E6 |
@@ -84,6 +84,15 @@ Le compte des ingrédients (point 4) et le calendrier de décongélation (point 
 Application : les boutons « Appliquer au menu » et « Ajouter les manques aux courses » passent par `apply_week_plan` et `add_week_missing`, avec confirmation. Une idée hors bibliothèque propose « Ajouter à mes recettes » avant de pouvoir entrer au menu (D4).
 
 Attente : étapes en direct (« Je lis ton stock », « Je compose ta semaine »), selon V11-04 D2 et D12. Sans le flux d'étapes de V11-04 E1, l'écran d'attente annonce une durée pouvant atteindre une minute.
+
+### 5.1 Réalisé : E1a (7 décembre 2026)
+
+- Rôle `planning` et limites propres, déclarées par la demande (`ModelInvocation.usePlanningLimits`) ; les autres rôles gardent leurs bornes, ce que vérifie `freezeConfig`.
+- Reconnaissance sans modèle d'une demande de plusieurs repas et de ses créneaux (`weekPlan/weekPlanRequest.ts`) ; un jour déjà passé désigne celui de la semaine suivante.
+- Outil de lecture `propose_week_plan` : la proposition V11-01 par semaine, sans les créneaux déjà prévus ou passés.
+- Mode de l'agent : le serveur lit le stock, les courses cochées et la proposition, puis un seul appel du rôle `planning` rédige selon `weekPlan/weekPlanPrompt.ts`.
+- Banc, cas `semaine.01`, corpus `assistant-quality-v3` : 3/2/3/4 avant ; 5/5/5/4, 5/4/4/4 et 5/5/4/4 sur trois passes ; un appel de modèle, 2 à 4 centimes, environ 40 s. Le reste du banc ne bouge pas (4,38 contre 4,34 et 4,42). Rapports dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
+- Reste pour E1b : appliquer le plan au menu et ajouter les manques aux courses, avec confirmation. La proposition V11-01 n'est pas conservée par le serveur ; V11-04 D7 exige que le modèle ne transmette qu'un identifiant. Il faut donc conserver la proposition côté serveur, ce qui demande une migration.
 
 ## 6. Le plus du chef (E2)
 
@@ -125,7 +134,7 @@ E7, risques à instruire avant tout code : conditions d'utilisation des enseigne
 | E6 | Panier réparti, magasins proches | D8 | À définir à l'ouverture |
 | E7 | Essai de relevé de prix | D9 | Rapport d'essai : couverture, durée, coût, refus rencontrés |
 
-E1 et E2 sont indépendantes. E1 peut précéder le reste de V11-04 si `propose_week_plan` en est extrait.
+E1 et E2 sont indépendantes. E1 précède le reste de V11-04 : `propose_week_plan` en est extrait (validé le 7 décembre 2026). E1 se livre en deux temps : E1a, la rédaction du plan ; E1b, son application au menu et aux courses.
 
 ## 10. Vérification et risques
 

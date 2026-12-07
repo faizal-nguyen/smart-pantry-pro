@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const AssistantRoleSchema = z.enum(['dialogue', 'culinary', 'summary', 'vision']);
+export const AssistantRoleSchema = z.enum(['dialogue', 'culinary', 'summary', 'vision', 'planning']);
 export type AssistantRole = z.infer<typeof AssistantRoleSchema>;
 export const ModelCallReceiptSchema = z.object({
   role: AssistantRoleSchema,

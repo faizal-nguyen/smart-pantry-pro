@@ -63,7 +63,7 @@ const persist = () => writeFileSync(jsonPath, JSON.stringify(report, null, 2) + 
 
 /** Every provider call first reserves its worst-case cost; the run stops before the budget is exceeded. */
 function liveProvider(apiKey: string): AICompletionClient {
-  const sdk = new OpenAI({ apiKey, maxRetries: 0, baseURL: 'https://api.openai.com/v1', timeout: 30000 });
+  const sdk = new OpenAI({ apiKey, maxRetries: 0, baseURL: 'https://api.openai.com/v1', timeout: 90000 }); // the week-plan role may take 60 s
   const dispatch = async (params: Record<string, unknown>, options: Record<string, unknown>, transport: 'responses' | 'chat_completions') => {
     const reserve = maximumCallCost(String(params.model), Buffer.byteLength(JSON.stringify(params)), Number(params.max_output_tokens ?? params.max_tokens));
     if (report.reserved_usd + reserve > budget) { report.stop_reason = 'budget'; throw new Error('QUALITY_BUDGET_LIMIT'); }

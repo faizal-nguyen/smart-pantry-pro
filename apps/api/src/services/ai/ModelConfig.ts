@@ -8,7 +8,8 @@ export interface RoleConfig {
 export interface AssistantModelConfig {
   version: string; preset: 'baseline' | 'luna' | 'luna-sol';
   roles: Record<AssistantRole, Readonly<RoleConfig>>;
-  limits: { maxCalls: number; maxTools: number; deadlineMs: number; maxUsd: number };
+  /** `planning`: what a week plan may spend instead (PRP V11-07, D5); every other request keeps the ordinary bounds. */
+  limits: { maxCalls: number; maxTools: number; deadlineMs: number; maxUsd: number; planning: { deadlineMs: number; maxUsd: number } };
   activation: 'baseline' | 'benchmark_approved' | 'owner_adopted';
 }
 /**
@@ -18,6 +19,11 @@ export interface AssistantModelConfig {
  * against 92.5 % and an 11 times lower cost (docs/implementations/V10-03D.md).
  */
 export const APPROVAL_CRITERIA = Object.freeze({ correct_rate: 0.95, critical_failures: 0, p95_ratio: 1.6, cost_per_success_ratio: 1 });
+
+/** A week plan is one long answer (about 2 500 tokens measured on 2026-12-07): its role alone may exceed the ordinary bounds. */
+const ROLE_BOUNDS = { maxOutputTokens: 2000, timeoutMs: 30000 };
+const PLANNING_ROLE_BOUNDS = { maxOutputTokens: 4000, timeoutMs: 60000 };
+const PLANNING_LIMIT_BOUNDS = { deadlineMs: 120000, maxUsd: 1 };
 
 export function benchmarkConfig(preset: AssistantModelConfig['preset']): AssistantModelConfig {
   const mini: RoleConfig = { model: 'gpt-4o-mini', transport: 'chat_completions', maxOutputTokens: 1500, timeoutMs: 20000 };
@@ -30,8 +36,10 @@ export function benchmarkConfig(preset: AssistantModelConfig['preset']): Assista
     roles: { dialogue: { ...current }, culinary: { ...(preset === 'baseline' ? quality : preset === 'luna-sol' ? sol : luna) },
       summary: { ...current, maxOutputTokens: 320, timeoutMs: 5000 },
       // Photos: a recent model in every preset (cheaper and sharper on images than gpt-4o).
-      vision: visionRole('gpt-6-luna') },
-    limits: { maxCalls: 4, maxTools: 6, deadlineMs: 45000, maxUsd: 0.15 }, activation: 'baseline',
+      vision: visionRole('gpt-6-luna'),
+      // The same in every preset: measured on 2026-12-07, only this model writes a full week.
+      planning: { ...sol, maxOutputTokens: 4000, timeoutMs: 60000 } },
+    limits: { maxCalls: 4, maxTools: 6, deadlineMs: 45000, maxUsd: 0.15, planning: { deadlineMs: 90000, maxUsd: 0.4 } }, activation: 'baseline',
   };
   return freezeConfig(config);
 }
@@ -43,17 +51,20 @@ function visionRole(model: string): RoleConfig {
 }
 export function freezeConfig(config: AssistantModelConfig): AssistantModelConfig {
   if (!VISION_MODELS.includes(config.roles.vision?.model)) throw new Error('ASSISTANT_VISION_MODEL_UNSUPPORTED');
-  for (const role of Object.values(config.roles)) {
+  for (const [name, role] of Object.entries(config.roles)) {
+    const bounds = name === 'planning' ? PLANNING_ROLE_BOUNDS : ROLE_BOUNDS;
     if (!['gpt-4o-mini','gpt-4o','gpt-6-luna','gpt-6.1-sol'].includes(role.model)) throw new Error('ASSISTANT_MODEL_UNSUPPORTED');
     if (role.model.startsWith('gpt-6') && (role.transport !== 'responses' || !role.effort)) throw new Error('ASSISTANT_MODEL_TRANSPORT_INCOMPATIBLE');
     if (role.model === 'gpt-6.1-sol' && role.effort !== 'low') throw new Error('ASSISTANT_MODEL_EFFORT_INCOMPATIBLE');
     if (role.model.startsWith('gpt-4o') && role.effort) throw new Error('ASSISTANT_MODEL_EFFORT_INCOMPATIBLE');
-    if (!(Number.isInteger(role.maxOutputTokens) && role.maxOutputTokens > 0 && role.maxOutputTokens <= 2000 && Number.isInteger(role.timeoutMs) && role.timeoutMs > 0 && role.timeoutMs <= 30000)) throw new Error('ASSISTANT_MODEL_INVALID_LIMITS');
+    if (!(Number.isInteger(role.maxOutputTokens) && role.maxOutputTokens > 0 && role.maxOutputTokens <= bounds.maxOutputTokens && Number.isInteger(role.timeoutMs) && role.timeoutMs > 0 && role.timeoutMs <= bounds.timeoutMs)) throw new Error('ASSISTANT_MODEL_INVALID_LIMITS');
     Object.freeze(role);
   }
-  const { maxCalls, maxTools, deadlineMs, maxUsd } = config.limits;
+  const { maxCalls, maxTools, deadlineMs, maxUsd, planning } = config.limits;
+  if (!planning || !Number.isInteger(planning.deadlineMs) || planning.deadlineMs < deadlineMs || planning.deadlineMs > PLANNING_LIMIT_BOUNDS.deadlineMs ||
+    !(planning.maxUsd >= maxUsd && planning.maxUsd <= PLANNING_LIMIT_BOUNDS.maxUsd)) throw new Error('ASSISTANT_MODEL_INVALID_LIMITS');
   if (!Number.isInteger(maxCalls) || maxCalls < 1 || maxCalls > 6 || maxTools !== 6 || !Number.isInteger(deadlineMs) || deadlineMs < 1000 || deadlineMs > 60000 || !(maxUsd > 0 && maxUsd <= 1)) throw new Error('ASSISTANT_MODEL_INVALID_LIMITS');
-  Object.freeze(config.roles); Object.freeze(config.limits); return Object.freeze(config);
+  Object.freeze(planning); Object.freeze(config.roles); Object.freeze(config.limits); return Object.freeze(config);
 }
 /**
  * The assistant's models since 2026-11-08: gpt-6-luna for every role, adopted
