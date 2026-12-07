@@ -154,8 +154,10 @@ function passE3(recipes: RecipeWithIngredients[], lots: QualifiedLot[], products
 }
 
 const percentile = (values: number[], p: number) => { const s = [...values].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]; };
-const stats = (values: number[], digits = 2) => ({ p50: +percentile(values, 50).toFixed(digits), p95: +percentile(values, 95).toFixed(digits), runs: values.length });
-// Repeats a pass until 5 runs and 10 s (2 s in --quick), at most 40 runs, after 2 warm-up runs
+// Below 20 runs a 95th percentile is only the slowest run: it is then left out and max says it.
+const stats = (values: number[], digits = 2) => ({ p50: +percentile(values, 50).toFixed(digits),
+  p95: values.length >= 20 ? +percentile(values, 95).toFixed(digits) : null, max: +Math.max(...values).toFixed(digits), runs: values.length });
+// Repeats a pass at least 5 times, then until 10 s (2 s in --quick) or 40 runs, after 2 warm-up runs
 // (one when a run takes more than a second: the slow cases are already warm after it).
 function repeat(run: (i: number) => unknown) {
   const first = performance.now(); run(0);
@@ -200,7 +202,7 @@ for (const lotCount of LOT_COUNTS) for (const size of SIZES) {
     e1_pages_sha256: createHash('sha256').update(JSON.stringify(QUERIES.map(q => passE1(recipes, products, q)))).digest('hex').slice(0, 16),
   };
   cases.push(result);
-  console.log(`${String(size).padStart(5)} recettes, ${lotCount} lots : recherche p95 ${result.search_ms.p95} ms, E1 p95 ${result.pass_e1_ms.p95} ms, E3 p95 ${result.pass_e3_ms.p95} ms, page 24 ${pages[24].raw_bytes} o (${pages[24].gzip_bytes} o compressée)`);
+  console.log(`${String(size).padStart(5)} recettes, ${lotCount} lots : médianes recherche ${result.search_ms.p50} ms, E1 ${result.pass_e1_ms.p50} ms, E3 ${result.pass_e3_ms.p50} ms (plus lent ${result.pass_e3_ms.max} ms), page 24 ${pages[24].raw_bytes} o (${pages[24].gzip_bytes} o compressée)`);
 }
 mkdirSync('output/v11-03', { recursive: true });
 writeFileSync(REPORT, JSON.stringify({ query: 'bench-v11-03-library', environment: 'local, fictif', label: LABEL ?? null, quick: QUICK, generated_at: new Date().toISOString(),
