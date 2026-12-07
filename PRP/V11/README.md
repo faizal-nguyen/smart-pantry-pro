@@ -132,6 +132,7 @@ Chaque PRP contient son tableau complet de décisions proposées, avec l'alterna
 | Cible d'une fusion (23 novembre 2026) | La ligne non cochée la plus ancienne dans une unité convertible ; jamais une ligne cochée | V11-05, D16 |
 | Décisions de V11-01 (23 novembre 2026) | D1 à D14 validées ; choix explicites : D3 repas du jour à la fin de semaine, D8 Menus sous Recettes, D10 texte du ticket seul, D14 reliquat à acheter | V11-01 |
 | Décisions de V11-03 (4 décembre 2026) | D1 lecture serveur paginée sur le périmètre accessible sous RLS ; D5 une seule source de favoris ; D9 signal de fin de minuteur quand la page est visible ; D12 « Tout en stock » seulement sans incertitude. E0 (7 décembre 2026) en tire les conséquences dans son [compte rendu](../../docs/implementations/V11-03-E0.md) | V11-03 |
+| Décisions de V11-03 après E0 (7 décembre 2026) | Seuils d'E0 confirmés ; D12 option B : seule une quantité inconnue ou non convertible rend un essentiel incertain ; D6 : 5 collections en gratuit, 100 en premium, reprise des 2 collections historiques ; D3 : tris d'historique reportés ; difficulté `3` du catalogue traitée comme réelle | V11-03 |
 
 ### 4.2 À rendre en priorité
 

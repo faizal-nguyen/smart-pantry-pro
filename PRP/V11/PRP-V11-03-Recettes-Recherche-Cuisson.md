@@ -1,6 +1,6 @@
 # PRP V11-03 — Trouver, choisir et cuisiner une recette
 
-> Statut : En cours. E5 et E5b réalisées (4 et 6 décembre 2026) ; E0 réalisée le 7 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E0.md)). D1, D5, D9 et D12 validées le 4 décembre 2026 ; les autres décisions restent proposées.
+> Statut : En cours. E5 et E5b réalisées (4 et 6 décembre 2026) ; E0 réalisée le 7 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E0.md)). D1, D5, D9 et D12 validées le 4 décembre 2026 ; D3, D6 et D12 précisées le 7 décembre 2026 après E0 ; les autres décisions restent proposées.
 > Date : 2026-11-22 ; mise à jour après E0 le 2026-12-07.
 > Priorité : P1 pour la recherche, les filtres, le tri et le badge de stock ; P1 pour l'écran allumé et la fin de minuteur en cuisine ; P2 pour collections, note, saison, partage et impression.
 > Dépendances : références et commandes de [V10-01](../V10/PRP-V10-01-Fiabilite.md), session de cuisine de [V10-02](../V10/PRP-V10-02-Routine-Mobile.md), moteur et profil de [V10-03](../V10/PRP-V10-03-Personnalisation.md). Aucune étape E0 à E6 ne dépend d'un autre lot V11 : les affichages de restes et de coût par portion viendront de [V11-01](PRP-V11-01-Boucle-Menus-Courses.md) et ne sont pas spécifiés ici ; ni notification locale ni file hors ligne ne sont attendues de [V11-02](PRP-V11-02-Retention-Foyer-Hors-Ligne.md).
@@ -47,7 +47,7 @@ Point de départ revalidé par E0 le 7 décembre 2026 : les modifications du mot
 | [RecommendationEngine](../../apps/api/src/services/recommendations/RecommendationEngine.ts) | Candidats : recettes **propres** de `recipes` (pas les publiques d'autres comptes), 1000 de `user_recipes`, 200 plus récentes du catalogue, filtrés après lecture. `libraryConstraintsForUser` lit ce même périmètre ; il est appelé par `/library-state` à chaque ouverture de la page. `loadProducts` lit tous les produits liés en un seul `.in()` | Évaluation de disponibilité en lot sur un périmètre corrigé, mêmes fonctions |
 | [PersonalizationScoring](../../apps/api/src/services/recommendations/PersonalizationScoring.ts) | `evaluateAvailability` rend `available` même quand un essentiel est en stock dans une unité non convertible ou sans quantité mesurée : l'incertitude est portée par `uncertainties` (choix du 8 novembre, test « everyday lots » de `Personalization.test`). `NEAR_DATE` est une raison du classement des suggestions, pas de l'évaluation. Ni saison ni note dans le score | Projection de disponibilité partagée ; composante saison ; note comme signal de goût |
 | [RecipeFacetExtractor](../../apps/api/src/services/recipes/RecipeFacetExtractor.ts) | Familles de protéine par règles ; `vegetarien` et `vegan` déduits de l'absence de famille carnée, y compris pour une liste vide. Stockées dans `recipes.recipe_facets` (index GIN) par [backfill-recipe-facets](../../scripts/backfill-recipe-facets.ts). Le moteur recalcule les familles à la volée et applique le régime par `evaluateConstraints`, pas par ces facettes. E0 : facettes stockées sur 320 recettes sur 552 (58 %), dont 314 modifiées après leur calcul ; elles ne sont pas réutilisées | Règle des familles de protéine seulement, appliquée à la lecture |
-| `recipes_catalog` | Temps à `0` et difficulté à `3` par défaut SQL ; `recipeDurationMinutes` accepte un total de 0 ; `search_vector` GIN sur titre, description et tags. E0 : aucune des 17 recettes visibles ne porte la signature complète des valeurs par défaut (temps nuls, difficulté 3, 4 portions), aucune n'a un total de 0. Une difficulté 3 isolée reste indiscernable du défaut SQL (3 recettes) | Un total de 0 reste traité comme inconnu ; traiter la difficulté 3 comme réelle est proposé, à confirmer avant E2 |
+| `recipes_catalog` | Temps à `0` et difficulté à `3` par défaut SQL ; `recipeDurationMinutes` accepte un total de 0 ; `search_vector` GIN sur titre, description et tags. E0 : aucune des 17 recettes visibles ne porte la signature complète des valeurs par défaut (temps nuls, difficulté 3, 4 portions), aucune n'a un total de 0. Une difficulté 3 isolée reste indiscernable du défaut SQL (3 recettes) | Un total de 0 reste traité comme inconnu ; la difficulté 3 est traitée comme réelle (décision du 7 décembre 2026) |
 | [personalization](../../packages/shared/src/personalization.ts) | `MealContextSchema` porte déjà `timeLimitMinutes`, `mealType`, `course`, `cuisine`, `ingredient`, `proteinFamily`, `dietaryFlag` ; `query` bornée à 200 caractères | Schéma de filtres dérivé, pas dupliqué |
 | [recipes.routes](../../apps/api/src/routes/recipes.routes.ts) | Montées sous `/api/v1/recipes`, sans appelant dans `src/` : `/search` (recherche texte de `RecipeRepository`), `/cookable` et `/suggestions` (heuristiques de stock de `RecipeService`). Les routes `/favorites` et `POST /:id/favorite` ont été retirées par V11-06 E4b, et la colonne `recipes.is_favorite` n'existe pas en production (E0) | Non réutilisées ; E0 : aucun consommateur connu, retrait possible par V11-06 |
 | [useRecipeFavorites](../../src/hooks/useRecipeFavorites.ts) | Table `routine_recipe_favorites`, clé `(user_id, recipe_id)` sans la source ; insertion ou suppression directe par le client selon sa lecture en cache ; droits `INSERT` et `DELETE` accordés à `authenticated`. La bibliothèque y ajoute `personal_rating >= 4`, qu'aucun écran actuel n'écrit mais que des lignes historiques peuvent porter. E0 : aucun favori enregistré et aucune note saisie ; la règle n'affiche rien | Favori = une source, écrite par commande |
@@ -75,22 +75,22 @@ Contrats communs de [V10](../V10/README.md) appliqués ici : référence de rece
 
 ## 5. Décisions proposées
 
-Aucune n'était validée au 22 novembre 2026. D1, D5, D9 et D12 le sont depuis le 4 décembre 2026 ; les autres se tranchent dans l'étape indiquée. E0 (7 décembre 2026) a trouvé 0 favori à proposer pour D5, et pose une nuance à D12 avant E3 ([compte rendu](../../docs/implementations/V11-03-E0.md), sections 6 et 7).
+Aucune n'était validée au 22 novembre 2026. D1, D5, D9 et D12 le sont depuis le 4 décembre 2026 ; les autres se tranchent dans l'étape indiquée. E0 (7 décembre 2026) a trouvé 0 favori à proposer pour D5. Le même jour, l'utilisateur a précisé D12 (option B), fixé le quota de D6 et la reprise des 2 collections historiques, reporté les tris d'historique de D3, confirmé les seuils d'E0 et la lecture de la difficulté `3` du catalogue ([compte rendu](../../docs/implementations/V11-03-E0.md), sections 5 et 7).
 
 | N° | Sujet | Proposition | Alternative écartée | Étape |
 | --- | --- | --- | --- | --- |
 | D1 | Où filtrer et trier | Une lecture serveur paginée pour les trois origines, sur le périmètre accessible sous RLS (celui de la bibliothèque actuelle), filtres, dédoublonnage et tri appliqués avant la pagination | Garder le filtrage client : charge tout et ne peut pas trier le catalogue par stock. Paginer les candidats du moteur : fait disparaître les recettes publiques et celles au-delà des plafonds | E1 ; validée le 4 décembre 2026 |
 | D2 | Tri par défaut | Avec une recherche : pertinence, puis stock. Sans recherche : « Proches de mon stock ». Départage stable par titre puis référence `(source, id)` | Conserver l'ordre actuel (date d'ajout, puis titre du catalogue) | E3 |
-| D3 | Options de tri | Pertinence (avec recherche), proches de mon stock, plus rapides, cuisinées récemment, jamais cuisinées, ajoutées récemment. Les tris d'historique lisent le même historique que `/library-state` (déclarations et journal non annulé) ; s'il est incomplet, ces tris sont indisponibles et le disent | Lire les 200 dernières entrées du journal chargées par le moteur : « jamais cuisinée » deviendrait faux. Tri par note : reporté tant que la note n'est pas saisie (D7) | E3 |
+| D3 | Options de tri | Pertinence (avec recherche), proches de mon stock, plus rapides, ajoutées récemment. Les tris d'historique (cuisinées récemment, jamais cuisinées) sont reportés : E0 a compté 0 cuisine déclarée et 1 entrée de journal. Quand ils viendront, ils liront le même historique que `/library-state` (déclarations et journal non annulé) ; s'il est incomplet, ces tris seront indisponibles et le diront | Lire les 200 dernières entrées du journal chargées par le moteur : « jamais cuisinée » deviendrait faux. Tri par note : reporté tant que la note n'est pas saisie (D7) | E3 ; validée le 7 décembre 2026, tris d'historique reportés |
 | D4 | Régime et allergènes | Le profil reste appliqué par le moteur ; le filtre ajoute un régime pour cette recherche seulement, évalué par `evaluateConstraints` et non par les facettes stockées ; les recettes « à vérifier » restent visibles avec leur mention, les exclusions du profil restent masquées | Filtrer sur `recipe_facets.dietary` : une liste d'ingrédients vide y est végane. Masquer tout ce qui n'est pas « compatible » : cache des recettes sur une donnée incomplète | E2 |
 | D5 | Favoris | Une seule source, `routine_recipe_favorites`, écrite par commande. Les recettes affichées en favori par la seule règle `personal_rating >= 4` sont comptées en E0, puis proposées une fois à l'utilisateur en conversion confirmée ; la règle n'est retirée qu'après cette proposition. `recipes.is_favorite` et ses routes ne sont pas raccordés | Convertir sans confirmation : écrit à la place de l'utilisateur. Retirer la règle sans proposition : des favoris visibles disparaissent | E0, E4 ; validée le 4 décembre 2026 |
-| D6 | Collections | Listes nommées par compte, référence `(source, id)` ; quota de création appliqué par la commande serveur, valeur fixée en E0. Au passage en gratuit, les collections existantes restent lisibles et modifiables, seule la création au-delà du quota est refusée | Tags personnels libres : doublonnent collections et tags. Quota vérifié par l'interface seule : contournable | E4 |
+| D6 | Collections | Listes nommées par compte, référence `(source, id)` ; quota de création appliqué par la commande serveur : 5 collections en gratuit, 100 en premium (7 décembre 2026). Au passage en gratuit, les collections existantes restent lisibles et modifiables, seule la création au-delà du quota est refusée | Tags personnels libres : doublonnent collections et tags. Quota vérifié par l'interface seule : contournable | E4 ; validée le 7 décembre 2026 |
 | D7 | Note | Note de 1 à 5 et texte libre, facultatifs, proposés après cuisson à côté du retour existant ; le texte libre n'est pas `personal_notes`, qui sert de description de repli aux recettes enregistrées. Notes et appartenances historiques reprises par une reprise rejouable (§6) | Remplacer « À refaire / Trop long / Je n'aime pas » par des étoiles : perd la raison du retour | E4 |
 | D8 | Saison | Composante de score de faible poids, avec raison affichée, neutre pour un ingrédient dont la saison est inconnue ; jamais un filtre implicite. Version du référentiel et poids inclus dans la clé de cache du moteur | Exclure les recettes hors saison | E6 |
 | D9 | Fin de minuteur | Son et vibration quand la page est visible, émis par l'onglet qui affiche la session ; rattrapage visuel au retour. Pas de notification locale dans ce lot | Promettre une alarme en arrière-plan depuis le web | E5 ; validée le 4 décembre 2026 |
 | D10 | Partage | Texte de la recette à champs explicites (titre, portions, ingrédients, étapes, source), même projection pour partage, copie et impression ; lien de l'application en complément | Page publique par jeton : ouvre un sujet de droits et de modération, à instruire séparément | E6 |
 | D11 | Recherche sémantique | Différée ; décidée sur un corpus de requêtes fournies volontairement, sans journal du texte saisi | Embeddings de recettes dès maintenant ; journaliser les recherches des utilisateurs | E7 |
-| D12 | Badge et incertitude | « Tout en stock » seulement si `available` sans incertitude sur un essentiel ; sinon « En stock, n à vérifier » | Afficher « Tout en stock » pour tout `available`, comme le statut brut du moteur | E3 ; validée le 4 décembre 2026 |
+| D12 | Badge et incertitude | « Tout en stock » seulement si `available` sans incertitude sur un essentiel ; sinon « En stock, n à vérifier ». Option B d'E0 : seule une quantité inconnue ou non convertible rend un essentiel incertain ; une date absente ou une quantité estimée ajoute une mention sans retirer le badge | Afficher « Tout en stock » pour tout `available`, comme le statut brut du moteur | E3 ; validée le 4 décembre 2026, précisée le 7 décembre 2026 (option B) |
 
 ## 6. Contrats de données
 
@@ -108,17 +108,18 @@ protein      famille de RecipeFacetExtractor                                   E
 diet         vegetarien | vegan   (évalué par evaluateConstraints)             E2
 ingredient   { product_id?, name }  (les deux formes du lien actuel)           E1
 sort         relevance | added                                                 E1
-             stock | time | cooked_recent | never_cooked                       E3
+             stock | time                                                      E3
+             cooked_recent | never_cooked   (reportés le 7 décembre 2026)
 cursor       pagination opaque                                                 E1
 ```
 
-Une valeur inconnue est ignorée côté client et refusée côté serveur. Dans la bibliothèque, chaque facette active filtre, avec ou sans texte : la levée du filtre de type de repas en présence de texte, propre aux suggestions du moteur, n'est pas reprise. Une recette dont la durée, le type de repas ou la difficulté est inconnue n'est pas rangée dans une valeur par défaut : elle sort du résultat dès que la facette correspondante est active, et le compteur l'annonce une seule fois par recette, même si plusieurs facettes sont inconnues. E0 a établi qu'aucune recette visible du catalogue ne porte la signature complète des valeurs par défaut. Une difficulté `3` isolée reste indiscernable du défaut SQL : la traiter comme réelle (3 recettes du catalogue) est proposé et se confirme avant E2. Une durée totale de 0, absente aujourd'hui, reste traitée comme inconnue.
+Une valeur inconnue est ignorée côté client et refusée côté serveur. Dans la bibliothèque, chaque facette active filtre, avec ou sans texte : la levée du filtre de type de repas en présence de texte, propre aux suggestions du moteur, n'est pas reprise. Une recette dont la durée, le type de repas ou la difficulté est inconnue n'est pas rangée dans une valeur par défaut : elle sort du résultat dès que la facette correspondante est active, et le compteur l'annonce une seule fois par recette, même si plusieurs facettes sont inconnues. E0 a établi qu'aucune recette visible du catalogue ne porte la signature complète des valeurs par défaut. Une difficulté `3` isolée reste indiscernable du défaut SQL : elle est traitée comme réelle (3 recettes du catalogue), par décision du 7 décembre 2026. Une durée totale de 0, absente aujourd'hui, reste traitée comme inconnue.
 
 Le filtre `ingredient` garde les deux appariements du lien « Cuisiner avec » : par identifiant de produit sur les lignes `recipe_ingredients`, par nom normalisé sur les ingrédients JSON du catalogue et des recettes enregistrées.
 
 **Facettes.** `RecipeFacetExtractor` reste la seule règle des familles de protéine. Le régime passe par `evaluateConstraints`, qui rend `compatible`, `verify` ou `incompatible` : une recette sans ingrédients est « à vérifier », jamais végane. E0 (7 décembre 2026) : les facettes stockées couvrent 58 % des recettes, et le catalogue comme les recettes enregistrées n'en ont pas ; 98 % des facettes présentes ont été modifiées après leur calcul, un indice de péremption et non une mesure. Les familles de protéine sont donc calculées à la lecture, comme le moteur aujourd'hui, sans migration ni backfill. L'assistant lit et écrit encore `recipes.recipe_facets` : son retrait suppose de migrer ce chemin. Part des 569 cartes dont la valeur est connue : durée 82 %, type de repas 95 % (les 9 recettes « plat » ou `main` sont à ranger en E2), difficulté 71 %, cuisine 88 %.
 
-**Projection de disponibilité.** Produite par `evaluateAvailability`, sans nouvelle règle, et partagée avec `/evaluate` : portions évaluées, nombre d'essentiels à acheter, nombre d'essentiels incertains (`QUANTITY_UNKNOWN`, `UNIT_UNKNOWN`, `UNIT_INCOMPATIBLE`, lot utilisé sans date ou sans quantité mesurée), présence d'un lot utilisé proche de sa date.
+**Projection de disponibilité.** Produite par `evaluateAvailability`, sans nouvelle règle, et partagée avec `/evaluate` : portions évaluées, nombre d'essentiels à acheter, nombre d'essentiels incertains (`QUANTITY_UNKNOWN`, `UNIT_UNKNOWN`, `UNIT_INCOMPATIBLE`, lot utilisé de quantité inconnue), présence d'un lot utilisé proche de sa date. Option B de D12, retenue le 7 décembre 2026 : un lot utilisé sans date, de type de date inconnu ou de quantité estimée ne rend pas l'essentiel incertain ; il ajoute une mention, dont le texte se fixe au plan de E3.
 
 | Projection | Texte de carte |
 | --- | --- |
@@ -126,6 +127,7 @@ Le filtre `ingredient` garde les deux appariements du lien « Cuisiner avec » :
 | `available`, n essentiels incertains | « En stock, n à vérifier » |
 | `missing`, n essentiels à acheter | « Il manque n » ; les trois premiers noms sur la fiche |
 | `verify` | « Quantités à vérifier » |
+| Lot utilisé sans date ou de quantité estimée | Mention ajoutée, sans retirer « Tout en stock » ni « En stock, n à vérifier » |
 | Lot alloué proche de sa date | Mention ajoutée : « Utilise un produit à finir », calculée depuis les allocations, pas reprise de la raison `NEAR_DATE` du classement |
 | Contrainte `incompatible` | Mention du profil ; pas de badge de stock |
 
@@ -143,8 +145,10 @@ Entrée : RecipeLibraryQuery
 Sortie E1 : { items: [{ reference, name, image, duration, servings, origin }],
               total, hidden_unknown: { count, by_facet }, next_cursor, calculated_at }
 Ajout E3  : items[].availability: { status, servings, missing_count, uncertain_count, near_date }
-            items[].constraint_status, items[].last_cooked_at, items[].cooked_count
-            stock_state: available | unavailable, history_state: complete | incomplete, stock_version
+            items[].constraint_status
+            stock_state: available | unavailable, stock_version
+Reporté   : items[].last_cooked_at, items[].cooked_count, history_state: complete | incomplete
+            (avec les tris d'historique, 7 décembre 2026)
 Effet  : aucun ; lecture seule
 ```
 
@@ -186,7 +190,7 @@ Second temps, E7, conditionnel : un corpus de requêtes fournies volontairement 
 | Résultats | Compteur, cartes avec badge, tri actif nommé |
 | Badge en attente | Carte affichée sans badge ; pas de « Tout en stock » par défaut |
 | Stock illisible (`stock_state`) | Recettes affichées sans badge, tri par stock indisponible et expliqué, réessai |
-| Historique incomplet (`history_state`) | Tris « cuisinées récemment » et « jamais cuisinées » indisponibles, avec la raison |
+| Historique incomplet (`history_state`) | Tris « cuisinées récemment » et « jamais cuisinées » indisponibles, avec la raison ; s'applique quand ces tris, reportés le 7 décembre 2026, seront livrés |
 | Aucun résultat | Filtres actifs rappelés, retrait d'un filtre ou de tous, accès à l'import |
 | Recettes masquées par donnée inconnue | Nombre et raison, lien pour les afficher |
 | Erreur | Message, réessai, saisie et filtres conservés |
@@ -238,7 +242,7 @@ Chaque étape est livrable seule ; son retrait ne casse pas les précédentes.
 | E0 — Référence | Réalisée le 7 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E0.md)), sans migration. État du disque revalidé (modifications locales du moteur commitées ou écartées par l'utilisateur) ; nombre de recettes par origine dont publiques d'autres comptes ; couverture des facettes, de `search_vector`, des durées et difficultés, provenance des valeurs `0` et `3` ; schéma actif et contenu des deux modèles de collections et des notes ; comptage des favoris dus à la seule règle `personal_rating >= 4` et des `recipes.is_favorite` ; coût d'évaluation en lot, taille de réponse et latence p95, avec seuils retenus ; inventaire des appelants des hooks et routes, y compris consommateurs externes de l'API | Accès à l'environnement de test |
 | E1 — Recherche | Schéma partagé (champs E1), lecture serveur paginée sur le périmètre RLS, dédoublonnage, titre + ingrédients + tags, filtre `ingredient` à deux formes, délai de frappe ; lectures de l'écran migrées | D1 tranchée sur les mesures E0 |
 | E2 — Filtres | Feuille de filtres, puces, compteur, recettes masquées annoncées, régime par le moteur, URL | E1 |
-| E3 — Stock et tri | Projection de disponibilité, badge, tris, `stock_state`, `history_state`, curseur versionné | E1 ; D2, D3, D12 |
+| E3 — Stock et tri | Projection de disponibilité, badge, tris hors historique, `stock_state`, curseur versionné ; tris d'historique et `history_state` reportés le 7 décembre 2026 | E1 ; D2, D3, D12 |
 | E4 — Favoris, collections, note | Commandes SQL, reprise rejouable et proposition de conversion des favoris, quota serveur, note et notes après cuisson, note comme signal de goût, export et effacement ; retrait des écritures directes une fois les clients migrés | Schéma E0 ; D5 à D7 |
 | E5 — Cuisson | Écran allumé, signal de fin avec acquittement, ingrédients par étape, durées détectées. Réalisée le 4 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5.md)), sans migration | Indépendante de E1 à E4 |
 | E5b — Ce que tu as utilisé | Récapitulatif déjà rempli en trois groupes, jauge « Il en reste combien ? » pour un emballage entamé, correction dans une feuille, conditionnement facultatif ; rien ne bloque la confirmation. Réalisée le 6 décembre 2026 ([compte rendu](../../docs/implementations/V11-03-E5b.md)), sans migration | E5 ; piste A des maquettes, avec les jauges de B, choisie le 4 décembre 2026 |
@@ -264,7 +268,7 @@ Tests à écrire d'abord, selon les conventions du dépôt (`*.v10.test.tsx` cô
 
 Critères de sortie :
 
-- [ ] E0 : rapport d'inventaire et mesures joints, seuils de complétude, de taille et de latence p95 fixés ; point de départ du moteur confirmé par l'utilisateur.
+- [x] E0 : rapport d'inventaire et mesures joints, seuils de complétude, de taille et de latence p95 fixés ; point de départ du moteur établi (#126) ; seuils confirmés par l'utilisateur le 7 décembre 2026.
 - [ ] Aucune recette accessible dans la bibliothèque actuelle ne disparaît du résultat, sur le jeu d'essai E0.
 - [ ] Sur ce jeu d'essai, une recherche sans accents et par ingrédient rend la liste dédoublonnée attendue, pour chacune des trois origines.
 - [ ] Chaque facette active est visible en puce, retirable, et présente dans l'URL.
