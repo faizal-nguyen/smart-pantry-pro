@@ -15,6 +15,7 @@ dist-ssr
 # Assistant QA run artifacts — local-only by default. Commit a specific
 # report manually if you want a "golden run" snapshot.
 output/assistant-qa/
+output/assistant-quality/
 
 # Editor directories and files
 .vscode/*

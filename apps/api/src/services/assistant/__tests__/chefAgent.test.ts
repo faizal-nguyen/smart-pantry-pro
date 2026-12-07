@@ -151,7 +151,7 @@ describe('immediate meals from pantry stock',()=>{
 
   it('requires concrete complete meals without restoring the library-first structure',()=>{
     const prompt=chefSystemPrompt(true);
-    expect(prompt).toContain('3 à 4 idées différentes de repas complets');
+    expect(prompt).toContain('2 à 3 idées différentes de repas complets');
     expect(prompt).toContain('du poulet au congélateur ne devient pas un repas minute');
     expect(prompt).toContain('details_complete=false');
     expect(prompt).not.toContain("PRIORITÉ — BDD d'abord");

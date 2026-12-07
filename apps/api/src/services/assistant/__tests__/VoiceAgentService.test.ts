@@ -23,7 +23,7 @@ import { VoiceAgentService, VoiceAgentError, extractRecipeProposalsFromExecuted 
 import type { AICompletionClient,AICompletionRequest } from '../../imports/RecipeExtractionService.js';
 import type { SpeechTranscriber } from '../../media/SpeechTranscriber.js';
 import type { ActionLogRow, ActionLogWriter } from '../ActionLogWriter.js';
-import { benchmarkConfig, type AssistantModelConfig } from '../../ai/ModelConfig.js';
+import { benchmarkConfig, freezeConfig, type AssistantModelConfig } from '../../ai/ModelConfig.js';
 import { StockCommandError } from '../../stock/StockCommandService.js';
 
 const SECRET = 'a'.repeat(64);
@@ -1038,7 +1038,10 @@ describe('V10-03D transport, receipts and replay boundaries',()=>{
         ...(count===1 ? {tool_calls:[{id:'recipe-call',name:'suggest_recipes_for_context',arguments:'{}'}]} : {})};
     },completeStream:async function*(){yield {done:false,delta:'SECRET_PARTIAL_STREAM avec du porc'};throw new Error('stream lost');}};
     const handler={execute:jest.fn(async()=>({result:{recipes:[{id:'r',name:'Soupe'}]}}))};
-    const {service}=makeService({ai,handlers:{suggest_recipes_for_context:handler}});
+    // Streaming synthesis only exists on the chat transport (baseline). Two full gpt-4o reservations of the
+    // current prompt exceed the 0.15 USD cap of one request, so this test of the fallback mechanics widens it.
+    const baseline=benchmarkConfig('baseline');
+    const {service}=makeService({ai,modelConfig:freezeConfig({...baseline,roles:{...baseline.roles},limits:{...baseline.limits,maxUsd:0.3}}),handlers:{suggest_recipes_for_context:handler}});
     const events:unknown[]=[];const response=await service.handleRequest({...input,text:'Une recette ?'},makeCtx(),event=>events.push(event));
     expect(handler.execute).toHaveBeenCalledTimes(1);expect(response.model_receipt?.calls.map(c=>c.purpose)).toEqual(['tool_selection','synthesis_stream','synthesis_fallback']);
     expect(response.model_receipt).toMatchObject({llm_usd:null,quality:'unknown'});expect(response.model_receipt?.known_subtotal_usd).toBeGreaterThan(0);
@@ -1379,7 +1382,7 @@ describe('stock-first meals (hungry-user report 2026-11-12)',()=>{
     const sent=JSON.stringify(requests[0].messages);
     expect(sent).toContain('Nouilles fraîches Lamian');
     expect(sent).toContain('ne devine ni la forme ni le poids');
-    expect(sent).toContain('3 à 4 idées différentes de repas complets');
+    expect(sent).toContain('2 à 3 idées différentes de repas complets');
     expect(sent).not.toContain("PRIORITÉ — BDD d'abord");
   });
 
@@ -1636,7 +1639,7 @@ describe('assistant reliability (audit 2026-11-07)',()=>{
     expect(system).toContain('Semaine prochaine : lundi 2026-11-09');
     // An explicit week asked for (benchmark plan.01) is not replaced by the current one.
     expect(system).toMatch(/explicitly[^\n]*always wins over today[^\n]*Only a relative date[^\n]*is copied from these lines/);
-    expect(system).toMatch(/Tutoie/);
+    expect(system).toMatch(/always use « tu », never « vous »/);expect(system).toMatch(/Tu tutoies/);
   });
   it('« J’ai cuisiné les pâtes carbonara »: the recipe found, the cook is prepared in the same turn',async()=>{
     const {ai,requests}=scripted([{call:{name:'search_recipes',arguments:'{"query":"carbonara"}'}},

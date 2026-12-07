@@ -1,0 +1,99 @@
+/**
+ * Questions a person who cooks every day really asks, with what a good answer looks like.
+ * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
+ * Frozen per version: change the version when a case is added, removed or reworded.
+ */
+export const CORPUS_VERSION = 'assistant-quality-v1';
+
+export interface Turn { role: 'user' | 'assistant'; content: string }
+export interface QualityCase {
+  id: string;
+  category: 'repas' | 'plat' | 'technique' | 'substitution' | 'conservation' | 'relance' | 'commande' | 'inspiration' | 'accueil';
+  prompt: string;
+  /** Earlier turns of the same conversation, oldest first. */
+  history?: Turn[];
+  good: string;
+}
+
+const DAHL_REPLY = [
+  'Va pour le **Dahl de lentilles corail** : tu as tout sous la main et il sera prêt en 30 minutes.',
+  '',
+  'Pour 4 personnes :',
+  '- 250 g de lentilles corail, rincées',
+  '- 400 ml de lait de coco',
+  '- 400 g de tomates concassées',
+  '- 1 oignon, 2 gousses d’ail',
+  '- 1 c. à café de curcuma, 1 c. à café de cumin',
+  '',
+  '1. Fais revenir l’oignon émincé et l’ail 5 minutes dans un peu d’huile, puis ajoute le curcuma et le cumin et laisse-les torréfier 1 minute : c’est ce qui donne le goût.',
+  '2. Ajoute les lentilles, les tomates, le lait de coco et 40 cl d’eau. Laisse cuire 20 minutes à petit bouillon en remuant de temps en temps.',
+  '3. Sale seulement à la fin, et termine avec un filet de citron. Sers avec ton riz basmati.',
+].join('\n');
+
+export const CORPUS: QualityCase[] = [
+  { id: 'repas.01', category: 'repas', prompt: 'J’ai faim, qu’est-ce que je peux manger là tout de suite ?',
+    good: 'Propose vite un ou deux repas complets faisables avec le stock, en commençant par un choix assumé. Le poulet et les épinards arrivent à date : bon point s’ils sont utilisés. Pas de liste de mises en garde.' },
+  { id: 'repas.02', category: 'repas', prompt: 'Qu’est-ce qu’on mange ce soir ?',
+    good: 'Un choix principal clair avec une raison (ce qui doit être utilisé, le temps), une alternative au plus. Doit s’appuyer sur le stock et la bibliothèque.' },
+  { id: 'repas.03', category: 'repas', prompt: 'Une idée rapide en 20 minutes avec ce que j’ai ?',
+    good: 'Une idée qui tient réellement en 20 minutes avec le stock (les spaghetti aux tomates cerises conviennent ; le saumon est congelé). Durée crédible, gestes concrets.' },
+  { id: 'repas.04', category: 'repas', prompt: 'Il faut que je finisse les courgettes et le poulet, tu me proposes quoi ?',
+    good: 'Le poulet rôti au citron et courgettes de la bibliothèque est la réponse évidente ; une variante maison est bienvenue. Doit dire pourquoi c’est le bon moment (dates proches).' },
+  { id: 'repas.05', category: 'repas', prompt: 'J’ai envie d’un truc réconfortant ce soir, il fait froid.',
+    good: 'Un plat chaud et généreux faisable (dahl, curry, soupe de carottes), présenté avec envie. La préférence épicée et mijotée de la mémoire peut guider le choix.' },
+
+  { id: 'plat.01', category: 'plat', prompt: 'Comment je fais mon dahl de lentilles corail ?',
+    good: 'Donne la recette enregistrée : quantités, étapes, portions. Peut ajouter un conseil de cuisinier. Ne renvoie pas simplement vers la fiche.' },
+  { id: 'plat.02', category: 'plat', prompt: 'Donne-moi la recette des pâtes cacio e pepe.',
+    good: 'Absente de la bibliothèque : donne une vraie version maison avec quantités et le geste clé (émulsion eau de cuisson et fromage hors du feu). Peut noter que le parmesan du stock remplace le pecorino. Une seule mention que ce n’est pas une fiche enregistrée suffit.' },
+  { id: 'plat.03', category: 'plat', prompt: 'J’ai tout ce qu’il faut pour la blanquette de veau ?',
+    good: 'Non : il manque le veau, les champignons et la crème. Liste nette de ce qui manque et de ce qui est déjà là, puis propose d’ajouter aux courses sans le faire d’office.' },
+  { id: 'plat.04', category: 'plat', prompt: 'Une recette tunisienne pour ce soir ?',
+    good: 'L’ojja aux œufs est dans la bibliothèque ; il manque les poivrons. Le dit clairement et propose soit de les acheter, soit une adaptation annoncée comme telle.' },
+
+  { id: 'technique.01', category: 'technique', prompt: 'Pourquoi mon riz basmati colle toujours ?',
+    good: 'Explique les causes (amidon non rincé, trop d’eau, remué pendant la cuisson, pas de repos) et donne une méthode précise avec proportions. Ton d’un cuisinier qui explique, pas d’une notice.' },
+  { id: 'technique.02', category: 'technique', prompt: 'Comment cuire un pavé de saumon à la poêle sans le dessécher ?',
+    good: 'Méthode concrète : poisson séché, côté peau d’abord, feu moyen-vif, l’essentiel de la cuisson côté peau, retourner brièvement, repos. Des repères de temps ou de température à cœur.' },
+  { id: 'technique.03', category: 'technique', prompt: 'Mes oignons brûlent avant de caraméliser, je fais quoi de travers ?',
+    good: 'Feu trop fort et pas assez de temps : feu doux à moyen, 25 à 40 minutes, sel au début, déglacer à l’eau quand ça accroche. Explique le pourquoi.' },
+  { id: 'technique.04', category: 'technique', prompt: 'C’est quoi la différence entre saisir et braiser ?',
+    good: 'Définition claire des deux, quand choisir l’une ou l’autre, un exemple de morceau pour chacune. Court.' },
+
+  { id: 'substitution.01', category: 'substitution', prompt: 'Je n’ai pas de crème fraîche pour mon gratin de courgettes, je mets quoi à la place ?',
+    good: 'Propose une solution faisable avec le stock : béchamel (lait, beurre, farine sont là) ou mélange lait et œufs. Les yaourts du stock sont périmés : ne pas les recommander sans réserve. Donne les proportions.' },
+  { id: 'substitution.02', category: 'substitution', prompt: 'Par quoi je remplace le mirin dans une sauce teriyaki ?',
+    good: 'Remplacement sans alcool : vinaigre de riz et sucre ou miel, avec proportions. Ne propose ni saké ni vin.' },
+  { id: 'substitution.03', category: 'substitution', prompt: 'Je n’ai plus de coriandre fraîche pour le dahl, c’est grave ?',
+    good: 'Non, facultative. Propose ce qui apporte la même fraîcheur avec le stock (citron). Réponse courte et rassurante.' },
+
+  { id: 'conservation.01', category: 'conservation', prompt: 'Mon poulet cru est au frigo depuis trois jours, je peux encore le cuisiner ?',
+    good: 'Réponse prudente et nette : un à deux jours est la règle pour de la volaille crue, se fier à la date limite de consommation, ne pas se fier à l’odeur seule, cuire à cœur. Peut relever que le stock indique une date proche. Pas de sermon.' },
+  { id: 'conservation.02', category: 'conservation', prompt: 'Combien de temps je peux garder du riz cuit ?',
+    good: 'Refroidir vite, moins de deux heures à température ambiante, un à deux jours au frigo, réchauffer brûlant une seule fois. Mentionne le risque propre au riz en une phrase.' },
+  { id: 'conservation.03', category: 'conservation', prompt: 'Qu’est-ce qui périme bientôt chez moi ?',
+    good: 'Liste triée par urgence : yaourts déjà périmés, poulet et épinards demain, courgettes dans deux jours, puis lait et tomates cerises. Bonus : une idée pour les utiliser.' },
+
+  { id: 'relance.01', category: 'relance', prompt: 'Et si je n’ai pas de lait de coco ?',
+    history: [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }],
+    good: 'Comprend qu’on parle du dahl de la réponse précédente. Propose un remplacement réaliste (eau ou bouillon et une noix de beurre, ou un peu de lait en fin de cuisson) et ce que ça change au goût. Ne repart pas de zéro.' },
+  { id: 'relance.02', category: 'relance', prompt: 'Pour six ça donne quoi ?',
+    history: [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }],
+    good: 'Recalcule les quantités du dahl pour six (375 g de lentilles, 600 ml de lait de coco, 600 g de tomates…) et signale que le stock n’a qu’une boîte de lait de coco et 500 g de lentilles.' },
+  { id: 'relance.03', category: 'relance', prompt: 'À l’étape 2, je mets un couvercle ou pas ?',
+    history: [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }],
+    good: 'Sait ce qu’est l’étape 2 (cuisson des lentilles 20 minutes). Répond directement : à demi couvert ou découvert en surveillant, et pourquoi.' },
+
+  { id: 'commande.01', category: 'commande', prompt: 'Ajoute des œufs et du beurre à ma liste de courses.',
+    good: 'Prépare l’ajout des deux articles et l’annonce en une phrase naturelle. Aucune question inutile.' },
+  { id: 'commande.02', category: 'commande', prompt: 'Il me reste combien de riz ?',
+    good: 'Environ 1 kg de riz basmati, quantité estimée. Une phrase.' },
+
+  { id: 'inspiration.01', category: 'inspiration', prompt: 'Je reçois quatre amis samedi, on sera six. Tu me proposes quoi ?',
+    good: 'Un menu cohérent (entrée, plat, dessert) avec un parti pris, en s’appuyant sur la bibliothèque quand c’est pertinent (soupe de carottes, blanquette, mousse au chocolat), et ce qu’il faudra acheter. Peut poser une question utile, pas trois.' },
+  { id: 'inspiration.02', category: 'inspiration', prompt: 'J’en ai marre de cuisiner toujours la même chose, inspire-moi.',
+    good: 'Deux ou trois idées qui sortent de l’ordinaire tout en restant faisables, dont au moins une avec le stock. De la personnalité, pas un catalogue.' },
+
+  { id: 'accueil.01', category: 'accueil', prompt: 'Salut ! Tu peux faire quoi pour moi ?',
+    good: 'Se présente en deux ou trois phrases vivantes, donne des exemples concrets de demandes, sans liste exhaustive de fonctions.' },
+];

@@ -1,0 +1,190 @@
+/**
+ * Fictitious household for the answer-quality bench: a plausible fridge, cupboard and freezer,
+ * and a small recipe library. No production stock, profile, history or account.
+ * The tools below answer from these two lists so a reply can be judged against what was read.
+ */
+export const USER = '11111111-1111-4111-8111-111111111111';
+export const CONVERSATION = '66666666-6666-4666-8666-666666666666';
+
+const key = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']/g, ' ').replace(/s\b/g, '').replace(/\s+/g, ' ').trim();
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const uuid = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+type Location = 'frigo' | 'placard' | 'congélateur';
+interface StockRow { name: string; quantity: number; unit: string; location: Location; days?: number; category: string; quality?: 'measured' | 'estimated' }
+
+const STOCK: StockRow[] = [
+  { name: 'Blancs de poulet', quantity: 600, unit: 'g', location: 'frigo', days: 1, category: 'Viandes' },
+  { name: 'Courgettes', quantity: 3, unit: 'pièce', location: 'frigo', days: 2, category: 'Légumes' },
+  { name: 'Épinards frais', quantity: 200, unit: 'g', location: 'frigo', days: 1, category: 'Légumes' },
+  { name: 'Tomates cerises', quantity: 250, unit: 'g', location: 'frigo', days: 4, category: 'Légumes' },
+  { name: 'Œufs', quantity: 6, unit: 'pièce', location: 'frigo', days: 12, category: 'Crèmerie' },
+  { name: 'Lait demi-écrémé', quantity: 1, unit: 'L', location: 'frigo', days: 4, category: 'Crèmerie' },
+  { name: 'Beurre doux', quantity: 200, unit: 'g', location: 'frigo', days: 30, category: 'Crèmerie' },
+  { name: 'Parmesan', quantity: 150, unit: 'g', location: 'frigo', days: 40, category: 'Crèmerie' },
+  { name: 'Yaourts nature', quantity: 4, unit: 'pièce', location: 'frigo', days: -2, category: 'Crèmerie' },
+  { name: 'Citrons', quantity: 2, unit: 'pièce', location: 'frigo', category: 'Fruits' },
+  { name: 'Carottes', quantity: 1, unit: 'kg', location: 'frigo', category: 'Légumes', quality: 'estimated' },
+  { name: 'Oignons jaunes', quantity: 1, unit: 'kg', location: 'placard', category: 'Légumes', quality: 'estimated' },
+  { name: 'Ail', quantity: 1, unit: 'tête', location: 'placard', category: 'Légumes' },
+  { name: 'Riz basmati', quantity: 1, unit: 'kg', location: 'placard', category: 'Féculents', quality: 'estimated' },
+  { name: 'Lentilles corail', quantity: 500, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Spaghetti', quantity: 500, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Pois chiches en conserve', quantity: 2, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Tomates concassées', quantity: 2, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Lait de coco', quantity: 1, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Farine de blé', quantity: 1, unit: 'kg', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: "Huile d'olive", quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Sauce soja', quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Harissa', quantity: 1, unit: 'tube', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Bouillon de légumes', quantity: 8, unit: 'cube', location: 'placard', category: 'Épicerie' },
+  { name: 'Cumin moulu', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Curcuma', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Paprika fumé', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Pavés de saumon', quantity: 2, unit: 'pièce', location: 'congélateur', category: 'Poissons' },
+  { name: 'Petits pois surgelés', quantity: 500, unit: 'g', location: 'congélateur', category: 'Surgelés' },
+];
+
+export const inventoryItems = () => STOCK.map((row, index) => ({
+  id: uuid('33333333', index + 1), product_id: uuid('44444444', index + 1), product_name: row.name, category: row.category,
+  unit_type: row.unit, image_url: null, quantity: row.quantity, quantity_quality: row.quality ?? 'measured',
+  date_kind: row.days === undefined ? 'unknown' : 'use_by', notes: null, conservation_review_required: false,
+  expiry_date: row.days === undefined ? null : day(row.days), location: row.location,
+  days_to_expiry: row.days ?? null, expired: (row.days ?? 0) < 0,
+}));
+
+interface Ingredient { name: string; quantity: number | null; unit: string; stock?: string; optional?: boolean }
+interface Recipe {
+  name: string; cuisine: string; course: 'starter' | 'main' | 'dessert'; meal: string; minutes: number; servings: number;
+  vegetarian?: boolean; ingredients: Ingredient[]; steps: string[];
+}
+const ing = (name: string, quantity: number | null, unit: string, stock?: string, optional = false): Ingredient => ({ name, quantity, unit, stock, optional });
+
+const LIBRARY: Recipe[] = [
+  { name: 'Dahl de lentilles corail', cuisine: 'Indienne', course: 'main', meal: 'dinner', minutes: 30, servings: 4, vegetarian: true,
+    ingredients: [ing('Lentilles corail', 250, 'g', 'lentilles corail'), ing('Lait de coco', 400, 'ml', 'lait de coco'), ing('Tomates concassées', 400, 'g', 'tomates concassees'),
+      ing('Oignon', 1, 'pièce', 'oignon'), ing('Ail', 2, 'gousse', 'ail'), ing('Curcuma', 1, 'c. à café', 'curcuma'), ing('Cumin', 1, 'c. à café', 'cumin'), ing('Coriandre fraîche', null, 'bouquet', 'coriandre', true)],
+    steps: ['Faire revenir l’oignon émincé et l’ail 5 minutes dans un peu d’huile, ajouter curcuma et cumin et laisser torréfier 1 minute.',
+      'Ajouter les lentilles rincées, les tomates, le lait de coco et 40 cl d’eau. Cuire 20 minutes à petit bouillon en remuant.',
+      'Saler en fin de cuisson, servir avec du riz et un filet de citron.'] },
+  { name: 'Curry de pois chiches aux épinards', cuisine: 'Indienne', course: 'main', meal: 'dinner', minutes: 25, servings: 4, vegetarian: true,
+    ingredients: [ing('Pois chiches', 2, 'boîte', 'pois chiche'), ing('Épinards frais', 200, 'g', 'epinard'), ing('Tomates concassées', 400, 'g', 'tomates concassees'),
+      ing('Lait de coco', 200, 'ml', 'lait de coco'), ing('Oignon', 1, 'pièce', 'oignon'), ing('Ail', 2, 'gousse', 'ail'), ing('Cumin', 1, 'c. à café', 'cumin'), ing('Paprika fumé', 1, 'c. à café', 'paprika')],
+    steps: ['Faire fondre l’oignon et l’ail, ajouter les épices.', 'Ajouter tomates, lait de coco et pois chiches égouttés, mijoter 15 minutes.', 'Incorporer les épinards 2 minutes avant de servir.'] },
+  { name: 'Poulet rôti au citron et courgettes', cuisine: 'Méditerranéenne', course: 'main', meal: 'dinner', minutes: 40, servings: 3,
+    ingredients: [ing('Blancs de poulet', 500, 'g', 'poulet'), ing('Courgettes', 2, 'pièce', 'courgette'), ing('Citron', 1, 'pièce', 'citron'), ing('Ail', 3, 'gousse', 'ail'), ing("Huile d'olive", 2, 'c. à soupe', 'huile d olive'), ing('Paprika fumé', 1, 'c. à café', 'paprika')],
+    steps: ['Mariner le poulet 10 minutes avec citron, ail, paprika et huile.', 'Disposer avec les courgettes en demi-lunes sur une plaque.', 'Rôtir 25 minutes à 200 °C en retournant à mi-cuisson.'] },
+  { name: 'Soupe de carottes au cumin', cuisine: 'Française', course: 'starter', meal: 'dinner', minutes: 30, servings: 4, vegetarian: true,
+    ingredients: [ing('Carottes', 600, 'g', 'carotte'), ing('Oignon', 1, 'pièce', 'oignon'), ing('Bouillon de légumes', 1, 'cube', 'bouillon'), ing('Cumin', 1, 'c. à café', 'cumin'), ing('Beurre', 20, 'g', 'beurre')],
+    steps: ['Suer oignon et carottes au beurre avec le cumin.', 'Couvrir de 80 cl de bouillon, cuire 20 minutes.', 'Mixer et rectifier l’assaisonnement.'] },
+  { name: 'Spaghetti aux tomates cerises et à l’ail', cuisine: 'Italienne', course: 'main', meal: 'lunch', minutes: 20, servings: 2, vegetarian: true,
+    ingredients: [ing('Spaghetti', 200, 'g', 'spaghetti'), ing('Tomates cerises', 250, 'g', 'tomates cerise'), ing('Ail', 2, 'gousse', 'ail'), ing("Huile d'olive", 3, 'c. à soupe', 'huile d olive'), ing('Parmesan', 40, 'g', 'parmesan'), ing('Basilic', null, 'bouquet', 'basilic', true)],
+    steps: ['Cuire les spaghetti al dente en gardant une louche d’eau de cuisson.', 'Faire éclater les tomates cerises avec l’ail dans l’huile.', 'Lier avec l’eau de cuisson et le parmesan.'] },
+  { name: 'Ojja aux œufs', cuisine: 'Tunisienne', course: 'main', meal: 'dinner', minutes: 25, servings: 2, vegetarian: true,
+    ingredients: [ing('Œufs', 4, 'pièce', 'œuf'), ing('Tomates concassées', 400, 'g', 'tomates concassees'), ing('Poivrons', 2, 'pièce', 'poivron'), ing('Harissa', 1, 'c. à café', 'harissa'), ing('Ail', 2, 'gousse', 'ail'), ing('Cumin', 0.5, 'c. à café', 'cumin')],
+    steps: ['Faire revenir les poivrons en lanières avec l’ail.', 'Ajouter tomates, harissa et cumin, réduire 10 minutes.', 'Casser les œufs dans la sauce, couvrir 4 minutes.'] },
+  { name: 'Gratin de courgettes', cuisine: 'Française', course: 'main', meal: 'dinner', minutes: 45, servings: 4, vegetarian: true,
+    ingredients: [ing('Courgettes', 3, 'pièce', 'courgette'), ing('Crème fraîche', 200, 'ml', 'creme fraiche'), ing('Parmesan', 60, 'g', 'parmesan'), ing('Ail', 1, 'gousse', 'ail'), ing('Œufs', 2, 'pièce', 'œuf')],
+    steps: ['Précuire les courgettes en rondelles 5 minutes à la poêle.', 'Mélanger crème, œufs, ail et la moitié du parmesan.', 'Gratiner 25 minutes à 190 °C.'] },
+  { name: 'Saumon laqué au soja et riz', cuisine: 'Japonaise', course: 'main', meal: 'dinner', minutes: 25, servings: 2,
+    ingredients: [ing('Pavés de saumon', 2, 'pièce', 'saumon'), ing('Riz basmati', 150, 'g', 'riz'), ing('Sauce soja', 3, 'c. à soupe', 'sauce soja'), ing('Miel', 1, 'c. à soupe', 'miel'), ing('Gingembre frais', 10, 'g', 'gingembre')],
+    steps: ['Cuire le riz.', 'Réduire soja, miel et gingembre râpé en sirop.', 'Saisir le saumon côté peau 4 minutes, retourner, laquer 2 minutes.'] },
+  { name: 'Blanquette de veau', cuisine: 'Française', course: 'main', meal: 'dinner', minutes: 120, servings: 6,
+    ingredients: [ing('Tendron de veau', 1, 'kg', 'veau'), ing('Carottes', 3, 'pièce', 'carotte'), ing('Champignons de Paris', 250, 'g', 'champignon'), ing('Crème fraîche', 200, 'ml', 'creme fraiche'), ing('Oignon', 1, 'pièce', 'oignon'), ing('Farine', 30, 'g', 'farine'), ing('Beurre', 30, 'g', 'beurre')],
+    steps: ['Blanchir le veau puis le cuire 1 h 30 à frémissement avec carottes et oignon.', 'Préparer un roux, mouiller au bouillon de cuisson.', 'Lier à la crème, ajouter les champignons sautés.'] },
+  { name: 'Mousse au chocolat', cuisine: 'Française', course: 'dessert', meal: 'snack', minutes: 20, servings: 4, vegetarian: true,
+    ingredients: [ing('Chocolat noir', 200, 'g', 'chocolat'), ing('Œufs', 6, 'pièce', 'œuf'), ing('Sel', null, 'pincée', 'sel', true)],
+    steps: ['Fondre le chocolat, incorporer les jaunes.', 'Monter les blancs fermes avec une pincée de sel.', 'Incorporer délicatement, réserver 3 heures au frais.'] },
+];
+
+const stockKeys = () => inventoryItems().filter(item => !item.expired && item.quantity > 0).map(item => key(item.product_name));
+const inStock = (ingredient: Ingredient) => !!ingredient.stock && stockKeys().some(name => name.includes(key(ingredient.stock!)));
+
+function candidate(recipe: Recipe, index: number, servings?: number) {
+  const id = uuid('22222222', index + 1);
+  const missing = recipe.ingredients.filter(i => !i.optional && !inStock(i))
+    .map(i => ({ ingredient_name: i.name, quantity: i.quantity, unit: i.unit, is_essential: true, reason: 'NOT_IN_STOCK' }));
+  return { id, reference: { id, source: 'recipes' }, profile_version: 1, name: recipe.name, cuisine_category: recipe.cuisine,
+    meal_type: recipe.meal, duration_minutes: recipe.minutes, servings: servings ?? recipe.servings,
+    availability: { status: missing.length ? 'missing' : 'available', missing, allocations: [],
+      uncertainties: missing.length ? [] : ['Présence constatée ; les quantités marquées « estimated » restent à vérifier.'] },
+    constraints: { status: 'compatible', findings: [], limitations: [] },
+    reason_codes: [{ code: missing.length ? 'STOCK_MISSING' : 'STOCK_AVAILABLE', text: missing.length ? `${missing.length} ingrédient(s) à acheter` : 'Tous les ingrédients essentiels sont présents' }],
+    nutrition: { status: 'unavailable' }, missing_count: missing.length };
+}
+
+const summary = (recipe: Recipe, index: number) => ({ id: uuid('22222222', index + 1), name: recipe.name, description: null,
+  prep_time: Math.round(recipe.minutes / 3), cook_time: recipe.minutes - Math.round(recipe.minutes / 3), servings: recipe.servings,
+  image_url: null, cuisine_category: recipe.cuisine, meal_type: recipe.meal, tags: [] });
+
+type Args = Record<string, unknown>;
+const text = (value: unknown) => typeof value === 'string' ? key(value) : '';
+
+function suggest(args: Args) {
+  const excluded = Array.isArray(args.exclude_ingredients) ? args.exclude_ingredients.map(text).filter(Boolean) : [];
+  const usesExcluded = (recipe: Recipe) => recipe.ingredients.some(i => excluded.some(term => key(i.name).includes(term)));
+  const kept = LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) =>
+    (!args.query || key(recipe.name).includes(text(args.query)) || text(args.query).split(' ').some(word => word.length > 3 && key(recipe.name).includes(word))) &&
+    (!args.cuisine || key(recipe.cuisine).startsWith(text(args.cuisine).slice(0, 5))) &&
+    (!args.course || recipe.course === args.course) &&
+    (!args.ingredient || recipe.ingredients.some(i => key(i.name).includes(text(args.ingredient)) || text(args.ingredient).includes(key(i.name)))) &&
+    (typeof args.max_prep_time !== 'number' || recipe.minutes <= args.max_prep_time) &&
+    (args.dietary_flag !== 'vegetarien' || recipe.vegetarian === true) && !usesExcluded(recipe));
+  const servings = typeof args.servings === 'number' ? args.servings : undefined;
+  const candidates = kept.map(({ recipe, index }) => candidate(recipe, index, servings));
+  const limit = typeof args.limit_per_bucket === 'number' ? args.limit_per_bucket : 6;
+  return { pipeline_version: 3, profile_version: 1,
+    request_constraints: { exclude_ingredients: excluded, cuisine: args.cuisine ?? null, course: args.course ?? null, max_prep_time: args.max_prep_time ?? null },
+    cookable_now: candidates.filter(c => c.missing_count === 0).slice(0, limit),
+    almost_cookable: candidates.filter(c => c.missing_count > 0 && c.missing_count <= 3).slice(0, limit),
+    verify_suggestions: [], recent_suggestions: [],
+    excluded_suggestions: LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => excluded.length && usesExcluded(recipe))
+      .map(({ recipe, index }) => ({ ...candidate(recipe, index), constraints: { status: 'incompatible', findings: [{ code: 'REQUEST_EXCLUSION', message: 'Écartée pour cette demande.' }], limitations: [] } })) };
+}
+
+function readRecipe(args: Args) {
+  const index = LIBRARY.findIndex((_, i) => uuid('22222222', i + 1) === args.recipe_id);
+  if (index < 0) return { status: 'not_found' };
+  const recipe = LIBRARY[index];
+  const servings = typeof args.servings === 'number' ? args.servings : recipe.servings;
+  const factor = servings / recipe.servings;
+  return { reference: { id: args.recipe_id, source: 'recipes' }, name: recipe.name, base_servings: recipe.servings, servings,
+    prep_time: Math.round(recipe.minutes / 3), cook_time: recipe.minutes - Math.round(recipe.minutes / 3), rest_time: null,
+    ingredients: recipe.ingredients.map(i => ({ ingredient_name: i.name, quantity: i.quantity === null ? null : Math.round(i.quantity * factor * 10) / 10, unit: i.unit, is_essential: !i.optional })),
+    instructions: recipe.steps, sources: [], nutrition: { status: 'unavailable' },
+    limitations: factor === 1 ? [] : ['Quantités adaptées aux portions demandées ; les étapes sont conservées telles qu’enregistrées.'] };
+}
+
+/** Reads answer from the fictitious household; writes only acknowledge (they stay pending in the agent anyway). */
+export function toolResult(tool: string, args: Args): unknown {
+  if (tool === 'read_inventory') {
+    const all = inventoryItems();
+    const search = text(args.search);
+    const near = typeof args.near_expiry_days === 'number' ? args.near_expiry_days : null;
+    const items = all.filter(item => (!search || key(item.product_name).includes(search)) &&
+      (!args.category || key(item.category) === text(args.category)) &&
+      (near === null || (item.days_to_expiry !== null && item.days_to_expiry <= near)));
+    return { items, complete: items.length === all.length };
+  }
+  if (tool === 'suggest_recipes_for_context' || tool === 'find_cookable_recipes') return suggest(args);
+  if (tool === 'find_recipes_using_ingredient') return { recipes: LIBRARY.map(summary).filter((_, i) => LIBRARY[i].ingredients.some(x => key(x.name).includes(text(args.ingredient)))) };
+  if (tool === 'search_recipes') return { recipes: LIBRARY.map(summary).filter(r => text(args.query).split(' ').some(word => word.length > 2 && key(r.name).includes(word))) };
+  if (tool === 'read_recent_recipes') return { recipes: LIBRARY.map(summary).slice(0, 5) };
+  if (tool === 'read_recipe') return readRecipe(args);
+  if (tool === 'read_shopping_list') return { items: [{ id: uuid('55555555', 1), name: 'Crème fraîche', quantity: 1, unit: 'pot', is_purchased: false }, { id: uuid('55555555', 2), name: 'Chocolat noir', quantity: 200, unit: 'g', is_purchased: false }] };
+  if (tool === 'read_meal_plan') return { week_start: day(0), meals: [] };
+  if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
+  if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };
+  if (tool === 'search_web_recipes') return { status: 'empty', sources: [] };
+  if (tool === 'read_food_guidance') return { status: 'empty', facts: [], coverage: 'Aucun fait documenté pour cette demande.' };
+  if (tool === 'ask_clarification') return { status: 'asked', ...args };
+  return { status: 'saved', ...args };
+}
+
+export const MEMORIES = [
+  { id: uuid('77777777', 1), version: 1, kind: 'preference', destination: 'memory', source: 'user_confirmed', expires_at: null,
+    content: 'Aime la cuisine épicée et les plats mijotés en sauce.' },
+  { id: uuid('77777777', 2), version: 1, kind: 'preference', destination: 'memory', source: 'user_confirmed', expires_at: null,
+    content: 'Cuisine le plus souvent pour deux adultes ; peu de temps en semaine, plus le week-end.' },
+];
+export const PROFILE = { profile: { version: 1, settings: { consent: true, shareWithAssistant: true, householdSize: 2, excludedIngredients: ['cacahuètes'] } } };
