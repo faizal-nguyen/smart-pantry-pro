@@ -37,12 +37,17 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   presentation?: "center" | "sheet"
   /** Sheets only: opens at half height (medium detent) and expands by dragging up, for long lists. */
   expandable?: boolean
+  /**
+   * `false` when the content brings its own « Annuler / OK » bar (sheets 2026-12-07): the round
+   * close button is not shown, and stays only for the drag down, which closes through it.
+   */
+  closeButton?: boolean
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, presentation = "center", expandable = false, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onFocus, ...props }, ref) => {
+>(({ className, children, presentation = "center", expandable = false, closeButton = true, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onFocus, ...props }, ref) => {
   const sheet = presentation === "sheet"
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const overlayRef = React.useRef<HTMLDivElement>(null)
@@ -73,7 +78,7 @@ const DialogContent = React.forwardRef<
       >
         {sheet && <div className="sheet-grabber" data-sheet-handle="" aria-hidden="true" />}
         {children}
-        <DialogPrimitive.Close ref={closeRef} className="dialog-close absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+        <DialogPrimitive.Close ref={closeRef} hidden={!closeButton} tabIndex={closeButton ? undefined : -1} className={cn("dialog-close absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground", !closeButton && "hidden")}>
           <X className="h-4 w-4" />
           <span className="sr-only">Fermer</span>
         </DialogPrimitive.Close>
