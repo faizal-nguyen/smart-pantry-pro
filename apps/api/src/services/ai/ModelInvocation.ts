@@ -21,14 +21,17 @@ export class ModelInvocation {
   private readonly toolCosts:AssociatedToolCost[]=[];
   private reserved=0;
   private limitReason:string|null=null;
-  private readonly deadline:number;
-  constructor(readonly id:string,readonly config:AssistantModelConfig,private readonly ai:AICompletionClient,start=Date.now()) { this.deadline=start+config.limits.deadlineMs; }
+  private deadline:number;
+  private maxUsd:number;
+  constructor(readonly id:string,readonly config:AssistantModelConfig,private readonly ai:AICompletionClient,private readonly start=Date.now()) { this.deadline=start+config.limits.deadlineMs;this.maxUsd=config.limits.maxUsd; }
+  /** A week plan (PRP V11-07, D5): this invocation may last and spend what the planning limits allow. */
+  usePlanningLimits() { this.deadline=this.start+this.config.limits.planning.deadlineMs;this.maxUsd=this.config.limits.planning.maxUsd; }
   checkWork() { if(Date.now()>=this.deadline) {this.limitReason='deadline';throw new Error('INVOCATION_DEADLINE');} }
   addToolCost(actionId:string,tool:string,usd:number|null) {
     const value=typeof usd==='number'&&Number.isFinite(usd)&&usd>=0 ? usd : null;
     this.toolCosts.push({action_id:actionId,tool,usd:value,quality:value===null ? 'unknown':'estimated'});
     if(value!==null) this.reserved+=value;
-    else this.reserved=this.config.limits.maxUsd; // no new paid round after an unpriced paid tool
+    else this.reserved=this.maxUsd; // no new paid round after an unpriced paid tool
   }
   receipt():AssistantModelReceipt {
     const incomplete=this.calls.some(c=>c.quality==='unknown')||this.toolCosts.some(c=>c.quality==='unknown');
@@ -48,7 +51,7 @@ export class ModelInvocation {
     // Search content is billed input too: reserve the provider's full 128k search window.
     const reserve=maximumCallCost(target.model,Buffer.byteLength(JSON.stringify([text,request.tools,request.continuation]))+images*IMAGE_RESERVE_TOKENS+(request.webSearch ? 128000*4 : 0),target.maxOutputTokens)
       +(request.webSearch?.maxCalls ?? 0)*WEB_SEARCH_USD;
-    if(this.reserved+reserve>this.config.limits.maxUsd) {this.limitReason='budget';throw new Error('INVOCATION_COST_LIMIT');}
+    if(this.reserved+reserve>this.maxUsd) {this.limitReason='budget';throw new Error('INVOCATION_COST_LIMIT');}
     this.reserved+=reserve;
     const started=Date.now();const timeout=Math.min(target.timeoutMs,this.deadline-started);const controller=new AbortController();
     let timer:ReturnType<typeof setTimeout>|undefined;

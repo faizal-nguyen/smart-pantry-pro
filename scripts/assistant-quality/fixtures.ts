@@ -102,7 +102,8 @@ const stock = () => household === 'semaine' ? WEEK_STOCK : STOCK;
 export const inventoryItems = () => stock().map((row, index) => ({
   id: uuid('33333333', index + 1), product_id: uuid('44444444', index + 1), product_name: row.name, category: row.category,
   unit_type: row.unit, image_url: null, quantity: row.quantity, quantity_quality: row.quality ?? 'measured',
-  date_kind: row.days === undefined ? 'unknown' : 'use_by', notes: null, conservation_review_required: false,
+  // A shelf product carries a best-before date (DDM), a fresh one a use-by date (DLC).
+  date_kind: row.days === undefined ? 'unknown' : row.location === 'placard' ? 'best_before' : 'use_by', notes: null, conservation_review_required: false,
   expiry_date: row.days === undefined ? null : day(row.days), location: row.location,
   days_to_expiry: row.days ?? null, expired: (row.days ?? 0) < 0,
 }));
@@ -210,6 +211,22 @@ function readRecipe(args: Args) {
 }
 
 /** Reads answer from the fictitious household; writes only acknowledge (they stay pending in the agent anyway). */
+/** The library proposal of the week-menu household (V11-01 shape, as propose_week_plan gives it to the model). */
+const WEEK_LIBRARY = [
+  { recipe: 'Palak paneer', duration_minutes: 35, reasons: ['Finit le paneer', 'Cuisine indienne'], missing: [{ name: 'Ail', quantity: 2, unit: 'gousse', status: 'to_buy' }] },
+  { recipe: 'Chili con carne aux haricots noirs', duration_minutes: 40, reasons: ['Utilise les steaks hachés congelés'], missing: [] },
+  { recipe: 'Poulet rôti au paprika fumé et grenailles', duration_minutes: 55, reasons: ['Protéine du congélateur'], missing: [{ name: 'Ail', quantity: 2, unit: 'gousse', status: 'to_buy' }] },
+  { recipe: 'Merlu à la tomate et au cumin', duration_minutes: 30, reasons: ['Poisson rapide en semaine'], missing: [{ name: 'Citron jaune', quantity: 1, unit: 'pièce', status: 'to_buy' }] },
+  { recipe: 'Houmous maison et pitas grillées', duration_minutes: 15, reasons: ['Cuisine libanaise'], missing: [{ name: 'Ail', quantity: 1, unit: 'gousse', status: 'verify' }] },
+];
+function weekProposal(args: Record<string, unknown>) {
+  const slots = (Array.isArray(args.slots) ? args.slots : []) as Array<{ date: string; meal_type: string }>;
+  const library = household === 'semaine' ? WEEK_LIBRARY : LIBRARY.slice(0, 5).map(recipe => ({ recipe: recipe.name, duration_minutes: recipe.minutes, reasons: [] as string[], missing: [] as Array<{ name: string; quantity: number; unit: string; status: string }> }));
+  return { weeks: [{ proposal_id: 'f'.repeat(32), week_start: slots[0]?.date ?? '', expires_at: '', slots: slots.map((slot, index) => library[index]
+    ? { ...slot, status: 'proposed', ...library[index], from_library: true, servings: 2, availability: library[index].missing.length ? 'to_buy' : 'in_stock' }
+    : { ...slot, status: 'empty', cause: 'POOL_EXHAUSTED' }) }], already_planned: [], passed: [], unavailable: [] };
+}
+
 export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_inventory') {
     const all = inventoryItems();
@@ -233,6 +250,7 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
   if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };
   if (tool === 'search_web_recipes') return { status: 'empty', sources: [] };
+  if (tool === 'propose_week_plan') return weekProposal(args);
   if (tool === 'read_food_guidance') return { status: 'empty', facts: [], coverage: 'Aucun fait documenté pour cette demande.' };
   if (tool === 'ask_clarification') return { status: 'asked', ...args };
   return { status: 'saved', ...args };

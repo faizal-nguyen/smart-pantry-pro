@@ -44,7 +44,8 @@ function readable(result: unknown): string {
   if (Array.isArray(items) && items.every(item => typeof item.product_name === 'string')) {
     return `${items.length} produit(s) en stock :\n` + items.map(item => `- ${item.product_name} : ${item.quantity} ${item.unit_type}` +
       `${item.quantity_quality === 'estimated' ? ' (estimé)' : ''}, ${item.location}` +
-      `${item.expired ? `, périmé depuis le ${item.expiry_date}` : typeof item.days_to_expiry === 'number' ? `, date le ${item.expiry_date} (dans ${item.days_to_expiry} jour(s))` : ''}`).join('\n');
+      `${item.expired ? `, périmé depuis le ${item.expiry_date}` : typeof item.days_to_expiry === 'number' ? `, date le ${item.expiry_date} (dans ${item.days_to_expiry} jour(s))` : ''}` +
+      `${item.date_kind === 'best_before' ? ' (DDM)' : item.date_kind === 'use_by' ? ' (DLC)' : ''}`).join('\n');
   }
   return JSON.stringify(result).slice(0, RESULT_CHARS);
 }

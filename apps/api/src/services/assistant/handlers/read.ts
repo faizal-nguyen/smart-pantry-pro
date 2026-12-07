@@ -2,6 +2,7 @@ import {recipeNameMatchScore,recipeWordMatches,conservationReviewRequired} from 
 import {ReadRecipeHandler} from './recipeDetail.js';
 import {ReadFoodGuidanceHandler} from './foodGuidance.js';
 import {SearchWebRecipesHandler} from './webRecipes.js';
+import {ProposeWeekPlanHandler} from './weekPlan.js';
 /**
  * PRP-221 J5a — Read tool handlers.
  *
@@ -663,4 +664,5 @@ export function registerReadHandlers(registry: ToolHandlerRegistry): void {
   registry.register('find_recipes_using_ingredient', new FindRecipesUsingIngredientHandler());
   registry.register('find_cookable_recipes', new FindCookableRecipesHandler());
   registry.register('suggest_recipes_for_context', new SuggestRecipesForContextHandler());
+  registry.register('propose_week_plan', new ProposeWeekPlanHandler());
 }

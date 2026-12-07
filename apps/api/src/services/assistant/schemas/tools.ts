@@ -123,6 +123,13 @@ const readMealPlanArgs = z.object({
 }).refine(args => !!args.date || !!args.week_start, { message: 'date (YYYY-MM-DD) is required', path: ['date'] });
 export type ReadMealPlanArgs = z.infer<typeof readMealPlanArgs>;
 
+/** PRP V11-07 E1: the slots of a week plan; the server fills them from the library (V11-01 proposal). */
+const proposeWeekPlanArgs = z.object({
+  slots: z.array(z.object({ date: isoDate, meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']) }).strict()).min(1).max(28),
+  servings: z.number().int().min(1).max(20).optional(),
+}).strict();
+export type ProposeWeekPlanArgs = z.infer<typeof proposeWeekPlanArgs>;
+
 const findCookableArgs = z.object({
   max_missing_ingredients: z.number().int().min(0).max(10).optional(),
   max_prep_time: z.number().int().min(1).max(600).optional(),
@@ -465,6 +472,24 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       required: ['date'],
       properties: {
         date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Any day of the wanted week, copied from the TODAY lines' },
+      },
+      additionalProperties: false,
+    },
+    defaultRiskTier: 'read',
+    reversible: false,
+  },
+  {
+    name: 'propose_week_plan',
+    description: 'Propose library recipes for several meals of the coming days at once (a week plan), judged against the stock day after day: per slot the recipe, duration, servings, what is left to buy, and empty slots. Writes nothing. Use it when several meals across days are asked for.',
+    schema: proposeWeekPlanArgs,
+    jsonSchema: {
+      type: 'object',
+      required: ['slots'],
+      properties: {
+        slots: { type: 'array', minItems: 1, maxItems: 28, items: { type: 'object', required: ['date', 'meal_type'], additionalProperties: false, properties: {
+          date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Day of the meal, copied from the TODAY lines' },
+          meal_type: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] } } } },
+        servings: { type: 'integer', minimum: 1, maximum: 20 },
       },
       additionalProperties: false,
     },

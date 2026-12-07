@@ -85,6 +85,8 @@ import {
 } from './chefAgent.js';
 
 import { ASSISTANT_VOICE, VOICE_REMINDER } from './assistantVoice.js';
+import { parisDay, parseWeekPlanRequest } from './weekPlan/weekPlanRequest.js';
+import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanPrompt.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
 const DEFAULT_CONFIRMATION_TTL_MS = 5 * 60_000;
@@ -368,7 +370,7 @@ export class VoiceAgentService {
     this.modelConfig = freezeConfig({ ...base, limits:{...base.limits}, roles:{
       dialogue:{...base.roles.dialogue, ...(options.model ? {model:options.model} : {})},
       culinary:{...base.roles.culinary, ...(options.fallbackModel ? {model:options.fallbackModel} : {})}, summary:{...base.roles.summary},
-      vision:{...base.roles.vision},
+      vision:{...base.roles.vision}, planning:{...base.roles.planning},
     } });
     this.maxToolCalls = Math.min(options.maxToolCalls ?? DEFAULT_MAX_TOOL_CALLS,this.modelConfig.limits.maxTools);
     this.confirmationTtlMs = options.confirmationTtlMs ?? DEFAULT_CONFIRMATION_TTL_MS;
@@ -548,12 +550,16 @@ export class VoiceAgentService {
 
     const chosen = input.choice && input.choice.tool in RECIPE_WRITES ? input.choice : null;
     const canReadStock = scopedTools.some(tool => tool.function.name === 'read_inventory') && this.handlerRegistry.has('read_inventory');
-    const stockMealMode = !chosen && canReadStock && isStockMealRequest(transcript);
+    // PRP V11-07 E1: several meals of the coming days. The server reads the stock, the purchases not put
+    // away and a library proposal, then the planning role writes the week, under the planning limits.
+    const weekPlan = !chosen && !groceryReviewPending && WEEK_PLAN_TOOLS.every(name => scopedTools.some(tool => tool.function.name === name) && this.handlerRegistry.has(name))
+      ? parseWeekPlanRequest(transcript, parisDay(this.now())) : null;
+    const stockMealMode = !weekPlan && !chosen && canReadStock && isStockMealRequest(transcript);
     const previousUserMessage = [
       ...[...recentMessagesText.matchAll(/^user: (.+)$/gm)].map(match => match[1]),
       ...sessionTurns.filter(turn => turn.role === 'user').map(turn => turn.content),
     ].filter((message): message is string => typeof message === 'string' && !transcript.startsWith(message)).slice(-1)[0];
-    const pantryRecipes = !chosen && canReadStock && !stockMealMode && !groceryReviewPending &&
+    const pantryRecipes = !weekPlan && !chosen && canReadStock && !stockMealMode && !groceryReviewPending &&
       !RECIPE_ACTION.test(transcript) && !answersRecipeQuestion(sessionTurns, recentMessagesText) &&
       isPantryRecipeRequest(transcript, previousUserMessage);
     const mealStock = stockMealMode || pantryRecipes;
@@ -572,6 +578,15 @@ export class VoiceAgentService {
       await providerGuard?.(aiMessages);
       ai1 = { content: '', model: '', usage: { prompt_tokens: 0, completion_tokens: 0 },
         tool_calls: [{ id: CHOICE_CALL_ID, name: chosen.tool, arguments: JSON.stringify(chosen.args ?? {}) }] };
+    }
+    else if (weekPlan) {
+      invocation.usePlanningLimits();
+      await providerGuard?.(aiMessages);
+      ai1 = { content: '', model: '', usage: { prompt_tokens: 0, completion_tokens: 0 }, tool_calls: [
+        { id: 'week-stock', name: 'read_inventory', arguments: '{}' },
+        { id: 'week-purchases', name: 'read_shopping_list', arguments: JSON.stringify({ purchased: true }) },
+        { id: 'week-plan', name: 'propose_week_plan', arguments: JSON.stringify({ slots: weekPlan.slots }) },
+      ] };
     }
     else if (mealStock) {
       // Run the scoped stock read before the model looks up recipes or proposes a dish.
@@ -870,7 +885,7 @@ export class VoiceAgentService {
       const chatTransport=this.modelConfig.roles.dialogue.transport!=='responses';
       // « J'ai cuisiné les carbonara » needs the recipe id read here to call cook_recipe; so does
       // « le Lamb Biryani » answering our « Laquelle as-tu cuisinée ? » (live repro 2026-11-08).
-      if (i===toolCalls.length-1 && !stockMealMode && (!pantryRecipes || tools.some(tool => tool.function.name === 'suggest_recipes_for_context')) &&
+      if (i===toolCalls.length-1 && !stockMealMode && !weekPlan && (!pantryRecipes || tools.some(tool => tool.function.name === 'suggest_recipes_for_context')) &&
           !followupUsed && (!chatTransport || !executed.some(action=>isRecipeTool(action.tool)) || executed.some(action=>action.tool==='read_inventory') || RECIPE_ACTION.test(transcript)
           || answersRecipeQuestion(sessionTurns, recentMessagesText)) &&
           executed.length>0 && executed.every(action=>action.risk_tier==='read') && !pending.length && !unverified.length && !toolIssue &&
@@ -927,7 +942,8 @@ export class VoiceAgentService {
     // QA suite (recipe.002) revealed that a round-1-with-content path
     // could leak "porc" from a recipe description without ever entering
     // the chef branch.
-    const chefMode = executed.some((a) => isRecipeTool(a.tool)) || (mealStock && executed.some(a=>a.tool==='read_inventory'));
+    const weekPlanned = !!weekPlan && executed.some(a=>a.tool==='propose_week_plan');
+    const chefMode = executed.some((a) => isRecipeTool(a.tool)) || (mealStock && executed.some(a=>a.tool==='read_inventory')) || weekPlanned;
 
     // PRP-224 follow-up — LLM Round 2 synthesis. The Round 1 call often
     // returns only tool_calls and an empty `content`. Without a second
@@ -964,14 +980,14 @@ export class VoiceAgentService {
         // post-check after round-2 can use the same signal.
         // Preserve the old chef baseline for a fair comparison. Candidates only
         // escalate explicitly for a complex menu; ordinary recipes stay economical.
-        const synthesisRole: AssistantRole = chefMode && (this.modelConfig.preset === 'baseline' || /batch|menu|plusieurs repas|adapter.*plusieurs/iu.test(transcript)) ? 'culinary' : 'dialogue';
+        const synthesisRole: AssistantRole = weekPlanned ? 'planning' : chefMode && (this.modelConfig.preset === 'baseline' || /batch|menu|plusieurs repas|adapter.*plusieurs/iu.test(transcript)) ? 'culinary' : 'dialogue';
         // The stock read was chosen by the server, not returned by a provider call.
-        const continuation = stockMealMode ? [] : continuationFor(activeResponse,synthesisRole,currentPolicy);
+        const continuation = stockMealMode || weekPlan ? [] : continuationFor(activeResponse,synthesisRole,currentPolicy);
         const currentSystem=executed.some(action=>recommendationProfileChanged(action.result,profileSnapshotVersion)) ? basePrompt : systemContent;
-        const synthesisSystem = chefMode
+        const synthesisSystem = weekPlanned ? `${currentSystem}\n\n${WEEK_PLAN_PROMPT}` : chefMode
           ? `${currentSystem}\n\n${chefSystemPrompt(stockMealMode, mealTimeLimit, pantryRecipes)}`
           : currentSystem;
-        const synthesisInstruction = chefMode
+        const synthesisInstruction = weekPlanned ? WEEK_PLAN_INSTRUCTION : chefMode
           ? CHEF_ROUND2_INSTRUCTION
           : `Maintenant rédige ta réponse finale dans la langue de ma question, à la longueur que la question demande. Appuie-toi sur les résultats ci-dessus, ne ré-invoque pas d'outil. ${VOICE_REMINDER}`;
 
@@ -1101,7 +1117,9 @@ export class VoiceAgentService {
         // Worded so the change-claim guard below does not read « a été modifié ».
         + (changed ? '. ' + synthesizeMessage(executed, pending)
           : unavailable ? ' : je n’ai rien changé.' : ' : je n’ai rien changé. Précise le produit et redis-le-moi.');
-      if (mealStock && !executed.some(action=>action.tool==='read_inventory'))
+      if (weekPlan && !weekPlanned)
+        message = 'Je n’ai pas pu préparer ta semaine : la lecture du stock ou de tes recettes a échoué. Réessaie dans un instant.';
+      else if (mealStock && !executed.some(action=>action.tool==='read_inventory'))
         message = 'Je n’ai pas pu lire ton stock pour ce repas. Réessaie dans un instant pour que je te propose des idées avec tes ingrédients.';
     }
     if (unverified.length) message = 'Une action n’a pas pu être confirmée. Vérifie son résultat avant de la répéter. ' + synthesizeMessage(executed,pending);
@@ -1580,8 +1598,10 @@ function todayContext(now: Date): string {
 // Tool results reach the model as text. Stock and shopping rows keep only what it
 // needs, so 40 rows fit instead of the first four or five (audit 2026-11-07).
 const MODEL_RESULT_CHARS = 6000;
+/** The server reads of a week plan (PRP V11-07 E1). */
+const WEEK_PLAN_TOOLS = ['read_inventory', 'read_shopping_list', 'propose_week_plan'];
 function serializeToolReceipt(tool:string,result:unknown):string {
-  const limit=tool==='read_food_guidance' ? 36000 : tool==='read_inventory' || tool==='read_recipe' ? 24000 : tool==='search_web_recipes' ? 16000 : MODEL_RESULT_CHARS;
+  const limit=tool==='read_food_guidance' ? 36000 : tool==='read_inventory' || tool==='read_recipe' ? 24000 : tool==='search_web_recipes' || tool==='propose_week_plan' ? 16000 : MODEL_RESULT_CHARS;
   const compact=compactForModel(result) as Record<string,unknown>;
   let text=JSON.stringify(compact);
   if (tool==='read_inventory' && text.length>limit) {

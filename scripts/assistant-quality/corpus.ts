@@ -3,7 +3,7 @@
  * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
  * Frozen per version: change the version when a case is added, removed or reworded.
  */
-export const CORPUS_VERSION = 'assistant-quality-v2';
+export const CORPUS_VERSION = 'assistant-quality-v3';
 
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
