@@ -1643,6 +1643,8 @@ describe('assistant reliability (audit 2026-11-07)',()=>{
     expect(system).toMatch(/always use « tu », never « vous »/);expect(system).toMatch(/Tu tutoies/);
     // PRP V11-07 E2: in the opening prompt, so a technique answer written in the first call gets it too.
     expect(system).toMatch(/LE PLUS DU CHEF[\s\S]*« \*\*Le plus du chef :\*\* »[\s\S]*Jamais après une commande, une lecture de stock/);
+    // iPhone 2026-12-07: « 17,5 g de jus de citron », « 1 g de thym » copied from a scaled recipe.
+    expect(system).toMatch(/Écris les quantités comme en cuisine[\s\S]*grammes ronds \(350 g, jamais 347,5 g\)/);
   });
   it('« J’ai cuisiné les pâtes carbonara »: the recipe found, the cook is prepared in the same turn',async()=>{
     const {ai,requests}=scripted([{call:{name:'search_recipes',arguments:'{"query":"carbonara"}'}},
