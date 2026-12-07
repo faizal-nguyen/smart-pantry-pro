@@ -1,0 +1,143 @@
+# PRP V11-07 — Un chef dans la poche : il enseigne, fait progresser, planifie et achète bien
+
+> Statut : Brouillon. Trois décisions validées par l'utilisateur le 7 décembre 2026 (D1 à D3) ; les autres sont proposées.
+> Date : 2026-12-07.
+> Priorité : P1 pour le plan de semaine rédigé par le chef (E1) et « le plus du chef » (E2) ; P2 pour la progression (E3, E4) et les prix tirés des tickets (E5) ; P3, exploratoire, pour les prix des autres enseignes (E6, E7).
+> Dépendances : proposition de semaine et outils `propose_week_plan`, `apply_week_plan`, `add_week_missing` de [V11-04](PRP-V11-04-Assistant-Chef.md) E5, eux-mêmes fondés sur [V11-01](PRP-V11-01-Boucle-Menus-Courses.md) ; plafond de dépense de V11-04 E2 ; prix payés `purchase_prices` de V11-01 E5 ; configuration des modèles de [V10-03D](../V10/PRP-V10-03D-Agent-Modeles.md) ; politique mémoire de [V10-03C](../V10/PRP-V10-03C-Memoire-Fiable.md).
+> Source : audit de l'assistant et mesures du 7 décembre 2026 ([rapports](../../docs/audits/2026-12-07-assistant-voix)), brief du propriétaire sur sa demande de menu de la semaine, échange du même jour.
+> Estimation indicative : 6 à 8 semaines pour E0 à E5 pour une personne à temps plein ; E6 et E7 ne sont pas estimées avant leur décision d'ouverture.
+
+## 1. Problème et résultat attendu
+
+L'assistant répond juste et, depuis le 7 décembre, avec une voix (ensemble 3,93 → 4,34 sur 5 au banc de qualité). Il reste un assistant qui répond à une question. Le propriétaire veut un chef : quelqu'un qui apprend des choses, qui le fait passer au niveau supérieur, qui organise sa semaine et qui sait où acheter.
+
+Mesure de départ sur la demande réelle de menu de la semaine, transposée sur un foyer fictif (cas `semaine.01`) :
+
+- modèle actuel (`gpt-6-luna`) : 3/2/3/4. Cinq repas avec quantités, mais deux envies oubliées, les achats cochés non lus, aucun compte des ingrédients sur la semaine ;
+- `gpt-6.1-sol` : la rédaction dépasse le délai de 20 s, la personne reçoit « 2 actions exécutées » ;
+- la réponse de référence demande environ 2 500 tokens ; la sortie est plafonnée à 1 500.
+
+Résultats attendus, chacun vérifiable :
+
+1. « Fais-moi le menu de la semaine » produit un plan par créneau, fondé sur le stock, les achats cochés et les envies du message, avec décongélation, courses classées et restes enchaînés ; il s'applique au menu et aux courses par les commandes existantes, après confirmation.
+2. Une réponse culinaire peut porter un « plus du chef » : une ligne qui apprend quelque chose, vraie et utile.
+3. La personne voit sa progression (techniques pratiquées, cuisines explorées) et reçoit une proposition d'étape suivante fondée sur ce qu'elle a réellement cuisiné.
+4. L'assistant sait dire où un produit a été payé le moins cher, à partir des seuls tickets de la personne, avec la date du prix.
+5. La qualité se mesure au banc (`npm run benchmark:assistant:quality`) avant et après chaque étape.
+
+## 2. Périmètre et limites
+
+Inclus : couche de rédaction du plan de semaine et ses limites propres ; règle « le plus du chef » et son critère de banc ; référentiel des techniques et rattachement aux recettes ; niveau et étape suivante ; réponses de prix fondées sur `purchase_prices` ; cadrage et essai borné d'un agent de relevé de prix.
+
+Exclus, traités ailleurs : calcul de la semaine, `update_menu`, `menu_add_missing` (V11-01) ; outils de planification, admission, flux d'étapes, plafond de dépense (V11-04) ; écritures de la liste (V11-05) ; notifications et foyer (V11-02) ; mesure d'usage (V11-06 D7).
+
+Non-objectifs : dégrader la qualité des réponses selon l'abonnement ; faire écrire le menu ou les courses par le modèle (il ne transmet que des identifiants, comme en V11-04 D7) ; afficher un prix sans date ni source ; contourner une protection contre l'accès automatisé d'un site ; ouvrir la vente.
+
+**Cadre produit.** [PRODUCT.md](../../PRODUCT.md), décision du 7 décembre 2026 : la boucle fiable passe avant la découverte et l'inspiration, et aucune ouverture publique n'est prévue avant 6 à 12 mois. Chaque étape de cette PRP sert une étape de la boucle (choisir, acheter, cuisiner) ; la monétisation est préparée, pas livrée.
+
+## 3. État de départ
+
+| Élément | État établi (7 décembre 2026) | Travail prévu |
+| --- | --- | --- |
+| Voix | [assistantVoice.ts](../../apps/api/src/services/assistant/assistantVoice.ts) ouvre le prompt et se rappelle avant chaque synthèse | Ajouter « le plus du chef » (E2) |
+| Banc de qualité | 28 cas, 4 critères, deux foyers fictifs, préréglages `baseline`, `luna`, `luna-sol`, `sol` | Cinquième critère ; cas de progression et de prix |
+| Modèles | `luna` partout : 0,05 à 0,08 centime et 3 s par réponse. `sol` partout : 4,57 contre 4,34 à 4,42, 1,6 centime et 7,5 s. Sol sur les seules recettes : aucun gain | Sol réservé au plan de semaine (D5) |
+| Limites | 1 500 tokens de sortie (2 000 au plus), 20 s par appel (30 au plus), 45 s par demande, 0,15 USD par demande ([ModelConfig](../../apps/api/src/services/ai/ModelConfig.ts)) | Rôle `planning` avec ses propres bornes (D5) |
+| Demande de repas avec le stock | Les outils sont restreints à `read_inventory` et `suggest_recipes_for_context` ; la liste de courses n'est pas lue | Le plan lit aussi les achats cochés non rangés |
+| Semaine | V11-01 calcule une proposition sans état ; V11-04 E5 (non réalisée) l'expose à l'assistant | E1 s'appuie dessus |
+| Journal de cuisine | [CookingJournalService](../../apps/api/src/services/cooking/CookingJournalService.ts), `cook_recipe`, `record_recipe_feedback` | Source de la progression (E3) |
+| Prix | `purchase_prices` : prix payé, magasin, date, par produit, écrits par le rapprochement d'un ticket | Source de E5 |
+| Abonnement | `userRateLimit` distingue gratuit et premium par des quotas horaires ; aucun droit de fonction | Droits de fonction (D2) |
+| Localisation | `Permissions-Policy: geolocation=()` dans les règles de sécurité ; aucune position stockée | Décision D8 avant E6 |
+
+## 4. Décisions
+
+| # | Décision | Statut | Motif | Étape |
+| --- | --- | --- | --- | --- |
+| D1 | Deux axes séparés. **Progression** (apprenti, chef, chef étoilé) : le niveau de la personne, gratuit. **Abonnement** : le travail coûteux que l'assistant fait pour elle (plan de semaine, agent d'achat, programmes) | Validée le 7 décembre 2026 | Une réponse ordinaire coûte 0,05 centime, un plan de semaine 3 à 5 ; brider les réponses gratuites abîme la première impression | E0, E4 |
+| D2 | Tant que le propriétaire est le seul utilisateur, son compte a tous les droits. Les droits de fonction existent dès E0, tous accordés | Validée le 7 décembre 2026 | Tester l'ensemble sans construire la vente | E0 |
+| D3 | Plan de semaine en deux couches : le serveur calcule et détient la proposition, le chef la rédige et la justifie | Validée le 7 décembre 2026 | Un texte libre ne se range ni dans le menu ni dans les courses ; une proposition seule n'explique rien | E1 |
+| D4 | Le chef peut ajouter au plan des plats hors bibliothèque (une envie sans fiche) ; ils sont marqués comme idées et ne s'appliquent au menu qu'après enregistrement comme recette | Proposée | La demande réelle mêlait fiches et envies ; le contrat de V11-04 interdit au modèle de recopier une recette dans une écriture | E1 |
+| D5 | Nouveau rôle `planning` : `gpt-6.1-sol`, sortie jusqu'à 4 000 tokens, 60 s, plafond par demande propre fixé en E0 (ordre de grandeur 0,40 USD de réservation). Les bornes des autres rôles ne changent pas | Proposée ; révise le non-objectif « ne pas relever les limites » de V11-04 pour ce seul rôle | Mesuré : la référence ne tient ni dans 1 500 tokens ni dans 20 s | E0, E1 |
+| D6 | « Le plus du chef » : au plus une ligne par réponse, facultative, limitée à la technique et au pourquoi. L'histoire et la culture d'un plat ne viennent que d'un référentiel éditorial sourcé | Proposée | Le modèle est fiable sur la technique (4,6 à 4,8) ; une anecdote historique inventée ne se vérifie pas | E2 |
+| D7 | Progression calculée sans modèle à partir du journal de cuisine et d'un référentiel de techniques rattaché aux recettes | Proposée | Vérifiable, sans coût, cohérent avec « rien n'est affirmé sans données » | E3 |
+| D8 | Aucune position n'est demandée avant E6. Les magasins de la personne sont ceux de ses tickets | Proposée | Les tickets suffisent pour E5 ; la géolocalisation est aujourd'hui interdite par l'en-tête de sécurité | E5, E6 |
+| D9 | Relevé de prix sur les sites d'enseignes : essai réservé au compte du propriétaire, à la demande, sur la liste de la semaine, dans sa propre session de navigation ; résultats datés, non partagés entre comptes ; arrêt dès qu'un site refuse l'accès automatisé. Toute extension à d'autres comptes demande un avis juridique | Proposée | Conditions d'utilisation et droit des bases de données ; coût et lenteur d'un navigateur piloté | E7 |
+
+## 5. Plan de semaine (E1)
+
+Parcours : la personne demande sa semaine en nommant ses créneaux et ses envies. Le serveur lit le stock, les achats cochés non rangés et le menu existant, puis appelle la proposition de V11-01. Le rôle `planning` reçoit la proposition, le stock et le message, et rédige.
+
+Contenu exigé de la réponse, repris des critères du propriétaire :
+
+1. Un plat par créneau, justifié en une ligne rattachée à une envie ou à une contrainte.
+2. Les noms et quantités du stock réel. Un produit annoncé dans le message mais absent du stock est cru, signalé en une ligne, avec la proposition de l'ajouter. Un achat coché non rangé compte.
+3. Toutes les envies honorées, combinées quand c'est possible, variété répartie sur la semaine.
+4. Le compte des ingrédients sur toute la semaine, d'où une liste de courses courte, classée indispensable ou optionnel, avec un repli pour un ingrédient clé absent.
+5. Un calendrier de décongélation soir par soir.
+6. La sécurité alimentaire dite sobrement.
+7. Les restes enchaînés, des durées réalistes, le profil respecté.
+8. Des recettes actionnables : quantités, quatre ou cinq étapes, durée.
+
+Le compte des ingrédients (point 4) et le calendrier de décongélation (point 5) sont calculés par le serveur quand les plats viennent de la bibliothèque ; le modèle ne les estime que pour les idées hors bibliothèque, et le dit.
+
+Application : les boutons « Appliquer au menu » et « Ajouter les manques aux courses » passent par `apply_week_plan` et `add_week_missing`, avec confirmation. Une idée hors bibliothèque propose « Ajouter à mes recettes » avant de pouvoir entrer au menu (D4).
+
+Attente : étapes en direct (« Je lis ton stock », « Je compose ta semaine »), selon V11-04 D2 et D12. Sans le flux d'étapes de V11-04 E1, l'écran d'attente annonce une durée pouvant atteindre une minute.
+
+## 6. Le plus du chef (E2)
+
+Une règle ajoutée à `assistantVoice.ts` : quand la réponse porte sur un plat ou un geste, terminer si c'est utile par une ligne qui apprend quelque chose (pourquoi on torréfie les épices, ce que change le repos d'une viande). Jamais sur une commande ni une lecture de stock.
+
+Mesure : cinquième critère au banc, `apprend`, noté seulement sur les catégories culinaires. Seuil de sortie fixé en E0 après une passe de référence.
+
+Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
+
+## 7. Progression (E3, E4)
+
+- **Référentiel de techniques** (E3) : une trentaine de techniques (saisir, braiser, émulsionner, frire, pâte levée, tadka…), chacune avec un niveau. Rattachement aux recettes par les étapes enregistrées, proposé par un modèle une fois par recette et corrigeable.
+- **Niveau** (E3) : calculé à la lecture à partir des cuissons confirmées du journal ; jamais stocké comme un fait déclaré. Trois paliers : apprenti, chef, chef étoilé, avec des seuils fixés en E0.
+- **Étape suivante** (E4) : l'assistant propose une recette de la bibliothèque qui introduit une technique nouvelle et faisable avec le stock. Un outil de lecture `read_cooking_progress` l'expose au modèle.
+- **Programmes** (E4, droit d'abonnement) : suite de quatre à six recettes autour d'un thème (cuisine indienne du quotidien, fritures maîtrisées).
+
+## 8. Acheter bien (E5 à E7)
+
+| Étape | Contenu | Données | Condition d'ouverture |
+| --- | --- | --- | --- |
+| E5 | « Où ai-je payé ce produit le moins cher ? », total estimé de la liste par magasin habituel | `purchase_prices` de la personne seule | Assez de tickets rapprochés ; à constater en E0 |
+| E6 | Panier réparti entre les magasins habituels ; magasins proches pour un ingrédient rare | Position consentie, source de lieux, Open Prices si la couverture est utile | Décision D8 ; couverture mesurée sur la liste réelle |
+| E7 | Relevé de prix sur les sites d'enseignes par un agent navigateur | Pages lues à la demande | Décision D9 ; essai borné, compte du propriétaire |
+
+Règles communes : un prix affiché porte sa date, son magasin et sa source ; un prix de plus de 60 jours est annoncé comme ancien ; l'assistant ne déclare pas un magasin « le moins cher » sur un seul produit.
+
+E7, risques à instruire avant tout code : conditions d'utilisation des enseignes, protection de leurs bases de données, protections contre l'accès automatisé, prix dépendant du magasin choisi et d'une session, durée (plusieurs minutes pour une liste) et coût d'un navigateur piloté.
+
+## 9. Découpage de réalisation
+
+| Étape | Contenu | Dépend de | Sortie vérifiable |
+| --- | --- | --- | --- |
+| E0 | Droits de fonction (tous accordés au propriétaire), rôle `planning` et ses bornes, seuils du banc, constat des tickets disponibles | — | Tests de configuration ; passe de référence du banc |
+| E1 | Plan de semaine en deux couches | V11-04 E5 (ou son extrait : `propose_week_plan`) | `semaine.01` au moins 4 sur chaque critère, deux passes ; application au menu confirmée et annulable |
+| E2 | Le plus du chef, critère `apprend` | — | Critère au-dessus du seuil sans baisse de `justesse` ni de `forme` |
+| E3 | Référentiel de techniques, niveau | Journal de cuisine | Niveau reproductible à partir d'un journal fictif |
+| E4 | Étape suivante, programmes | E3 | Cas de banc « que cuisiner pour progresser » |
+| E5 | Prix tirés des tickets | Tickets rapprochés | Réponses datées et exactes sur un jeu de tickets fictifs |
+| E6 | Panier réparti, magasins proches | D8 | À définir à l'ouverture |
+| E7 | Essai de relevé de prix | D9 | Rapport d'essai : couverture, durée, coût, refus rencontrés |
+
+E1 et E2 sont indépendantes. E1 peut précéder le reste de V11-04 si `propose_week_plan` en est extrait.
+
+## 10. Vérification et risques
+
+- Chaque étape qui touche un prompt ou un modèle passe le banc de qualité avant et après, deux passes au moins : l'écart entre deux passes identiques atteint 0,1 sur l'ensemble et 0,2 sur un critère.
+- Le juge du banc est un modèle. Les rapports impriment chaque réponse ; la relecture du propriétaire reste la validation.
+- Coût : le rôle `planning` entre dans le plafond de dépense de V11-04 E2. Sans ce plafond, il reste réservé au compte du propriétaire.
+- Durée : la fonction qui porte l'API doit tenir 60 s ; à confirmer sur l'hébergement en E0, comme le demande V11-04 pour le flux.
+- Données : le banc reste fictif. La demande réelle du 7 décembre n'est pas dans le dépôt ; son cas est transposé.
+
+## 11. Questions ouvertes
+
+1. Seuils des trois paliers de progression, et ce que voit un apprenti qui ne cuisine que des plats simples.
+2. Le plan de semaine remplace-t-il ou complète-t-il l'écran Menus quand il est appliqué ?
+3. Valeur du plafond par demande pour `planning` et nombre de plans par semaine dans l'offre gratuite future.
+4. E7 : agent dans le navigateur de la personne, ou service côté serveur ; la seconde forme ne s'ouvre pas sans avis juridique.
