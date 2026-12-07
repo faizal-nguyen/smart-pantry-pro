@@ -36,3 +36,4 @@ export * from './conservation-guide.js';
 export * from './conservation-hint.js';
 export * from './food-guidance.js';
 export * from './recipe-lifecycle.js';
+export * from './week-plan-text.js';
