@@ -527,7 +527,7 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
                 </div>
               )}
 
-              <Button type="submit" disabled={loading} className="w-full h-12 text-lg">
+              <Button type="submit" disabled={loading} className="w-full min-h-12 text-lg">
                 {loading ? (
                   selectedProduct ? "Validation..." : "Création..."
                 ) : (

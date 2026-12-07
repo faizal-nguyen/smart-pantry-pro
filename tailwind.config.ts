@@ -26,6 +26,21 @@ export default {
 			'2xl': '1536px'
 		},
 		extend: {
+			// Typeset 2026-12-07: each size is the text base plus the role's step (index.css, `--type-base`),
+			// so the default sizes are unchanged and every role follows the iOS text size like body text.
+			// Line heights are ratios, equal to Tailwind's at the default size, so lines grow with the text.
+			fontSize: {
+				xs: ['calc(var(--type-base) - 4px)', { lineHeight: '1.3333' }],
+				sm: ['calc(var(--type-base) - 2px)', { lineHeight: '1.4286' }],
+				base: ['var(--type-base)', { lineHeight: '1.5' }],
+				lg: ['calc(var(--type-base) + 2px)', { lineHeight: '1.5556' }],
+				xl: ['calc(var(--type-base) + 4px)', { lineHeight: '1.4' }],
+				'2xl': ['calc(var(--type-base) + 8px)', { lineHeight: '1.3333' }],
+				'3xl': ['calc(var(--type-base) + 14px)', { lineHeight: '1.2' }],
+				'4xl': ['calc(var(--type-base) + 20px)', { lineHeight: '1.1111' }],
+				'5xl': ['calc(var(--type-base) + 32px)', { lineHeight: '1' }],
+				'6xl': ['calc(var(--type-base) + 44px)', { lineHeight: '1' }],
+			},
 			colors: {
 				border: 'oklch(var(--border) / <alpha-value>)',
 				input: 'oklch(var(--input) / <alpha-value>)',

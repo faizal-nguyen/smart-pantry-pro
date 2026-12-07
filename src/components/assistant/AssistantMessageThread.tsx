@@ -138,7 +138,7 @@ function MessageBubble({ msg }: { msg: AssistantMessage }) {
           }
           <p
             className={cn(
-              'text-[10px] mt-1 opacity-60',
+              'text-xs mt-1 opacity-70',
               isUser ? 'text-right' : 'text-left',
             )}
           >

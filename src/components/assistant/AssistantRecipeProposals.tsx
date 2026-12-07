@@ -254,7 +254,7 @@ function RecipeCard({ recipe: r, showCookabilityBadge, showActions }: RecipeCard
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-11 px-2 text-[11px] gap-1"
+              className="min-h-11 px-2 text-xs gap-1"
               disabled={pendingAction !== null}
               onClick={(e) => {
                 e.stopPropagation();
@@ -269,7 +269,7 @@ function RecipeCard({ recipe: r, showCookabilityBadge, showActions }: RecipeCard
             type="button"
             variant="ghost"
             size="sm"
-            className="min-h-11 px-2 text-[11px] gap-1"
+            className="min-h-11 px-2 text-xs gap-1"
             disabled={pendingAction !== null}
             onClick={(e) => {
               e.stopPropagation();
@@ -281,11 +281,11 @@ function RecipeCard({ recipe: r, showCookabilityBadge, showActions }: RecipeCard
           </Button>
           {cooked ? (
             <>
-              <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 text-[11px] gap-1" disabled aria-label={`${r.name} est cuisinée`}>
+              <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 text-xs gap-1" disabled aria-label={`${r.name} est cuisinée`}>
                 <Check className="h-3 w-3" aria-hidden="true" />
                 Cuisinée ✓
               </Button>
-              <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 text-[11px] gap-1" disabled={cooking.status === 'undoing'}
+              <Button type="button" variant="ghost" size="sm" className="min-h-11 px-2 text-xs gap-1" disabled={cooking.status === 'undoing'}
                 aria-label={`Annuler : ${r.name} n’est pas cuisinée`} onClick={(e) => { e.stopPropagation(); void cooking.undo(); }}>
                 <Undo2 className="h-3 w-3" aria-hidden="true" />
                 Annuler
@@ -296,7 +296,7 @@ function RecipeCard({ recipe: r, showCookabilityBadge, showActions }: RecipeCard
               type="button"
               variant="ghost"
               size="sm"
-              className="min-h-11 px-2 text-[11px] gap-1"
+              className="min-h-11 px-2 text-xs gap-1"
               disabled={pendingAction !== null || cooking.status === 'cooking'}
               onClick={(e) => {
                 e.stopPropagation();

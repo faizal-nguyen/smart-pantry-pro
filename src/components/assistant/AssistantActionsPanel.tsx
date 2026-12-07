@@ -190,7 +190,7 @@ function ExecutedRow({ action, onUndo, undoing }: { action: ExecutedAction; onUn
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           <Check className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
           <span className="text-sm font-medium">{toolLabel(action.tool)}</span>
-          <Badge className={cn('text-[10px] uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
+          <Badge className={cn('text-xs uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
         </div>
         <p className="text-sm text-foreground/80 whitespace-pre-line break-words leading-relaxed">{previewArgs(action.args, action.labels)}</p>
         {summaryOf(action.result).length > 0 && (
@@ -233,7 +233,7 @@ function PendingRow({ action }: { action: PendingAction }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           <span className="text-sm font-medium">{toolLabel(action.tool)}</span>
-          <Badge className={cn('text-[10px] uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
+          <Badge className={cn('text-xs uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
         </div>
         <p className="text-sm text-foreground/80 whitespace-pre-line break-words leading-relaxed">{previewArgs(action.args, action.labels)}</p>
         {!!action.details?.length && (

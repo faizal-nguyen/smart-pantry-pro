@@ -61,7 +61,7 @@ export const FiltersBar: React.FC<FiltersBarProps> = ({ value, onChange, classNa
           {count !== undefined && count > 0 && (
             <span
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
+                'rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums',
                 isActive ? 'bg-background/20 text-background' : 'bg-foreground/10 text-foreground'
               )}
             >
