@@ -696,14 +696,32 @@
   .kitchen-date::first-letter { text-transform:uppercase; }
   .kitchen-section-title { font-size:1.35rem; line-height:1.15; }
   .kitchen-today-grid { display:grid; gap:18px; min-width:0; }
-  .kitchen-week { display:none; }
-  .kitchen-week-days { margin-top:12px; }
-  .kitchen-week-day { display:flex; gap:10px; align-items:center; min-height:44px; padding:8px; border-radius:6px; font-size:.875rem; line-height:1.35; }
-  .kitchen-week-day > span:last-child { min-width:0; overflow-wrap:anywhere; }
-  .kitchen-week-day[data-today="true"] { @apply bg-secondary; }
-  .kitchen-week-label { flex-shrink:0; width:24px; text-transform:capitalize; font-weight:600; }
-  .kitchen-week-more { @apply text-primary; display:flex; min-height:44px; align-items:center; justify-content:center; margin-top:12px; text-decoration:underline; text-underline-offset:3px; font-size:.875rem; font-weight:500; }
+  /* Home fix 2026-12-07 (critique P1 « menus sur iPhone »): the days to come, under tonight's meal on
+     every size. On the phone, a grouped list in the iOS manner; each row opens that day of the menus.
+     The container decides whether a row holds on one line or puts its day above its meal. */
+  .kitchen-week { container-type:inline-size; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .kitchen-week .kitchen-section-title { font-size:1.1rem; }
+  .kitchen-week-days { @apply rounded-xl border bg-card; overflow:hidden; }
+  .kitchen-week-days > li + li { border-top:1px solid oklch(var(--border)); }
+  .kitchen-week-day { display:grid; grid-template-columns:5.5rem minmax(0,1fr) auto; align-items:center; column-gap:12px; min-height:48px; padding:10px 12px 10px 16px; font-size:.9375rem; line-height:1.35; transition:background-color var(--duration-fast,150ms) ease-out; }
+  .kitchen-week-label { font-weight:600; }
+  .kitchen-week-meal { min-width:0; overflow-wrap:anywhere; }
+  .kitchen-week-day:not([data-state="planned"]) .kitchen-week-meal { @apply text-muted-foreground; }
+  .kitchen-week-chevron { @apply text-muted-foreground; width:16px; height:16px; }
+  .kitchen-week-day:hover { @apply bg-secondary/60; }
+  .kitchen-week-day:active { @apply bg-secondary; }
+  .kitchen-week-day:focus-visible { @apply outline-none ring-2 ring-inset ring-ring; }
+  @container (max-width:19.5rem) {
+    .kitchen-week-day { grid-template-columns:minmax(0,1fr) auto; row-gap:2px; }
+    .kitchen-week-label { grid-column:1; font-size:.8125rem; }
+    .kitchen-week-meal { grid-column:1; }
+    .kitchen-week-chevron { grid-column:2; grid-row:1 / span 2; }
+  }
+  .kitchen-week-more { @apply text-primary; display:flex; align-self:flex-start; min-height:44px; align-items:center; font-size:.9375rem; font-weight:600; text-underline-offset:3px; }
+  .kitchen-week-more:hover { text-decoration:underline; }
+  .kitchen-week-more:focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2; border-radius:6px; }
   .kitchen-week-status { @apply text-muted-foreground; padding-block:16px; font-size:.875rem; }
+  @media (prefers-reduced-motion:reduce) { .kitchen-week-day { transition:none; } }
   .culinary-recipe-image-link { display:block; overflow:hidden; border-radius:10px; }
   .culinary-recipe-copy { display:flex; flex-direction:column; gap:8px; min-width:0; }
   .culinary-recipe-copy > * { margin:0; }
@@ -784,8 +802,12 @@
     .kitchen-main { padding-bottom:24px; }
     .kitchen-today { padding:18px 28px; gap:14px; }
     .kitchen-today-grid { grid-template-columns:minmax(0,2.55fr) minmax(220px,1fr); align-items:stretch; }
-    .kitchen-week { @apply rounded-xl border bg-card/60; display:flex; flex-direction:column; justify-content:space-between; padding:16px; }
-    .kitchen-week-more { margin-top:auto; padding-top:10px; }
+    .kitchen-week { @apply rounded-xl border bg-card/60; padding:16px; }
+    .kitchen-week .kitchen-section-title { font-size:1.35rem; margin-bottom:4px; }
+    /* Inside the panel, the days are its rows, not a second card. */
+    .kitchen-week-days { border:0; border-radius:0; background:transparent; }
+    .kitchen-week-day { padding-inline:8px; border-radius:8px; }
+    .kitchen-week-more { margin-top:auto; }
     .culinary-featured-list > .culinary-recipe-card { @apply rounded-xl border bg-card/60; display:grid; grid-template-columns:1.16fr 1fr; gap:0; overflow:hidden; }
     .culinary-featured-list .culinary-recipe-image-link { height:100%; border-radius:0; }
     .culinary-featured-list .culinary-recipe-photo { height:100%; aspect-ratio:1.45; border-radius:0; min-height:240px; }
@@ -990,6 +1012,10 @@
   .kitchen-menu-days { display:none; }
   .kitchen-menu-mobile { display:grid; gap:12px; }
   .kitchen-menu-day { @apply bg-card/60; border:1px solid oklch(var(--border)); border-radius:12px; min-width:0; }
+  /* A day opened from the home clears the header when it is scrolled to (critique 2026-12-07). */
+  .kitchen-menu-day { scroll-margin-block-start:80px; }
+  .kitchen-menu-day:focus { outline:none; }
+  .kitchen-menu-day:focus-visible { @apply ring-2 ring-ring ring-offset-2; }
   .kitchen-menu-day[data-today="true"] { border-color:oklch(var(--primary)/.4); }
   .kitchen-menu-day > summary { display:flex!important; justify-content:space-between; align-items:center; padding:14px 16px!important; list-style:none; gap:12px; }
   .kitchen-menu-day > summary > span:first-child { display:flex; align-items:baseline; flex-wrap:wrap; gap:12px; }

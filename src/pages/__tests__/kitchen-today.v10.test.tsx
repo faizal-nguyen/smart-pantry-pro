@@ -27,7 +27,11 @@ jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => shopping })
 jest.mock('@/hooks/useRoutinePreferences', () => ({ useRoutinePreferences: () => ({ data: { introduction: 'done' }, update: jest.fn() }) }));
 jest.mock('@/hooks/useCalendarNow', () => ({ useCalendarNow: () => nowValue }));
 jest.mock('@/hooks/useNutritionProfile', () => ({ useNutritionProfile: () => ({ data: null, error: null }) }));
-jest.mock('@/hooks/useWeeklyMenu', () => ({ useWeeklyMenu: (week: string) => { menuWeeks.push(week); return { ...menu, refetch: menuRefetch }; } }));
+const nextReads: Array<[string, boolean]> = [];
+jest.mock('@/hooks/useWeeklyMenu', () => ({
+  useWeeklyMenu: (week: string) => { menuWeeks.push(week); return { ...menu, refetch: menuRefetch }; },
+  useWeeklyMenuRead: (week: string, enabled = true) => { nextReads.push([week, enabled]); return enabled ? { data: { meal_plan_id: null, week_start_date: week, entries: [] }, isLoading: false, isError: false } : { data: undefined, isLoading: false, isError: false }; },
+}));
 jest.mock('@/hooks/useRecipeDetails', () => ({ useRecipeDetails: (owner: string, reference: unknown) => { detailsOwners.push(owner); detailsCalls.push(reference); return { ...details, refetch: detailsRefetch }; } }));
 jest.mock('@/services/shareCaptures', () => ({ readShareCapture: () => share }));
 // The real module pulls the Supabase and API clients; its rules are tested on their own
@@ -96,6 +100,7 @@ beforeEach(() => {
   detailsCalls.length = 0;
   detailsOwners.length = 0;
   menuWeeks.length = 0;
+  nextReads.length = 0;
   Object.assign(stock, { inventory: [], loading: false, error: null });
   Object.assign(shopping, { getPurchasedCount: () => 0, pendingTransfer: null, error: null });
   share = null;
@@ -374,6 +379,16 @@ describe('home: the planned meal of today', () => {
     expect(screen.getByTestId('suggestions')).toHaveTextContent('Suggestion mise en avant');
   });
 
+  test('next week is read only once the days to come reach it', () => {
+    renderHome(); // Wednesday: tomorrow to Sunday
+    expect(nextReads.every(([, enabled]) => !enabled)).toBe(true);
+    nextReads.length = 0;
+    nowValue = new Date('2026-11-27T10:00:00+01:00'); // Friday: Saturday to Tuesday
+    renderHome();
+    expect(nextReads).toContainEqual(['2026-11-30', true]);
+    expect(screen.getByRole('link', { name: 'Lundi, Choisir un repas' })).toHaveAttribute('href', '/kitchen/meal-planning?week=2026-11-30&day=2026-11-30');
+  });
+
   test('the menus are read once for the Paris week, even when UTC is still Sunday', () => {
     nowValue = new Date('2026-11-08T23:30:00Z'); // Monday 00:30 in Paris
     renderHome();
@@ -409,7 +424,7 @@ describe('home: one alert, then the rest in order', () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toHaveTextContent('Certaines données n’ont pas pu être lues : tes menus.');
     expect(screen.getByTestId('suggestions')).toHaveTextContent('Suggestion mise en avant');
-    expect(within(screen.getByRole('complementary', { name: 'Cette semaine' })).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('complementary', { name: 'Les prochains jours' })).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   test('menus and stock failing make one alert naming both, whose retry reads menus, stock and shopping', () => {

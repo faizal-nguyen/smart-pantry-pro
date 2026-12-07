@@ -17,7 +17,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight, Copy, MessageSquarePlus, Loade
 import { calendarDate } from '@smart/shared';
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { useCalendarNow } from '@/hooks/useCalendarNow';
-import { currentMenuWeek, menuWeekFromParam, menuWeekLabel, shiftMenuWeek } from '@/lib/menuWeek';
+import { currentMenuWeek, menuDayFromParam, menuWeekFromParam, menuWeekLabel, shiftMenuWeek } from '@/lib/menuWeek';
 
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { Button } from '@/components/ui/button';
@@ -49,9 +49,12 @@ export default function MenusPage() {
   // D8 (V11-01): the week is in the address, so the week's shopping and the way back keep it.
   const now = useCalendarNow();
   const weekStart = menuWeekFromParam(params.get('week'), now);
+  // A day tapped on the home (critique of 2026-12-07): opened here, and forgotten once the week changes.
+  const openDay = menuDayFromParam(params.get('day'), weekStart);
   const setWeekStart = (week: string) => setParams(previous => {
     const copy = new URLSearchParams(previous);
     copy.set('week', week);
+    copy.delete('day');
     return copy;
   }, { replace: true });
   const [openDialog, setOpenDialog] = useState(false);
@@ -273,6 +276,7 @@ export default function MenusPage() {
             <MenuWeekGrid
               weekStart={weekStart}
               entries={entries}
+              openDay={openDay}
               onAddSlot={handleAddSlot}
               actions={actions}
             />
