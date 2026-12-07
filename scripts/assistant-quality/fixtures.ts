@@ -45,7 +45,61 @@ const STOCK: StockRow[] = [
   { name: 'Petits pois surgelés', quantity: 500, unit: 'g', location: 'congélateur', category: 'Surgelés' },
 ];
 
-export const inventoryItems = () => STOCK.map((row, index) => ({
+/**
+ * A second household for the week-menu case: a large, imperfect stock. Some wanted products are only
+ * announced in the message, eggs are bought but not put away, one label is in Thai script, garlic runs
+ * short for five meals, and most proteins are frozen.
+ */
+const WEEK_STOCK: StockRow[] = [
+  { name: 'Rice Stick Noodles Erawan 400 g', quantity: 400, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'เส้นใหญ่ 200 g', quantity: 200, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Paneer', quantity: 250, unit: 'g', location: 'frigo', category: 'Crèmerie' },
+  { name: 'Crème fraîche épaisse', quantity: 1, unit: 'pot', location: 'frigo', category: 'Crèmerie', quality: 'estimated' },
+  { name: 'Gingembre frais', quantity: 1, unit: 'pièce', location: 'frigo', category: 'Légumes', quality: 'estimated' },
+  { name: 'Citrons verts', quantity: 2, unit: 'pièce', location: 'frigo', category: 'Fruits' },
+  { name: 'Coriandre fraîche', quantity: 1, unit: 'bouquet', location: 'frigo', days: 2, category: 'Légumes' },
+  { name: 'Sauce poisson', quantity: 1, unit: 'bouteille', location: 'frigo', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Pâte de tamarin', quantity: 1, unit: 'pot', location: 'frigo', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Tortillas de maïs Casa Azul', quantity: 8, unit: 'pièce', location: 'placard', days: -20, category: 'Féculents' },
+  { name: 'Steaks hachés', quantity: 8, unit: 'pièce', location: 'congélateur', category: 'Viandes' },
+  { name: 'Hauts de cuisse de poulet (sachet de 4)', quantity: 2, unit: 'sachet', location: 'congélateur', category: 'Viandes' },
+  { name: 'Filets de merlu', quantity: 4, unit: 'pièce', location: 'congélateur', category: 'Poissons' },
+  { name: 'Épinards hachés surgelés', quantity: 600, unit: 'g', location: 'congélateur', category: 'Surgelés' },
+  { name: 'Poivrons en lanières surgelés', quantity: 750, unit: 'g', location: 'congélateur', category: 'Surgelés' },
+  { name: 'Maïs doux surgelé', quantity: 500, unit: 'g', location: 'congélateur', category: 'Surgelés' },
+  { name: 'Pains pita', quantity: 6, unit: 'pièce', location: 'congélateur', category: 'Féculents' },
+  { name: 'Riz basmati', quantity: 5, unit: 'kg', location: 'placard', category: 'Féculents', quality: 'estimated' },
+  { name: 'Boulgour fin', quantity: 500, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Haricots noirs en conserve', quantity: 2, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Pois chiches en conserve', quantity: 2, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Pulpe de tomates', quantity: 3, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Tahin', quantity: 1, unit: 'pot', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Mélange Palak Paneer Shan', quantity: 1, unit: 'sachet', location: 'placard', category: 'Épices' },
+  { name: 'Garam masala', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Cumin moulu', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Paprika fumé', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Piment chipotle moulu', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Sumac', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Sauce soja', quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Cacahuètes grillées', quantity: 0, unit: 'g', location: 'placard', category: 'Épicerie' },
+  { name: 'Sucre de canne', quantity: 1, unit: 'kg', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Farine de blé', quantity: 1, unit: 'kg', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Huile de tournesol', quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: "Huile d'olive", quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Oignons jaunes', quantity: 1, unit: 'kg', location: 'placard', category: 'Légumes', quality: 'estimated' },
+  { name: 'Ail', quantity: 4, unit: 'gousse', location: 'placard', category: 'Légumes' },
+  { name: 'Pommes de terre grenaille', quantity: 500, unit: 'g', location: 'placard', category: 'Légumes' },
+];
+const DAILY_SHOPPING = [{ name: 'Crème fraîche', quantity: 1, unit: 'pot', is_purchased: false }, { name: 'Chocolat noir', quantity: 200, unit: 'g', is_purchased: false }];
+const WEEK_SHOPPING = [{ name: 'Œufs (boîte de 6)', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Lait de coco', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Liquide vaisselle', quantity: 1, unit: 'pièce', is_purchased: false }];
+
+export type Household = 'quotidien' | 'semaine';
+let household: Household = 'quotidien';
+/** Cases run one after the other: each selects its household before the agent is called. */
+export function selectHousehold(name: Household): void { household = name; }
+const stock = () => household === 'semaine' ? WEEK_STOCK : STOCK;
+
+export const inventoryItems = () => stock().map((row, index) => ({
   id: uuid('33333333', index + 1), product_id: uuid('44444444', index + 1), product_name: row.name, category: row.category,
   unit_type: row.unit, image_url: null, quantity: row.quantity, quantity_quality: row.quality ?? 'measured',
   date_kind: row.days === undefined ? 'unknown' : 'use_by', notes: null, conservation_review_required: false,
@@ -171,7 +225,10 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'search_recipes') return { recipes: LIBRARY.map(summary).filter(r => text(args.query).split(' ').some(word => word.length > 2 && key(r.name).includes(word))) };
   if (tool === 'read_recent_recipes') return { recipes: LIBRARY.map(summary).slice(0, 5) };
   if (tool === 'read_recipe') return readRecipe(args);
-  if (tool === 'read_shopping_list') return { items: [{ id: uuid('55555555', 1), name: 'Crème fraîche', quantity: 1, unit: 'pot', is_purchased: false }, { id: uuid('55555555', 2), name: 'Chocolat noir', quantity: 200, unit: 'g', is_purchased: false }] };
+  if (tool === 'read_shopping_list') {
+    const items = (household === 'semaine' ? WEEK_SHOPPING : DAILY_SHOPPING).map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
+    return { items: typeof args.purchased === 'boolean' ? items.filter(item => item.is_purchased === args.purchased) : items };
+  }
   if (tool === 'read_meal_plan') return { week_start: day(0), meals: [] };
   if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
   if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };

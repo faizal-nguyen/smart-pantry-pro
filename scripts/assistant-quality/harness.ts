@@ -13,7 +13,7 @@ import type { ActionLogWriter } from '../../apps/api/src/services/assistant/Acti
 import type { MemoryService } from '../../apps/api/src/services/assistant/MemoryService.js';
 import type { AssistantModelConfig } from '../../apps/api/src/services/ai/ModelConfig.js';
 import type { QualityCase } from './corpus.js';
-import { CONVERSATION, MEMORIES, PROFILE, USER, toolResult } from './fixtures.js';
+import { CONVERSATION, MEMORIES, PROFILE, USER, toolResult, selectHousehold } from './fixtures.js';
 
 export interface ToolTrace { tool: string; args: Record<string, unknown>; result: unknown }
 export interface CaseRun {
@@ -23,6 +23,7 @@ export interface CaseRun {
 }
 
 export async function runCase(test: QualityCase, config: AssistantModelConfig, provider: AICompletionClient): Promise<CaseRun> {
+  selectHousehold(test.household ?? 'quotidien');
   const tools: ToolTrace[] = [];
   const registry = new ToolRegistry();
   const handlers = new ToolHandlerRegistry();

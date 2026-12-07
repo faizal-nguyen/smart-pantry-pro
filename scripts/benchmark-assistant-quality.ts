@@ -8,13 +8,13 @@
  *   Compare with an earlier run:
  *     npm run benchmark:assistant:quality -- --live --env=.env --budget=2 --label=apres --baseline=output/assistant-quality/avant.json
  *
- * Options: --preset=baseline|luna|luna-sol (default: the adopted preset), --only=<case id>.
+ * Options: --preset=baseline|luna|luna-sol|sol (default: the adopted preset; `sol` is a bench-only ceiling), --only=<case id>.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import type { AICompletionClient } from '../apps/api/src/services/imports/RecipeExtractionService.js';
-import { benchmarkConfig, DEFAULT_PRESET, type AssistantModelConfig } from '../apps/api/src/services/ai/ModelConfig.js';
+import { benchmarkConfig, DEFAULT_PRESET, freezeConfig, type AssistantModelConfig } from '../apps/api/src/services/ai/ModelConfig.js';
 import { createOpenAICompletionClient, parseCompletion, providerErrorSummary } from '../apps/api/src/services/ai/OpenAITransport.js';
 import { maximumCallCost, measureCost } from '../apps/api/src/services/ai/ModelPricing.js';
 import { CORPUS, CORPUS_VERSION } from './assistant-quality/corpus.js';
@@ -25,7 +25,7 @@ const MAX_BUDGET_USD = 5;
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find(arg => arg.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
 const live = args.includes('--live');
-const preset = (flag('preset') ?? DEFAULT_PRESET) as AssistantModelConfig['preset'];
+const preset = flag('preset') ?? DEFAULT_PRESET;
 const label = (flag('label') ?? (live ? 'live' : 'offline')).replace(/[^a-z0-9-]/gi, '-');
 const directory = 'output/assistant-quality';
 const jsonPath = `${directory}/${label}.json`;
@@ -46,7 +46,15 @@ if (live) {
 const key = live ? (flag('env') ? dotenv.parse(readFileSync(flag('env')!)).OPENAI_API_KEY : process.env.OPENAI_API_KEY) : undefined;
 if (live && !key) throw new Error('Live needs a server OpenAI key: pass --env=<file> or set OPENAI_API_KEY.');
 
-const config = benchmarkConfig(preset);
+/** `sol` is a bench-only ceiling: the strongest model writes everything, with a cost cap no production preset has. */
+const SOL_EVERYWHERE_MAX_USD = 0.6;
+function configFor(name: string): AssistantModelConfig {
+  if (name !== 'sol') return benchmarkConfig(name as AssistantModelConfig['preset']);
+  const base = benchmarkConfig('luna-sol');
+  return freezeConfig({ ...base, version: base.version + '+sol-everywhere', roles: { ...base.roles, dialogue: { ...base.roles.culinary } },
+    limits: { ...base.limits, maxUsd: SOL_EVERYWHERE_MAX_USD } });
+}
+const config = configFor(preset);
 const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: CORPUS_VERSION,
   judge_version: JUDGE_VERSION, judge_model: live ? JUDGE_MODEL : null, preset, configuration_version: config.version,
   started_at: new Date().toISOString(), finished_at: null, budget_usd: live ? budget : 0, reserved_usd: 0, observed_usd: 0, stop_reason: null, cases: [] };

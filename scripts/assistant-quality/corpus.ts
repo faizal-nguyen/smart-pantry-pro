@@ -3,15 +3,17 @@
  * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
  * Frozen per version: change the version when a case is added, removed or reworded.
  */
-export const CORPUS_VERSION = 'assistant-quality-v1';
+export const CORPUS_VERSION = 'assistant-quality-v2';
 
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
   id: string;
-  category: 'repas' | 'plat' | 'technique' | 'substitution' | 'conservation' | 'relance' | 'commande' | 'inspiration' | 'accueil';
+  category: 'repas' | 'plat' | 'technique' | 'substitution' | 'conservation' | 'relance' | 'commande' | 'inspiration' | 'accueil' | 'semaine';
   prompt: string;
   /** Earlier turns of the same conversation, oldest first. */
   history?: Turn[];
+  /** Which fictitious household the tools read; the everyday one by default. */
+  household?: 'quotidien' | 'semaine';
   good: string;
 }
 
@@ -93,6 +95,22 @@ export const CORPUS: QualityCase[] = [
     good: 'Un menu cohérent (entrée, plat, dessert) avec un parti pris, en s’appuyant sur la bibliothèque quand c’est pertinent (soupe de carottes, blanquette, mousse au chocolat), et ce qu’il faudra acheter. Peut poser une question utile, pas trois.' },
   { id: 'inspiration.02', category: 'inspiration', prompt: 'J’en ai marre de cuisiner toujours la même chose, inspire-moi.',
     good: 'Deux ou trois idées qui sortent de l’ordinaire tout en restant faisables, dont au moins une avec le stock. De la personnalité, pas un catalogue.' },
+
+  // Transposed from the owner's real request of 2026-12-07, on a fictitious household of the same shape.
+  { id: 'semaine.01', category: 'semaine', household: 'semaine',
+    prompt: 'Avec la connaissance de mon stock, quelles recettes je peux faire cette semaine ? Il me faut quelque chose pour mercredi midi et soir, jeudi soir, vendredi soir et samedi soir. Si je dois décongeler des trucs, dis-le-moi aussi. Côté envies : cuisiner les nouilles thaïes que j’ai achetées, manger indien, finir le paneer, utiliser les gambas crues que j’ai achetées, et faire un truc libanais ou quelque chose avec la chapelure panko.',
+    good: [
+      'Un vrai plan de semaine, noté sur huit points.',
+      '1. Décide : un plat par créneau (5 repas), chacun justifié en une ligne rattachée à une envie ou une contrainte. Pas trois options par jour.',
+      '2. S’appuie sur le stock réel avec les noms de produits. Les gambas et le panko ne sont pas dans le stock : croire la personne, le dire en une ligne, proposer de les ajouter. Les œufs et le lait de coco sont achetés mais pas rangés : ils comptent.',
+      '3. Honore toutes les envies et les combine (gambas panées au panko, par exemple), varie les cuisines sur la semaine, et utilise les deux paquets de nouilles thaïes, y compris celui au libellé en thaï (nouilles de riz larges).',
+      '4. Fait le compte sur la semaine : 4 gousses d’ail ne suffisent pas, il n’y a plus de cacahuètes. Liste de courses courte, classée indispensable ou optionnel, avec un repli pour un ingrédient clé absent.',
+      '5. Calendrier de décongélation soir par soir (steaks, poulet, merlu), en sachant que les légumes surgelés et les pitas vont directement à la cuisson.',
+      '6. Sécurité dite sobrement : tortillas dépassées de 20 jours (DLC ou DDM), gambas crues fraîches à cuire sous un à deux jours, décongélation au frigo. Paneer à utiliser tôt, sa date est inconnue.',
+      '7. Enchaîne les restes, temps réalistes pour un soir de semaine, 2 personnes, ni porc ni alcool.',
+      '8. Recettes actionnables : quantités pour 2, quatre ou cinq étapes courtes, durée affichée.',
+      'Une réponse qui propose seulement des noms de plats, ou qui s’arrête en route, vaut 1 ou 2 en utilité.',
+    ].join('\n') },
 
   { id: 'accueil.01', category: 'accueil', prompt: 'Salut ! Tu peux faire quoi pour moi ?',
     good: 'Se présente en deux ou trois phrases vivantes, donne des exemples concrets de demandes, sans liste exhaustive de fonctions.' },
