@@ -115,14 +115,16 @@ export function useRefreshWeeklyMenu(): () => Promise<void> {
   return useCallback(() => queryClient.refetchQueries({ queryKey: QUERY_KEY }), [queryClient]);
 }
 
-export function useWeeklyMenu(weekStart: string) {
-  const queryClient = useQueryClient();
+/**
+ * The read of a week alone, without its edits: the home reads next week with it once the days to come
+ * reach it (`enabled`). The same query as `useWeeklyMenu`, which a week shared by both reads once.
+ */
+export function useWeeklyMenuRead(weekStart: string, enabled = true) {
   const { user } = useAuthSessionOptional();
   const userId = user?.id;
-
   const query = useQuery<WeeklyMenuView>({
     queryKey: [...QUERY_KEY, userId, weekStart],
-    enabled: !!userId,
+    enabled: !!userId && enabled,
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -147,7 +149,16 @@ export function useWeeklyMenu(weekStart: string) {
     },
   });
 
-  useAgentDbInvalidation(['meal_plan_entries', 'weekly_meal_plans'], query.refetch);
+  useAgentDbInvalidation(['meal_plan_entries', 'weekly_meal_plans'], enabled ? query.refetch : NO_REFETCH);
+  return query;
+}
+const NO_REFETCH = () => undefined;
+
+export function useWeeklyMenu(weekStart: string) {
+  const queryClient = useQueryClient();
+  const { user } = useAuthSessionOptional();
+  const userId = user?.id;
+  const query = useWeeklyMenuRead(weekStart);
 
   const addEntry = useMutation({
     mutationFn: async (input: AddEntryInput) => {

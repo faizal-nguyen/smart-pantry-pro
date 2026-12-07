@@ -7,7 +7,8 @@ import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useInventory } from '@/hooks/useInventory';
 import { useShoppingList } from '@/hooks/useShoppingList';
 import { useRoutinePreferences } from '@/hooks/useRoutinePreferences';
-import { useWeeklyMenu } from '@/hooks/useWeeklyMenu';
+import { useWeeklyMenu, useWeeklyMenuRead } from '@/hooks/useWeeklyMenu';
+import { shiftMenuWeek, upcomingMenuDays } from '@/lib/menuWeek';
 import { useCalendarNow } from '@/hooks/useCalendarNow';
 import { useOwnedValue } from '@/lib/ownedStorage';
 import { CookingSessionSchema, abandonCookingSession, restoreCookingSession, type CookingSession } from '@/services/cookingSessions';
@@ -35,7 +36,9 @@ import LazyFold from '@/components/kitchen/today/LazyFold';
  */
 export default function KitchenDashboard() {
   const user = useAuthenticatedUser(), stock = useInventory(), shopping = useShoppingList(), preferences = useRoutinePreferences(), now = useCalendarNow();
-  const menu = useWeeklyMenu(calendarWeekStart(now)!);
+  const week = calendarWeekStart(now)!, menu = useWeeklyMenu(week);
+  // The days to come run on into next week near the weekend: it is read then, and only then.
+  const reachesNextWeek = upcomingMenuDays(now).some(day => day.week !== week), nextMenu = useWeeklyMenuRead(shiftMenuWeek(week,1),reachesNextWeek);
   const [saved,,sessionsError] = useOwnedValue<CookingSession[]>(user.id,'cooking-sessions',[]);
   const design=useCulinaryDesign();
   const profile=useNutritionProfile();
@@ -73,7 +76,7 @@ export default function KitchenDashboard() {
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <div className="kitchen-today-grid">
       <TonightBlock menu={menu} now={now} mealType={mealType} input={input} owner={user.id} onAddStock={()=>setAdd(true)} quiet={!!next} regionRef={tonightRegion} settings={<MealContextPrompt ref={mealOpener} value={context} defaults={mealDefaults} open={mealOpen} onOpen={()=>setMealOpen(true)} />} />
-      <KitchenWeekPreview now={now} mealType={mealType} menu={menu} />
+      <KitchenWeekPreview now={now} mealType={mealType} menu={menu} nextMenu={reachesNextWeek ? nextMenu : undefined} />
     </div>
     <UseSoonStrip inventory={stock.inventory} loading={stock.loading} failed={!!stock.error} now={now} />
     <ToCheckFold sharePending={!!share && !['saved','captured'].includes(share.status)} produceCount={produceChecks.length} cookingCount={stale.length}

@@ -19,7 +19,8 @@ const edit = { busyId: null as string | null, lastChange: null as null | { comma
 jest.mock('@/hooks/useMenuEdit', () => ({ useMenuEdit: jest.fn(() => edit) }));
 jest.mock('@/lib/downloadFile', () => ({ downloadTextFile: jest.fn() }));
 let gridActions: MenuCardActions | null = null;
-jest.mock('@/components/meal-planning/MenuWeekGrid', () => ({ __esModule: true, default: (props: { actions: MenuCardActions }) => { gridActions = props.actions; return null; } }));
+let gridOpenDay: string | null | undefined;
+jest.mock('@/components/meal-planning/MenuWeekGrid', () => ({ __esModule: true, default: (props: { actions: MenuCardActions; openDay?: string | null }) => { gridActions = props.actions; gridOpenDay = props.openDay; return null; } }));
 jest.mock('@/components/meal-planning/AddRecipeToMenuDialog', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/recipes/RecipesMenusSwitch', () => ({ __esModule: true, default: () => null }));
 
@@ -32,6 +33,19 @@ test('the week is read from the address and leads to that week’s shopping', ()
   show('/kitchen/meal-planning?week=2026-11-30');
   expect(useWeeklyMenu).toHaveBeenLastCalledWith('2026-11-30');
   expect(screen.getByRole('link', { name: 'Courses de la semaine' })).toHaveAttribute('href', '/shopping/week?week=2026-11-30');
+});
+
+test('a day in the address opens that day of its week, from the home', () => {
+  show('/kitchen/meal-planning?week=2026-11-30&day=2026-12-02');
+  expect(useWeeklyMenu).toHaveBeenLastCalledWith('2026-11-30');
+  expect(gridOpenDay).toBe('2026-12-02');
+});
+
+test('a day that is not in the week shown opens nothing, and leaving the week forgets it', () => {
+  show('/kitchen/meal-planning?week=2026-11-30&day=2026-12-09');
+  expect(gridOpenDay).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Semaine suivante' }));
+  expect(screen.getByLabelText('Adresse')).toHaveTextContent(/^\/kitchen\/meal-planning\?week=2026-12-07$/);
 });
 
 test('changing week writes it in the address, keeping the other parameters', () => {

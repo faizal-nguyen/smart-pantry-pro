@@ -149,3 +149,26 @@ describe('drag and drop on the computer grid', () => {
     expect(within(desktop).getByText('Gratin')).not.toHaveAttribute('draggable');
   });
 });
+
+// Critique of 2026-12-07 (P1 « menus sur iPhone »): a day tapped on the home opens here, ready to read.
+describe('a day opened from the home', () => {
+  const grid = (openDay?: string | null) =>
+    <MenuWeekGrid weekStart="2026-11-02" entries={[]} onAddSlot={jest.fn()} openDay={openDay} actions={{ entries: [], busyId: null, onServings: jest.fn(), onMove: jest.fn(), onLeftover: jest.fn(), onRemove: jest.fn() }} />;
+  const phoneDays = () => within(screen.getByRole('group', { name: 'Menus de la semaine sur petit écran' })).getAllByRole('group');
+
+  test('on the phone list, that day is the one open, and the focus is on it', () => {
+    render(grid('2026-11-06'));
+    const open = phoneDays().filter(day => day.hasAttribute('open'));
+    expect(open).toHaveLength(1);
+    expect(within(open[0]).getByText('Vendredi')).toBeInTheDocument();
+    expect(open[0].querySelector('summary')).toHaveFocus();
+  });
+
+  test('without a day to open, the week opens as before and the focus stays put', () => {
+    render(grid(null));
+    const open = phoneDays().filter(day => day.hasAttribute('open'));
+    expect(open).toHaveLength(1);
+    expect(within(open[0]).getByText('Lundi')).toBeInTheDocument(); // not this week: its Monday
+    expect(document.body).toHaveFocus();
+  });
+});
