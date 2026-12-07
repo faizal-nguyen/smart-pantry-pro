@@ -1,0 +1,67 @@
+/**
+ * Runs one question through the real agent (prompts, routing, guards, ContextBuilder)
+ * against the fictitious household. Only the tools and the memory store are replaced.
+ */
+import { randomUUID } from 'node:crypto';
+import type { AICompletionClient } from '../../apps/api/src/services/imports/RecipeExtractionService.js';
+import { VoiceAgentService } from '../../apps/api/src/services/assistant/VoiceAgentService.js';
+import { ToolRegistry } from '../../apps/api/src/services/assistant/ToolRegistry.js';
+import { ToolHandlerRegistry, type ToolExecutionContext } from '../../apps/api/src/services/assistant/handlers/types.js';
+import { ConfirmationTokenSigner } from '../../apps/api/src/services/assistant/ConfirmationTokenSigner.js';
+import { ContextBuilder } from '../../apps/api/src/services/assistant/ContextBuilder.js';
+import type { ActionLogWriter } from '../../apps/api/src/services/assistant/ActionLogWriter.js';
+import type { MemoryService } from '../../apps/api/src/services/assistant/MemoryService.js';
+import type { AssistantModelConfig } from '../../apps/api/src/services/ai/ModelConfig.js';
+import type { QualityCase } from './corpus.js';
+import { CONVERSATION, MEMORIES, PROFILE, USER, toolResult } from './fixtures.js';
+
+export interface ToolTrace { tool: string; args: Record<string, unknown>; result: unknown }
+export interface CaseRun {
+  id: string; category: string; prompt: string; history: QualityCase['history']; good: string;
+  message: string; tools: ToolTrace[]; pending: string[]; latency_ms: number;
+  model_calls: number; llm_usd: number | null; error: string | null;
+}
+
+export async function runCase(test: QualityCase, config: AssistantModelConfig, provider: AICompletionClient): Promise<CaseRun> {
+  const tools: ToolTrace[] = [];
+  const registry = new ToolRegistry();
+  const handlers = new ToolHandlerRegistry();
+  for (const spec of registry.toOpenAITools()) {
+    const tool = spec.function.name;
+    handlers.register(tool, { execute: async (ctx, args) => {
+      if (ctx.userId !== USER) throw new Error('WRONG_OWNER');
+      const result = toolResult(tool, args as Record<string, unknown>);
+      tools.push({ tool, args: args as Record<string, unknown>, result });
+      return { result };
+    } });
+  }
+  const writer = { insertPlanned: async (input: Record<string, unknown>) => ({ id: randomUUID(), ...input }),
+    markExecuted: async () => undefined, markFailed: async () => undefined, findByAudioSha: async () => null } as unknown as ActionLogWriter;
+  const policy = { userId: USER, revision: 1, memoryEnabled: true, saveHistory: true, shareProfile: true, profileVersion: 1 };
+  const messages = (test.history ?? []).map((turn, index) => ({ id: 'turn-' + index, role: turn.role, content: turn.content }));
+  const memory = {
+    readPolicySafe: async () => policy,
+    getConversation: async () => ({ id: CONVERSATION, status: 'active' }),
+    createConversation: async () => ({ id: CONVERSATION }),
+    recordMessage: async () => undefined,
+    modelMemories: async () => MEMORIES,
+    modelArtifacts: async () => ({ summary: null, session: [], privateTerms: [], messages }),
+    persistArtifact: async () => ({ claimed: false }), recordSummary: async () => undefined,
+  } as unknown as MemoryService;
+  const contextBuilder = new ContextBuilder(memory, (async () => PROFILE) as unknown as ConstructorParameters<typeof ContextBuilder>[1]);
+  const service = new VoiceAgentService(provider, { transcribe: async () => { throw new Error('VOICE_NOT_IN_BENCH'); } } as never, registry, handlers, writer,
+    new ConfirmationTokenSigner('fictitious-quality-bench-secret-'.repeat(3)), { modelConfig: config, memoryService: memory, contextBuilder });
+  const ctx = { userId: USER, userClient: {}, adminClient: {}, productResolver: {} } as unknown as ToolExecutionContext;
+  const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good };
+  const started = Date.now();
+  try {
+    const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),
+      ...(test.history?.length ? { conversationId: CONVERSATION } : {}) }, ctx);
+    return { ...base, message: response.message, tools, pending: response.actions_pending.map(action => action.tool),
+      latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
+      llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
+  } catch (error) {
+    return { ...base, message: '', tools, pending: [], latency_ms: Date.now() - started, model_calls: 0, llm_usd: null,
+      error: error instanceof Error ? error.message.slice(0, 120) : 'unknown' };
+  }
+}
