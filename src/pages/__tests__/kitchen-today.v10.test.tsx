@@ -30,9 +30,25 @@ jest.mock('@/hooks/useNutritionProfile', () => ({ useNutritionProfile: () => ({ 
 jest.mock('@/hooks/useWeeklyMenu', () => ({ useWeeklyMenu: (week: string) => { menuWeeks.push(week); return { ...menu, refetch: menuRefetch }; } }));
 jest.mock('@/hooks/useRecipeDetails', () => ({ useRecipeDetails: (owner: string, reference: unknown) => { detailsOwners.push(owner); detailsCalls.push(reference); return { ...details, refetch: detailsRefetch }; } }));
 jest.mock('@/services/shareCaptures', () => ({ readShareCapture: () => share }));
-// No cooking in progress in these tests; the real module pulls the Supabase and API clients.
-jest.mock('@/services/cookingSessions', () => ({ CookingSessionSchema: { safeParse: () => ({ success: false }) } }));
-jest.mock('@/components/recipes/PersonalizedRecipeSuggestions', () => ({ __esModule: true, default: ({ featured }: { featured?: boolean }) => <div data-testid="suggestions">{featured ? 'Suggestion mise en avant' : 'Liste des suggestions'}</div> }));
+// The real module pulls the Supabase and API clients; its rules are tested on their own
+// (cookingSessions.v10.test.ts). Here, the cookings kept on the device, read and written as it does.
+jest.mock('@/services/cookingSessions', () => {
+  const storage = jest.requireActual<typeof import('@/lib/ownedStorage')>('@/lib/ownedStorage');
+  const read = (owner: string) => storage.readOwnedValue<Array<Record<string, unknown>>>(owner, 'cooking-sessions', []);
+  return {
+    CookingSessionSchema: { safeParse: (item: { id?: unknown }) => (typeof item?.id === 'string' ? { success: true, data: item } : { success: false }) },
+    abandonCookingSession: (owner: string, id: string) => {
+      const all = read(owner);
+      storage.writeOwnedValue(owner, 'cooking-sessions', all.map(item => (item.id === id ? { ...item, state: 'abandoned' } : item)));
+      return all.find(item => item.id === id);
+    },
+    restoreCookingSession: (owner: string, session: Record<string, unknown>) => {
+      storage.writeOwnedValue(owner, 'cooking-sessions', read(owner).map(item => (item.id === session.id ? session : item)));
+      return session;
+    },
+  };
+});
+jest.mock('@/components/recipes/PersonalizedRecipeSuggestions', () => ({ __esModule: true, default: ({ featured, quiet }: { featured?: boolean; quiet?: boolean }) => <div data-testid="suggestions">{featured ? 'Suggestion mise en avant' : 'Liste des suggestions'}{quiet ? ', sans bouton plein' : ''}</div> }));
 jest.mock('@/components/recipes/DailyFoodGuidance', () => ({ __esModule: true, default: ({ heading }: { heading?: boolean }) => <div>Contenu du conseil {heading === false ? 'sans titre' : 'avec titre'}</div> }));
 let mockSheetMounts = 0;
 // The line of the meal settings moves with the ideas it changes; its sheet stays at one place.
@@ -66,6 +82,11 @@ const toggle = (summary: string) => {
   fireEvent(fold, new Event('toggle'));
 };
 const renderHome = () => render(<MemoryRouter><KitchenDashboard /></MemoryRouter>);
+const COOKING = '50000000-0000-4000-8000-000000000001';
+const cooking = (patch: Record<string, unknown> = {}) => ({ id: COOKING, owner: OWNER, name: 'Pain maison', state: 'in_progress', step: 0, servings: 4, timers: [], created_at: '2026-11-25T08:00:00+01:00', updated_at: '2026-11-25T09:30:00+01:00', ...patch });
+const keepCookings = (...sessions: Array<Record<string, unknown>>) => localStorage.setItem(`v10-routine:${OWNER}:cooking-sessions`, JSON.stringify(sessions));
+const keptCooking = () => JSON.parse(localStorage.getItem(`v10-routine:${OWNER}:cooking-sessions`)!)[0];
+const LEFT_ALONE = { created_at: '2026-10-11T09:00:00+02:00', updated_at: '2026-10-11T11:00:00+02:00' };
 const keepMeal = (value: Record<string, string>) => localStorage.setItem(`v10-routine:${OWNER}:meal-context`, JSON.stringify({ day: '2026-11-25', value: { minutes: '', query: '', occasion: 'dinner', servings: '', craving: 'any', ...value } }));
 
 beforeEach(() => {
@@ -80,6 +101,59 @@ beforeEach(() => {
   share = null;
   nowValue = new Date('2026-11-25T10:00:00+01:00');
   jest.clearAllMocks();
+});
+
+describe('home: a cooking in progress', () => {
+  test('it leads, dated, and resuming it is the only filled action of the screen', () => {
+    keepCookings(cooking());
+    planned(entry('dinner', 2, 'dinner'));
+    resolved();
+    renderHome();
+    expect(screen.getByRole('heading', { name: 'Reprendre Pain maison' })).toBeInTheDocument();
+    expect(screen.getByText('Étape 1 · 4 portions · commencée aujourd’hui à 08:00')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reprendre ma cuisine' })).toHaveClass('bg-primary');
+    expect(screen.getByRole('link', { name: 'Voir la recette de ce soir' })).not.toHaveClass('bg-primary');
+  });
+
+  test('without a planned meal, the suggestion is asked for without a filled button', () => {
+    keepCookings(cooking());
+    renderHome();
+    expect(screen.getByTestId('suggestions')).toHaveTextContent('Suggestion mise en avant, sans bouton plein');
+  });
+
+  test('left alone for a day, it leaves the lead for the things to check, and tonight leads again', () => {
+    keepCookings(cooking(LEFT_ALONE));
+    planned(entry('dinner', 2, 'dinner'));
+    resolved();
+    renderHome();
+    expect(screen.queryByRole('heading', { name: 'Reprendre Pain maison' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'À vérifier (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Cuisine « Pain maison » commencée le 11 octobre : la reprendre ou l’abandonner ?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reprendre Pain maison' })).toHaveAttribute('href', `/kitchen/cooking/${COOKING}`);
+    expect(screen.getByRole('link', { name: 'Voir la recette de ce soir' })).toHaveClass('bg-primary');
+  });
+
+  test('abandoning it says what it changes and can be undone, putting it back as it was', () => {
+    keepCookings(cooking(LEFT_ALONE));
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Abandonner Pain maison' }));
+    const notice = screen.getByText('La cuisine « Pain maison » est abandonnée. Aucun ingrédient n’a été déduit.').closest('.kitchen-notice')!;
+    expect(notice).toHaveFocus();
+    expect(keptCooking().state).toBe('abandoned');
+    expect(screen.getByRole('heading', { name: 'À vérifier' })).toBeInTheDocument(); // the fold stays while the undo is offered
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler l’abandon' }));
+    expect(keptCooking()).toEqual(cooking(LEFT_ALONE));
+    expect(screen.getByText('Cuisine « Pain maison » commencée le 11 octobre : la reprendre ou l’abandonner ?').closest('.kitchen-notice')).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Reprendre Pain maison' })).not.toBeInTheDocument();
+  });
+
+  test('a confirmation to check keeps the lead however old, and is never offered to abandon', () => {
+    keepCookings(cooking({ ...LEFT_ALONE, state: 'pending' }));
+    renderHome();
+    expect(screen.getByRole('heading', { name: 'Reprendre Pain maison' })).toBeInTheDocument();
+    expect(screen.getByText('Une confirmation reste à vérifier · commencée le 11 octobre')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Abandonner/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('home: the meal settings', () => {

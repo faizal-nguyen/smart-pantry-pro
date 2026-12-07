@@ -1,6 +1,6 @@
 import { allocateCookingStock } from '@smart/shared';
 import { ApiError } from '@/lib/api';
-import { acknowledgeTimers,confirmCookingSession,createTimer,patchCookingSession,readCookingSessions,recoverCookingConfirmation,startCookingSession,timerExpired,timerRemaining,toggleTimer,type CookingSession } from '../cookingSessions';
+import { abandonCookingSession,acknowledgeTimers,confirmCookingSession,createTimer,patchCookingSession,readCookingSessions,recoverCookingConfirmation,restoreCookingSession,startCookingSession,timerExpired,timerRemaining,toggleTimer,type CookingSession } from '../cookingSessions';
 import { executeStockCommand,getStockCommandResult,previewRecipeStock,finishIntent } from '../stockCommands';
 const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002',ID='40000000-0000-4000-8000-000000000001',RECIPE='30000000-0000-4000-8000-000000000001',LOT='20000000-0000-4000-8000-000000000001',PRODUCT='10000000-0000-4000-8000-000000000001';
 let mockOwner:string|null=A;
@@ -231,4 +231,27 @@ describe('timers',()=>{
     expect(readCookingSessions(A)[0]).toMatchObject({ state:'error',command:null });
     expect(readCookingSessions(A)[0].timers[0].acknowledged_at).toBe(7000);
   });
+});
+
+test('abandoning from the home keeps a snapshot that puts the cooking back exactly, its last activity included',()=>{
+  const before=patchCookingSession(A,session.id,{ state:'in_progress',step:1 });
+  const snapshot=abandonCookingSession(A,session.id);
+  expect(snapshot).toEqual(before);
+  expect(readCookingSessions(A)[0].state).toBe('abandoned');
+  expect(restoreCookingSession(A,snapshot)).toEqual(before);
+  expect(readCookingSessions(A)).toEqual([before]);
+  expect(executeStockCommand).not.toHaveBeenCalled();
+});
+test('a confirmation to check, or a meal already recorded, is never abandoned from the home',async()=>{
+  jest.mocked(executeStockCommand).mockRejectedValueOnce(new Error('Réseau coupé'));
+  await expect(confirmCookingSession(A,session.id,preview)).rejects.toThrow('Réseau coupé');
+  expect(()=>abandonCookingSession(A,session.id)).toThrow('confirmation');
+  expect(readCookingSessions(A)[0].state).toBe('pending');
+  patchCookingSession(A,session.id,{ state:'done' });
+  expect(()=>abandonCookingSession(A,session.id)).toThrow('déjà enregistré');
+});
+test('a cooking is never put back into another account',()=>{
+  const snapshot=abandonCookingSession(A,session.id);
+  expect(()=>restoreCookingSession(B,snapshot)).toThrow('autre compte');
+  expect(readCookingSessions(B)).toEqual([]);
 });

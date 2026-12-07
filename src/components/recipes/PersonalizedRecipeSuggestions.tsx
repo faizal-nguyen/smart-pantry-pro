@@ -43,17 +43,20 @@ export function RecommendationEvidenceDetails({ recipe,summaryShown=false }:{ re
     {recipe.unavailable_criteria.length>0 && <p className="text-muted-foreground">Critères non calculés : {recipe.unavailable_criteria.map(item=>criteria[item] ?? item).join(', ')}.</p>}
   </div></details>;
 }
-/** `now`: the day of the featured recipe; the home passes its clock so that it changes at midnight. */
-export default function PersonalizedRecipeSuggestions({ input={ goal:'tonight' },onAddStock,onBrowse,featured=false,now }:{ input?:SuggestRecommendationsInput;onAddStock?:()=>void;onBrowse?:()=>void;featured?:boolean;now?:Date }) {
+/**
+ * `now`: the day of the featured recipe; the home passes its clock so that it changes at midnight.
+ * `quiet`: something to resume leads the home, so the featured recipe offers no filled button.
+ */
+export default function PersonalizedRecipeSuggestions({ input={ goal:'tonight' },onAddStock,onBrowse,featured=false,quiet=false,now }:{ input?:SuggestRecommendationsInput;onAddStock?:()=>void;onBrowse?:()=>void;featured?:boolean;quiet?:boolean;now?:Date }) {
   // Home fix 2026-12-06: the featured recipe changes each day, unless a search or a craving typed for
   // this meal asks for the best match. Since 2026-12-07 the server picks it among every cookable dish.
   const rotates=featured && !input.query?.trim() && (!input.craving || input.craving==='any');
   const query=useRoutineMealIdeas(input,now,rotates);
-  return <PersonalizedSuggestionsContent key={query.owner ?? 'anonymous'} query={query} featured={featured} day={rotates ? now ?? new Date() : null} onAddStock={onAddStock} onBrowse={onBrowse} dismissLabel={input.mealType && input.mealType!=='dinner' ? 'Pas pour ce repas' : 'Pas ce soir'}/>;
+  return <PersonalizedSuggestionsContent key={query.owner ?? 'anonymous'} query={query} featured={featured} quiet={quiet} day={rotates ? now ?? new Date() : null} onAddStock={onAddStock} onBrowse={onBrowse} dismissLabel={input.mealType && input.mealType!=='dinner' ? 'Pas pour ce repas' : 'Pas ce soir'}/>;
 }
 /** The recipe of the day as kept on this device: its Paris day and its `source:id`. */
 interface DailyPickMemory { date:string;key:string }
-function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel,featured,day }:{ featured:boolean;day:Date|null;query:ReturnType<typeof useRoutineMealIdeas>;onAddStock?:()=>void;onBrowse?:()=>void;dismissLabel:string }) {
+function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel,featured,quiet,day }:{ featured:boolean;quiet:boolean;day:Date|null;query:ReturnType<typeof useRoutineMealIdeas>;onAddStock?:()=>void;onBrowse?:()=>void;dismissLabel:string }) {
   const design=useCulinaryDesign();
   const [explore,setExplore]=useState(false);
   const client=useQueryClient();
@@ -99,7 +102,7 @@ function PersonalizedSuggestionsContent({ query,onAddStock,onBrowse,dismissLabel
       {/* One doubt on the card; all of them under « Pourquoi cette recette ? ». */}
       {compact && recipe.availability.uncertainties.slice(0,1).map((text,index)=><p className="culinary-recipe-warning" key={`uncertainty:${index}`}>{text}</p>)}
       {!compact && ['partial','unavailable'].includes(recipe.nutrition.status) && <p className="culinary-recipe-nutrition">Nutrition {recipe.nutrition.status==='partial' ? 'partielle' : 'indisponible'} : estimation à vérifier.</p>}
-      <Button className="culinary-recipe-cta min-h-11 w-full" variant={mode==='idea' ? 'default':'outline'} asChild><Link to={recipeDetailPath(recipe.reference,recipe.servings)}>Voir la recette</Link></Button>
+      <Button className="culinary-recipe-cta min-h-11 w-full" variant={mode==='idea' && !(quiet && compact) ? 'default':'outline'} asChild><Link to={recipeDetailPath(recipe.reference,recipe.servings)}>Voir la recette</Link></Button>
       {compact ? <DialogTrigger asChild><Button className="culinary-recipe-more min-h-11" variant="link">Autres idées</Button></DialogTrigger> : <div className="culinary-recipe-evidence space-y-2">
         {mode!=='excluded' && <RecipeSoonAction recipe={recipe.reference} name={recipe.name}/>}
         <RecommendationEvidenceDetails recipe={recipe} summaryShown />
