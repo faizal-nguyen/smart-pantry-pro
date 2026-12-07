@@ -744,12 +744,17 @@
   .culinary-recipe-state p,.culinary-recipe-state h3 { flex-basis:100%; }
   .culinary-ideas-dialog { width:calc(100vw - 32px); max-width:920px; }
   .culinary-ideas-dialog .culinary-recipe-grid { @apply md:grid-cols-2; }
-  .kitchen-use-soon { @apply rounded-xl border bg-card/60; display:flex; flex-direction:column; gap:8px; padding:14px; }
+  /* Polish 2026-12-07: on the phone, the same grouped list as « Les prochains jours », its title above it. */
+  .kitchen-use-soon { display:flex; flex-direction:column; gap:8px; }
   .kitchen-use-soon .kitchen-section-title { font-size:1.1rem; }
-  .kitchen-stock-strip { display:grid; flex:1; min-width:0; }
-  .kitchen-stock-item { display:flex; align-items:center; gap:10px; min-height:44px; padding:4px 0; border-bottom:1px solid oklch(var(--border)); font-size:.8rem; line-height:1.4; }
+  .kitchen-stock-strip { @apply rounded-xl border bg-card; display:grid; flex:1; min-width:0; overflow:hidden; }
+  .kitchen-stock-item { display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 16px 8px 12px; border-bottom:1px solid oklch(var(--border)); font-size:.875rem; line-height:1.4; transition:background-color var(--duration-fast,150ms) ease-out; }
+  .kitchen-stock-item:hover { @apply bg-secondary/60; }
+  .kitchen-stock-item:focus-visible { @apply outline-none ring-2 ring-inset ring-ring; }
+  @media (prefers-reduced-motion:reduce) { .kitchen-stock-item { transition:none; } }
   .kitchen-stock-strip > li:last-child > a { border-bottom:0; }
-  .kitchen-stock-item > span:last-child { min-width:0; overflow-wrap:anywhere; }
+  .kitchen-stock-item > span + span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .kitchen-stock-chevron { @apply text-muted-foreground; flex:0 0 auto; width:16px; height:16px; }
   .kitchen-stock-symbol { @apply text-primary; position:relative; display:flex; align-items:center; justify-content:center; flex:0 0 32px; height:32px; }
   .kitchen-stock-symbol svg { width:24px; height:24px; }
   .kitchen-stock-symbol img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
@@ -792,7 +797,6 @@
       .kitchen-date-input:disabled + .kitchen-date-input-icon { opacity:.5; }
     }
   }
-  .kitchen-tonight-eyebrow { @apply text-muted-foreground; font-size:.8rem; font-weight:600; letter-spacing:.02em; margin-bottom:8px; }
   .kitchen-skip-link { @apply sr-only; }
   .kitchen-skip-link:focus { @apply not-sr-only fixed left-4 top-4 z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground; }
   @media (min-width:900px) {
@@ -813,11 +817,12 @@
     .culinary-featured-list .culinary-recipe-photo { height:100%; aspect-ratio:1.45; border-radius:0; min-height:240px; }
     .culinary-featured-list > .culinary-recipe-card > .culinary-recipe-copy { margin:0; justify-content:center; padding:18px 18px 6px; }
     .culinary-featured-list .culinary-recipe-name { font-size:clamp(1.8rem,2.5vw,2.25rem); }
-    .kitchen-use-soon { flex-direction:row; align-items:center; gap:20px; padding:8px 18px; }
+    .kitchen-use-soon { @apply rounded-xl border bg-card/60; flex-direction:row; align-items:center; gap:20px; padding:8px 18px; }
     .kitchen-use-soon .kitchen-section-title { flex:0 0 auto; font-size:1.2rem; }
-    .kitchen-stock-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .kitchen-stock-strip { grid-template-columns:repeat(3,minmax(0,1fr)); border:0; border-radius:0; background:transparent; overflow:visible; }
     .kitchen-stock-item { border:0; border-left:1px solid oklch(var(--border)); padding:0 14px; font-size:.8rem; }
     .kitchen-stock-strip > li:first-child > a { border-left:0; }
+    .kitchen-stock-chevron { display:none; }
   }
   @media (prefers-reduced-motion:reduce) { .kitchen-shell *, .kitchen-shell *::before, .kitchen-shell *::after { scroll-behavior:auto; } }
 }

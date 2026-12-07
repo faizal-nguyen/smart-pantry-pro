@@ -11,8 +11,6 @@ export interface TonightMeal {
   origin: MenuEntryView | null;
 }
 
-/** The moment of a meal, after « Prévu » : « Prévu ce soir », « Prévu pour la pause ». */
-export const MEAL_MOMENT: Record<MenuMealType, string> = { breakfast: 'ce matin', lunch: 'ce midi', dinner: 'ce soir', snack: 'pour la pause' };
 /** The meal of the home as a noun phrase: « Ton repas de ce soir », « Ta pause ». */
 export const MEAL_TITLE: Record<MenuMealType, string> = { breakfast: 'Ton repas de ce matin', lunch: 'Ton repas de ce midi', dinner: 'Ton repas de ce soir', snack: 'Ta pause' };
 

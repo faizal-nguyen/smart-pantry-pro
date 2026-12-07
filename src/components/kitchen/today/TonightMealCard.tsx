@@ -6,7 +6,7 @@ import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
 import { useRecipeDetails } from '@/hooks/useRecipeDetails';
 import type { MenuMealType } from '@/hooks/useWeeklyMenu';
 import { recipeDetailPath } from '@/lib/recipeLinks';
-import { MEAL_MOMENT, type TonightMeal } from '@/lib/tonightMeal';
+import type { TonightMeal } from '@/lib/tonightMeal';
 
 const CTA: Record<MenuMealType, string> = {
   breakfast: 'Voir la recette de ce matin', lunch: 'Voir la recette de ce midi', dinner: 'Voir la recette de ce soir', snack: 'Voir la recette de la pause',
@@ -43,7 +43,6 @@ export default function TonightMealCard({ planned, mealType, owner, quiet = fals
   }
 
   return <div className="culinary-featured" data-culinary-view={design}>
-    <p className="kitchen-tonight-eyebrow">Prévu {MEAL_MOMENT[mealType]}</p>
     <div className="culinary-featured-list"><article className="culinary-recipe-card">
       {recipe && href && <Link to={href} className="culinary-recipe-image-link" aria-label={`Voir ${title}`}>
         <RecipePreview imageUrl={recipe.image_url} title={title} decorative priority className="culinary-recipe-photo" />
@@ -51,7 +50,8 @@ export default function TonightMealCard({ planned, mealType, owner, quiet = fals
       <div className="culinary-recipe-copy">
         <h3 className="culinary-recipe-name">{recipe && href ? <Link to={href}>{title}</Link> : title}</h3>
         {origin && <p className="culinary-recipe-meta">Reste de {origin.recipe_name}</p>}
-        <p className="culinary-recipe-meta">{minutes > 0 ? `${minutes} min` : 'Durée à vérifier'} · {entry.servings} {entry.servings === 1 ? 'personne' : 'personnes'}</p>
+        {/* Polish 2026-12-07: where the meal comes from, said after its name rather than in a label above it. */}
+        <p className="culinary-recipe-meta">Prévu dans tes menus · {minutes > 0 ? `${minutes} min` : 'Durée à vérifier'} · {entry.servings} {entry.servings === 1 ? 'personne' : 'personnes'}</p>
         {entry.cooked_command_id && <p className="culinary-recipe-meta">Déjà cuisiné.</p>}
         {state}
         {recipe && href
