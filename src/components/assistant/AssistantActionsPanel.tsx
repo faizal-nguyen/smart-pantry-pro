@@ -74,7 +74,10 @@ function summaryOf(result: unknown): string[] {
   return Array.isArray(summary) ? summary.filter((line): line is string => typeof line === 'string') : [];
 }
 
-function previewArgs(args: Record<string, unknown>, labels: Record<string, string> = {}): string {
+/** The raw arguments, cut: only for an action whose shape the card does not know and that says nothing of itself. */
+const RAW_PREVIEW_LENGTH = 100;
+
+function previewArgs(args: Record<string, unknown>, labels: Record<string, string> = {}, described = false): string | null {
   // One bulleted line per item, so a 16-item add reads without horizontal scroll.
   // Rows chosen by id show the name the server read for them (« 200 g Riz basmati »).
   if (Array.isArray(args.items)) {
@@ -95,7 +98,12 @@ function previewArgs(args: Record<string, unknown>, labels: Record<string, strin
   }
   if ('url' in args) return String(args.url);
   if ('category' in args) return String(args.category);
-  return JSON.stringify(args).slice(0, 100);
+  // An action with its own lines (a week plan: one line per meal) shows them, never its JSON (iPhone 2026-12-07).
+  return described ? null : JSON.stringify(args).slice(0, RAW_PREVIEW_LENGTH);
+}
+
+function ArgsPreview({ text }: { text: string | null }) {
+  return text ? <p className="text-sm text-foreground/80 whitespace-pre-line break-words leading-relaxed">{text}</p> : null;
 }
 
 export function AssistantActionsPanel({ result, onResultPatched }: AssistantActionsPanelProps) {
@@ -193,7 +201,7 @@ function ExecutedRow({ action, onUndo, undoing }: { action: ExecutedAction; onUn
           <span className="text-sm font-medium">{toolLabel(action.tool)}</span>
           <Badge className={cn('text-[10px] uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
         </div>
-        <p className="text-sm text-foreground/80 whitespace-pre-line break-words leading-relaxed">{previewArgs(action.args, action.labels)}</p>
+        <ArgsPreview text={previewArgs(action.args, action.labels, summaryOf(action.result).length > 0)} />
         {summaryOf(action.result).length > 0 && (
           <ul className="mt-1.5 space-y-0.5 text-sm text-foreground/80 break-words">
             {summaryOf(action.result).map(line => <DetailLine key={line} line={line} />)}
@@ -236,7 +244,7 @@ function PendingRow({ action }: { action: PendingAction }) {
           <span className="text-sm font-medium">{toolLabel(action.tool)}</span>
           <Badge className={cn('text-[10px] uppercase', RISK_TONE[action.risk_tier])}>{RISK_LABEL[action.risk_tier]}</Badge>
         </div>
-        <p className="text-sm text-foreground/80 whitespace-pre-line break-words leading-relaxed">{previewArgs(action.args, action.labels)}</p>
+        <ArgsPreview text={previewArgs(action.args, action.labels, !!action.details?.length)} />
         {!!action.details?.length && (
           <ul className="mt-1.5 space-y-0.5 text-sm text-foreground/80 break-words">
             {action.details.map(line => <DetailLine key={line} line={line} />)}

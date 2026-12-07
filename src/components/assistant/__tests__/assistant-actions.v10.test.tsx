@@ -121,6 +121,19 @@ describe('pending and executed actions of a reply', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Actions confirmées',
       { description: 'Retiré de ton stock : Oignon 2 pièce. Pas dans ton stock, rien à retirer : Agneau.' }));
   });
+  test('a week plan to confirm shows one line per meal, never its arguments (iPhone 2026-12-07)', () => {
+    const plan = { ...pending, tool: '_apply_week_plan', risk_tier: 'medium' as const,
+      args: { week_start: '2026-12-07', proposal: { profile_version: 0, expires_at: '2026-12-07T22:59:27.433Z' }, meals: [] },
+      details: ['Mercredi déjeuner : Dorade au four et pommes de terre (2 pers.)', 'Vendredi dîner : Poulet rôti et pommes de terre (2 pers.)'] };
+    render(<AssistantActionsPanel result={reply({ actions_pending: [plan] })} onResultPatched={jest.fn()} />);
+    expect(screen.getByText('Mettre le plan au menu')).toBeInTheDocument();
+    expect(screen.getByText('Mercredi déjeuner : Dorade au four et pommes de terre (2 pers.)')).toBeInTheDocument();
+    expect(screen.queryByText(/week_start|profile_version/)).not.toBeInTheDocument();
+  });
+  test('an action the card does not know, with nothing to say of itself, still shows its arguments', () => {
+    render(<AssistantActionsPanel result={reply({ actions_pending: [{ ...pending, tool: 'set_preference', args: { key: 'langue' } }] })} onResultPatched={jest.fn()} />);
+    expect(screen.getByText('{"key":"langue"}')).toBeInTheDocument();
+  });
   test('a long list is shortened, the whole list one tap away, and the toast stays short (iPhone 2026-11-09)', async () => {
     const absent = 'Pas dans ton stock, rien à retirer : huile neutre, graines de carvi, macis, cannelle, cardamome noire, graines de coriandre, muscade.';
     const short = 'Pas dans ton stock, rien à retirer : huile neutre, graines de carvi, macis et 4 autres.';
