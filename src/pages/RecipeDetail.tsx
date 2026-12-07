@@ -39,7 +39,8 @@ export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
   const [params] = useSearchParams();
   const user = useAuthenticatedUser();
-  return <RecipeLifecycleProvider><RecipeDetailContent key={user.id + ':' + id + ':' + (params.get('source') ?? 'auto')} id={id} /></RecipeLifecycleProvider>;
+  // The sheet shows the recipe's own state, never the « Pour toi » constraints (V11-03 E1).
+  return <RecipeLifecycleProvider eligibility={false}><RecipeDetailContent key={user.id + ':' + id + ':' + (params.get('source') ?? 'auto')} id={id} /></RecipeLifecycleProvider>;
 }
 
 function RecipeDetailContent({ id }: { id?: string }) {

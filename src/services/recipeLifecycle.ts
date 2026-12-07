@@ -7,8 +7,9 @@ export function pendingRecipeChoice(owner:string):RecipeLifecycleCommand|null {
   return saved?RecipeLifecycleCommandSchema.parse(saved):null;
 }
 async function checkOwner(owner:string){if((await supabase.auth.getSession()).data.session?.user.id!==owner)throw new Error('Le compte a changé. Reprends ce choix avec son propriétaire.');}
-export async function readRecipeLifecycle(owner:string,signal?:AbortSignal):Promise<RecipeLifecycleSnapshot>{
-  const result=await apiGet<unknown>('/v1/recommendations/library-state',undefined,{expectedUserId:owner,signal});
+/** Without `eligibility`, the server skips the profile constraints of the whole engine scope (V11-03 E1). */
+export async function readRecipeLifecycle(owner:string,signal?:AbortSignal,{eligibility=true}:{eligibility?:boolean}={}):Promise<RecipeLifecycleSnapshot>{
+  const result=await apiGet<unknown>('/v1/recommendations/library-state',eligibility?undefined:{eligibility:false},{expectedUserId:owner,signal});
   await checkOwner(owner);return RecipeLifecycleSnapshotSchema.parse(result);
 }
 export async function recordRecipeLifecycle(owner:string,command:RecipeLifecycleCommand){

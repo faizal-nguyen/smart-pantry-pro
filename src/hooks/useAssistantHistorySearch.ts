@@ -5,7 +5,7 @@
  * only fires when the (debounced) input is ≥ 2 characters, so the user
  * isn't bombarded with empty results while typing the first letter.
  */
-import { useEffect, useState } from 'react';
+import { useDebouncedValue } from './useDebouncedValue';
 import { useAuthSessionOptional } from './useAuthenticatedUser';
 import { useQuery } from '@tanstack/react-query';
 
@@ -22,15 +22,6 @@ interface UseAssistantHistorySearchOpts {
 
 const DEFAULT_DEBOUNCE = 300;
 const MIN_QUERY_LENGTH = 2;
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = window.setTimeout(() => setDebounced(value), delayMs);
-    return () => window.clearTimeout(t);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 export function useAssistantHistorySearch(
   query: string,

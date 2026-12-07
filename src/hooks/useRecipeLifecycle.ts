@@ -7,14 +7,15 @@ import { useAuthenticatedUser } from './useAuthenticatedUser';
 import {useOwnedValue} from '@/lib/ownedStorage';
 import { readRecipeLifecycle,recordRecipeLifecycle,saveRecipeChoice } from '@/services/recipeLifecycle';
 import { useAgentDbInvalidation,dispatchAgentDbChanged } from '@/lib/agentEvents';
-export function useRecipeLifecycleData(){
+export function useRecipeLifecycleData({eligibility=true}:{eligibility?:boolean}={}){
   const owner=useAuthenticatedUser().id,client=useQueryClient();
+  // Invalidations use the account prefix: the reads with and without constraints are both refreshed.
   const key=['recipe-library-state',owner];
   const [saved,,storageError]=useOwnedValue<unknown>(owner,'recipe-library-choice',null);
   const parsed=saved?RecipeLifecycleCommandSchema.safeParse(saved):null;
   const pending=parsed?.success?parsed.data:null;
   const pendingError=storageError??(parsed&&!parsed.success?'Le choix conservé est illisible.':null);
-  const query=useQuery({queryKey:key,queryFn:({signal})=>readRecipeLifecycle(owner,signal),staleTime:30000,refetchOnMount:true});
+  const query=useQuery({queryKey:[...key,{eligibility}],queryFn:({signal})=>readRecipeLifecycle(owner,signal,{eligibility}),staleTime:30000,refetchOnMount:true});
   useAgentDbInvalidation(['cooking_journal','recipe_interactions'],()=>{void client.invalidateQueries({queryKey:key});});
   const save=async(recipe:RecipeLifecycleCommand['recipe'],action:'queue'|'unqueue'|'cooked')=>{
     await saveRecipeChoice(owner,{recipe,action});

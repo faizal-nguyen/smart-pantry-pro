@@ -166,11 +166,18 @@ class Query implements PromiseLike<Answer> {
   }
 }
 const channel = { on: () => channel, subscribe: () => channel, unsubscribe: async () => {} };
+/**
+ * V11-03 E1: every query the screen starts, in order (`table:…`, `rpc:…`, `api:GET …`), read from the
+ * console as `__v10Requests` to count the requests of a whole screen. `__v10Requests.length = 0` resets it.
+ */
+const requests: string[] = [];
+(globalThis as { __v10Requests?: string[] }).__v10Requests = requests;
+export function recordFixtureRequest(request: string) { requests.push(request); }
 export const supabase = {
   auth: { getSession: async () => ({ data: { session }, error: null }), getUser: async () => ({ data: { user: session.user }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), signOut: async () => ({ error: null }) },
-  from: (table: string) => new Query(table), channel: () => channel, removeChannel: async () => {},
-  rpc: async () => ({ data: [], error: null }),
+  from: (table: string) => { recordFixtureRequest(`table:${table}`); return new Query(table); }, channel: () => channel, removeChannel: async () => {},
+  rpc: async (name: string) => { recordFixtureRequest(`rpc:${name}`); return { data: [], error: null }; },
   functions: { invoke: async () => ({ data: null, error: new Error('Service indisponible dans le test local.') }) },
   storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
 };
