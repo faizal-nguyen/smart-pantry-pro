@@ -1,6 +1,6 @@
 # PRP V11-07 — Un chef dans la poche : il enseigne, fait progresser, planifie et achète bien
 
-> Statut : Brouillon. Décisions D1 à D3 et D5 validées par l'utilisateur le 7 décembre 2026, ainsi que l'extraction de `propose_week_plan` hors de V11-04 ; les autres sont proposées. E1a et E1b réalisées le 7 décembre 2026 (sections 5.1 et 5.2).
+> Statut : Brouillon. Décisions D1 à D6 validées par l'utilisateur le 7 décembre 2026, ainsi que l'extraction de `propose_week_plan` hors de V11-04 ; les autres sont proposées. E1a, E1b, l'enregistrement des idées (D4) et E2 réalisés le 7 décembre 2026 (sections 5.1 à 5.3 et 6.1).
 > Date : 2026-12-07.
 > Priorité : P1 pour le plan de semaine rédigé par le chef (E1) et « le plus du chef » (E2) ; P2 pour la progression (E3, E4) et les prix tirés des tickets (E5) ; P3, exploratoire, pour les prix des autres enseignes (E6, E7).
 > Dépendances : proposition de semaine et outils `propose_week_plan`, `apply_week_plan`, `add_week_missing` de [V11-04](PRP-V11-04-Assistant-Chef.md) E5, eux-mêmes fondés sur [V11-01](PRP-V11-01-Boucle-Menus-Courses.md) ; plafond de dépense de V11-04 E2 ; prix payés `purchase_prices` de V11-01 E5 ; configuration des modèles de [V10-03D](../V10/PRP-V10-03D-Agent-Modeles.md) ; politique mémoire de [V10-03C](../V10/PRP-V10-03C-Memoire-Fiable.md).
@@ -57,9 +57,9 @@ Non-objectifs : dégrader la qualité des réponses selon l'abonnement ; faire �
 | D1 | Deux axes séparés. **Progression** (apprenti, chef, chef étoilé) : le niveau de la personne, gratuit. **Abonnement** : le travail coûteux que l'assistant fait pour elle (plan de semaine, agent d'achat, programmes) | Validée le 7 décembre 2026 | Une réponse ordinaire coûte 0,05 centime, un plan de semaine 3 à 5 ; brider les réponses gratuites abîme la première impression | E0, E4 |
 | D2 | Tant que le propriétaire est le seul utilisateur, son compte a tous les droits. Les droits de fonction existent dès E0, tous accordés | Validée le 7 décembre 2026 | Tester l'ensemble sans construire la vente | E0 |
 | D3 | Plan de semaine en deux couches : le serveur calcule et détient la proposition, le chef la rédige et la justifie | Validée le 7 décembre 2026 | Un texte libre ne se range ni dans le menu ni dans les courses ; une proposition seule n'explique rien | E1 |
-| D4 | Le chef peut ajouter au plan des plats hors bibliothèque (une envie sans fiche) ; ils sont marqués comme idées et ne s'appliquent au menu qu'après enregistrement comme recette | Proposée | La demande réelle mêlait fiches et envies ; le contrat de V11-04 interdit au modèle de recopier une recette dans une écriture | E1 |
+| D4 | Le chef peut ajouter au plan des plats hors bibliothèque (une envie sans fiche) ; ils sont marqués comme idées et ne s'appliquent au menu qu'après enregistrement comme recette | Validée le 7 décembre 2026 | La demande réelle mêlait fiches et envies ; le contrat de V11-04 interdit au modèle de recopier une recette dans une écriture | E1 |
 | D5 | Nouveau rôle `planning` : `gpt-6.1-sol`, sortie jusqu'à 4 000 tokens, 60 s par appel, 90 s et 0,40 USD de réservation par demande. Les bornes des autres rôles ne changent pas | Validée le 7 décembre 2026 ; révise le non-objectif « ne pas relever les limites » de V11-04 pour ce seul rôle | Mesuré : la référence ne tient ni dans 1 500 tokens ni dans 20 s | E0, E1 |
-| D6 | « Le plus du chef » : au plus une ligne par réponse, facultative, limitée à la technique et au pourquoi. L'histoire et la culture d'un plat ne viennent que d'un référentiel éditorial sourcé | Proposée | Le modèle est fiable sur la technique (4,6 à 4,8) ; une anecdote historique inventée ne se vérifie pas | E2 |
+| D6 | « Le plus du chef » : au plus une ligne par réponse, facultative, avec l'intitulé « Le plus du chef ». Elle donne le pourquoi d'un geste, un repère réutilisable ou un fait de cuisine établi (origine non disputée d'un plat) ; ni date, ni nom propre, ni légende d'origine. L'histoire détaillée d'un plat viendra d'un référentiel éditorial sourcé | Validée le 7 décembre 2026 (faits établis admis, intitulé visible) | Le modèle est fiable sur la technique (4,6 à 4,8) ; une anecdote historique inventée ne se vérifie pas | E2 |
 | D7 | Progression calculée sans modèle à partir du journal de cuisine et d'un référentiel de techniques rattaché aux recettes | Proposée | Vérifiable, sans coût, cohérent avec « rien n'est affirmé sans données » | E3 |
 | D8 | Aucune position n'est demandée avant E6. Les magasins de la personne sont ceux de ses tickets | Proposée | Les tickets suffisent pour E5 ; la géolocalisation est aujourd'hui interdite par l'en-tête de sécurité | E5, E6 |
 | D9 | Relevé de prix sur les sites d'enseignes : essai réservé au compte du propriétaire, à la demande, sur la liste de la semaine, dans sa propre session de navigation ; résultats datés, non partagés entre comptes ; arrêt dès qu'un site refuse l'accès automatisé. Toute extension à d'autres comptes demande un avis juridique | Proposée | Conditions d'utilisation et droit des bases de données ; coût et lenteur d'un navigateur piloté | E7 |
@@ -99,15 +99,40 @@ Attente : étapes en direct (« Je lis ton stock », « Je compose ta semaine »
 - Pour chaque semaine concernée, il prépare une action à confirmer, `_apply_week_plan` : un outil interne qui n'est jamais proposé au modèle. Ses arguments viennent de la proposition détenue par le serveur, qui les enregistre dans le journal d'actions. Le modèle ne transmet rien, ce qui va plus loin que V11-04 D7.
 - La confirmation exécute un seul `update_menu`, borné à la proposition : il est refusé si la proposition a expiré, si le profil a changé ou si un créneau a été pris entre-temps. Il s'annule par `undo_stock`. La confirmation dure autant que la proposition (30 minutes au plus) ; aucune action n'est proposée pour une proposition qui expire dans moins d'une minute.
 - Aucune migration : le journal d'actions existant conserve ce que la confirmation exécutera.
-- Le prompt demande au chef de garder sous leur nom exact les recettes de la bibliothèque qui conviennent ; seules ces recettes vont au menu d'un geste.
+- Le prompt demande au chef de garder sous leur nom exact les recettes de la bibliothèque qui conviennent ; seules ces recettes vont au menu d'un geste. Règle validée par le propriétaire le 7 décembre 2026.
 - Banc, corpus `assistant-quality-v4` (la consigne de `semaine.01` intègre D4) : 5/5/4/4 sur deux passes. Une action est proposée, avec trois recettes de la bibliothèque sur cinq créneaux.
 - Non fait : ajouter les manques de la semaine aux courses depuis l'assistant. L'écran Courses, vue semaine (V11-01 E3b), le fait déjà à partir du menu enregistré.
+
+### 5.3 Réalisé : une idée du plan devient une recette (D4, 7 décembre 2026)
+
+- Chaque idée hors bibliothèque d'un plan de semaine porte un bouton « Ajouter à mes recettes ». Les recettes de la bibliothèque n'en ont pas, puisqu'elles vont déjà au menu par `_apply_week_plan`.
+- Le dialogue s'ouvre pré-rempli depuis le texte du chef : titre, portions, durée, ingrédients avec quantité et unité, étapes. La lecture (`planHeadings`, `parseIdeaBlock`) est dans `packages/shared/src/week-plan-text.ts`, et le serveur s'en sert aussi pour `keptLibraryMeals`. Rien n'est enregistré sans que la personne ait relu.
+- Une case « Mettre aussi au menu de mercredi soir », cochée par défaut, apparaît quand le créneau est connu : le serveur enregistre les créneaux du plan avec le message (`metadata.week_plan_slots`).
+- La route `POST /assistant/save-chef-idea` passe par la commande `save_recipe` : une seule transaction, une seule fois par `command_id`, ingrédients reliés aux produits, nettoyage porc/alcool conservé. Avec un créneau, un `update_menu` dont l'identifiant est dérivé de la commande le remplit s'il est encore vide ; sinon la recette reste enregistrée et la réponse le dit (`menu: 'slot_taken'`).
+- Corrigé au passage : le dialogue existant (PRP-239) appelait `/api/api/assistant/save-chef-idea` et recevait une 404.
 
 ## 6. Le plus du chef (E2)
 
 Une règle ajoutée à `assistantVoice.ts` : quand la réponse porte sur un plat ou un geste, terminer si c'est utile par une ligne qui apprend quelque chose (pourquoi on torréfie les épices, ce que change le repos d'une viande). Jamais sur une commande ni une lecture de stock.
 
 Mesure : cinquième critère au banc, `apprend`, noté seulement sur les catégories culinaires. Seuil de sortie fixé en E0 après une passe de référence.
+
+### 6.1 Réalisé : E2 (7 décembre 2026)
+
+- La règle est dans `ASSISTANT_VOICE`, pour atteindre aussi les réponses de technique rédigées au premier appel. Texte validé avec le plan : une ligne facultative « **Le plus du chef :** », le pourquoi d'un geste, un repère ou un fait de cuisine établi ; ni date, ni nom propre, ni légende d'origine ; jamais après une commande, une lecture de stock, une liste de courses ou une question de date. `CHEF_PLUS_REMINDER` la rappelle à la synthèse du chef, et le plan de semaine en porte au plus une.
+- Banc : juge `judge-v2`, corpus `assistant-quality-v5`. Le critère `apprend` est noté sur les 24 réponses culinaires et reste hors de l'« ensemble » à quatre critères, qui demeure comparable aux rapports précédents. Les lignes sont aussi comptées sans modèle.
+
+| Passe | ensemble | justesse | forme | apprend | lignes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Référence 1 et 2 | 4,32 et 4,29 | 4,61 et 4,57 | 4,50 et 4,46 | 2,21 et 2,21 | 0 et 0 |
+| Règle validée 1 et 2 | 4,27 et 4,29 | 4,64 et 4,39 | 4,36 et 4,54 | 2,96 et 2,92 | 12 et 13 sur 24 |
+| Variante plus insistante 1 et 2 | 4,13 et 4,10 | 4,43 et 4,32 | 4,25 et 4,25 | 3,21 et 3,08 | 19 et 19 sur 24 |
+
+- Aucune ligne sur les commandes, l'accueil ni la question de date, dans aucune passe. Aucun fait inventé dans les passes de la règle validée.
+- Seuils : la règle validée gagne 0,7 point d'`apprend` sans dégrader l'ensemble, la justesse ni la forme au-delà du bruit. Elle n'atteint pas le seuil absolu de 3,5 que fixait le plan. Le juge donne 4 à un pourquoi exact et rarement 5 ; une réponse sans ligne vaut 1 à 3.
+- La variante plus insistante (« le plus souvent », « jamais une consigne de plus ») monte à 3,1 ou 3,2, mais fait perdre environ 0,2 à la justesse, à la forme et à la voix, au-delà du bruit ; la forme baisse surtout sur des réponses déjà jugées longues. Elle n'est pas retenue.
+- Limite connue : sans mémoire d'une conversation à l'autre, la même ligne peut revenir pour le même plat (« les lentilles corail se défont en cuisant… »).
+- Rapports `e2-ref-*`, `e2-after-*` et `e2-v2-*` dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
 
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
