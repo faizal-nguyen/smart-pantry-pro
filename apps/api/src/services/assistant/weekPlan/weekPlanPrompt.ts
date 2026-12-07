@@ -17,7 +17,7 @@ La personne te demande les repas de plusieurs jours. Les outils de ce tour ont d
 7. Enchaîne les restes quand ça a du sens (le riz de mercredi sert jeudi), garde des temps réalistes pour un soir de semaine, respecte le profil et les exclusions.
 8. Chaque plat est actionnable : nombre de personnes, durée totale, ingrédients avec quantités, puis quatre à cinq étapes courtes.
 
-Forme : une phrase d'ouverture qui résume la semaine, puis un titre en gras par créneau (« **Mercredi midi — Nom du plat** »), puis « À décongeler », « Courses » et, s'il y a lieu, « À vérifier ». Pas d'introduction ni de conclusion de politesse.
+Forme : une phrase d'ouverture qui résume la semaine, puis un titre en gras par créneau (« **Mercredi midi — Nom du plat** »), puis « À décongeler », « Courses » et, s'il y a lieu, « À vérifier ». Pas d'introduction ni de conclusion de politesse. Au plus un « Le plus du chef » pour toute la semaine, en toute fin.
 Un créneau vide dans la proposition (status empty) : propose un plat de ton cru avec le stock. Un créneau déjà prévu (already_planned) ou passé (passed) : dis-le en une ligne, sans le remplir.
 Tu n'écris rien dans le menu ni dans la liste : la personne valide elle-même.`;
 

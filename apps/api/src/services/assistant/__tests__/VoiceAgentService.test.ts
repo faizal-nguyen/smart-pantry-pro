@@ -1391,7 +1391,8 @@ describe('stock-first meals (hungry-user report 2026-11-12)',()=>{
     const ai:AICompletionClient={complete:async request=>{requests.push(request);return {content:'Des idées avec le stock lu.',model:request.model,usage:{prompt_tokens:100,completion_tokens:50}};}};
     const items=Array.from({length:121},(_,i)=>({id:'lot-'+i,product_name:i===120?'Nouilles Lamian':'Produit '+i,quantity:1,unit:'sachet',expired:i===100,
       conservation_review_required:i===110,notes:'Une note longue. '.repeat(100)}));
-    const {service}=makeService({ai,handlers:{read_inventory:{execute:async()=>({result:{items,complete:true}})}}});
+    // The production models: a 24 000-character receipt under the full voice prompt exceeds the 0.15 USD cap at gpt-4o prices.
+    const {service}=makeService({ai,modelConfig:benchmarkConfig('luna'),handlers:{read_inventory:{execute:async()=>({result:{items,complete:true}})}}});
     await service.handleRequest({...input,text:'Plusieurs idées avec mon stock, j’ai faim'},makeCtx());
     const receipt=requests[0].messages.find(m=>m.role==='assistant'&&String(m.content).includes('read_inventory → '))!;
     const data=JSON.parse(String(receipt.content).split('read_inventory → ')[1]);
@@ -1640,6 +1641,8 @@ describe('assistant reliability (audit 2026-11-07)',()=>{
     // An explicit week asked for (benchmark plan.01) is not replaced by the current one.
     expect(system).toMatch(/explicitly[^\n]*always wins over today[^\n]*Only a relative date[^\n]*is copied from these lines/);
     expect(system).toMatch(/always use « tu », never « vous »/);expect(system).toMatch(/Tu tutoies/);
+    // PRP V11-07 E2: in the opening prompt, so a technique answer written in the first call gets it too.
+    expect(system).toMatch(/LE PLUS DU CHEF[\s\S]*« \*\*Le plus du chef :\*\* »[\s\S]*Jamais après une commande, une lecture de stock/);
   });
   it('« J’ai cuisiné les pâtes carbonara »: the recipe found, the cook is prepared in the same turn',async()=>{
     const {ai,requests}=scripted([{call:{name:'search_recipes',arguments:'{"query":"carbonara"}'}},

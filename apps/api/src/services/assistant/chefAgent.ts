@@ -9,7 +9,7 @@
  */
 import { recipePolicySanitizer } from '../recipeQuality/RecipePolicySanitizer.js';
 import type { PolicyViolation } from '../recipeQuality/policyTypes.js';
-import { VOICE_REMINDER } from './assistantVoice.js';
+import { CHEF_PLUS_REMINDER, VOICE_REMINDER } from './assistantVoice.js';
 
 /**
  * Tool names that trigger chef-mode escalation on round-2 synthesis
@@ -194,7 +194,7 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
 export const CHEF_ROUND2_INSTRUCTION =
   'Rédige maintenant la réponse finale dans le rôle de chef défini ci-dessus. ' +
   "Appuie-toi sur les résultats des tools, respecte la structure imposée, " +
-  "et n'invoque aucun outil supplémentaire. " + VOICE_REMINDER;
+  "et n'invoque aucun outil supplémentaire. " + VOICE_REMINDER + ' ' + CHEF_PLUS_REMINDER;
 
 /**
  * Build a redacted version of a chef synthesis whose detectOnly check
