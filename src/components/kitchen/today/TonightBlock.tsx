@@ -13,10 +13,10 @@ export interface MenuRead { data?: WeeklyMenuView; isLoading: boolean; isError: 
 /** How long the menus may take before the suggestion shows anyway; a planned meal still replaces it. */
 export const MENU_WAIT_MS = 2_500;
 
-function Suggestion({ input, now, onAddStock }: { input: SuggestRecommendationsInput; now: Date; onAddStock: () => void }) {
+function Suggestion({ input, now, onAddStock, quiet }: { input: SuggestRecommendationsInput; now: Date; onAddStock: () => void; quiet: boolean }) {
   return <section className="min-w-0" aria-labelledby="tonight-title">
     <h2 id="tonight-title" className="sr-only">Idée pour ton repas</h2>
-    <PersonalizedRecipeSuggestions featured input={input} now={now} onAddStock={onAddStock} />
+    <PersonalizedRecipeSuggestions featured quiet={quiet} input={input} now={now} onAddStock={onAddStock} />
   </section>;
 }
 
@@ -27,9 +27,10 @@ function Suggestion({ input, now, onAddStock }: { input: SuggestRecommendationsI
  * sit right above the ideas they change: above the suggestion, or at the head of « Autres idées »
  * under a planned meal, whose own time and portions they never contradict. They wait with the ideas.
  * `regionRef`: the planned meal, where the settings sheet gives the focus back when the line is folded.
+ * `quiet`: something to resume leads the page; its button is the only filled one (critique 2026-12-07).
  */
-export default function TonightBlock({ menu, now, mealType, input, owner, onAddStock, settings, regionRef }: {
-  menu: MenuRead; now: Date; mealType: MenuMealType; input: SuggestRecommendationsInput; owner: string; onAddStock: () => void; settings: ReactNode; regionRef?: RefObject<HTMLElement>;
+export default function TonightBlock({ menu, now, mealType, input, owner, onAddStock, settings, regionRef, quiet = false }: {
+  menu: MenuRead; now: Date; mealType: MenuMealType; input: SuggestRecommendationsInput; owner: string; onAddStock: () => void; settings: ReactNode; regionRef?: RefObject<HTMLElement>; quiet?: boolean;
 }) {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -45,10 +46,10 @@ export default function TonightBlock({ menu, now, mealType, input, owner, onAddS
       <LoadingSkeleton label={`Chargement de ${title.charAt(0).toLocaleLowerCase(APP_LOCALE)}${title.slice(1)}…`} count={1} itemClassName="h-60 rounded-xl" />
     </section>;
   }
-  if (!planned) return <div className="kitchen-tonight">{settings}<Suggestion input={input} now={now} onAddStock={onAddStock} /></div>;
+  if (!planned) return <div className="kitchen-tonight">{settings}<Suggestion input={input} now={now} onAddStock={onAddStock} quiet={quiet} /></div>;
   return <section ref={regionRef} tabIndex={-1} className="min-w-0 space-y-3 outline-none" aria-labelledby="tonight-title">
     <h2 id="tonight-title" className="sr-only">{title}</h2>
-    <TonightMealCard planned={planned} mealType={mealType} owner={owner} />
+    <TonightMealCard planned={planned} mealType={mealType} owner={owner} quiet={quiet} />
     <LazyFold summary="Autres idées">{settings}<PersonalizedRecipeSuggestions input={input} onAddStock={onAddStock} /></LazyFold>
   </section>;
 }

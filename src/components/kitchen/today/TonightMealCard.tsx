@@ -18,7 +18,7 @@ const CHANGE_MEAL = '/kitchen/meal-planning';
  * by the same authorised reader as the recipe page; the link keeps source, servings and meal. A recipe
  * already read stays shown when a background read fails, unless it is now absent or inaccessible.
  */
-export default function TonightMealCard({ planned, mealType, owner }: { planned: TonightMeal; mealType: MenuMealType; owner: string }) {
+export default function TonightMealCard({ planned, mealType, owner, quiet = false }: { planned: TonightMeal; mealType: MenuMealType; owner: string; quiet?: boolean }) {
   const design = useCulinaryDesign();
   const { entry, reference, mealId, origin } = planned;
   const details = useRecipeDetails(owner, reference ?? undefined);
@@ -55,7 +55,7 @@ export default function TonightMealCard({ planned, mealType, owner }: { planned:
         {entry.cooked_command_id && <p className="culinary-recipe-meta">Déjà cuisiné.</p>}
         {state}
         {recipe && href
-          ? <Button className="culinary-recipe-cta min-h-11 w-full" asChild><Link to={href}>{CTA[mealType]}</Link></Button>
+          ? <Button className="culinary-recipe-cta min-h-11 w-full" variant={quiet ? 'outline' : 'default'} asChild><Link to={href}>{CTA[mealType]}</Link></Button>
           : !checking || offline ? <Button className="min-h-11" variant="outline" asChild><Link to={CHANGE_MEAL}>Changer le repas</Link></Button> : null}
       </div>
     </article></div>

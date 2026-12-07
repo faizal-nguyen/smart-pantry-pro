@@ -189,3 +189,12 @@ test('without the featured layout, the ideas keep their order by score every day
     page.unmount();
   }
 });
+
+test('when something to resume leads the home, the featured recipe offers no filled button',()=>{
+  mockResult={ ...mockResult,cookable_now:[candidate('a')] };
+  const { container,unmount }=render(wrap(<PersonalizedRecipeSuggestions featured quiet now={new Date('2026-12-06T11:00:00Z')}/>));
+  expect(within(container.querySelector('.culinary-featured-list') as HTMLElement).getByRole('link',{name:'Voir la recette'})).not.toHaveClass('bg-primary');
+  unmount();
+  const lead=render(wrap(<PersonalizedRecipeSuggestions featured now={new Date('2026-12-06T11:00:00Z')}/>));
+  expect(within(lead.container.querySelector('.culinary-featured-list') as HTMLElement).getByRole('link',{name:'Voir la recette'})).toHaveClass('bg-primary');
+});

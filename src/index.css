@@ -743,6 +743,8 @@
   .kitchen-meal-context:hover .kitchen-meal-context-action { text-decoration:underline; }
   .kitchen-meal-context:active .kitchen-meal-context-action { color:oklch(var(--primary-active)); }
   .kitchen-next > div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; padding:12px 16px; }
+  /* Home fix 2026-12-07: a long recipe name wraps instead of pushing the card wider. */
+  .kitchen-next > div > div, .kitchen-notice > p { min-width:0; overflow-wrap:anywhere; }
   .kitchen-next h2 { font-weight:600; font-size:.9rem; }
   .kitchen-next p { @apply text-muted-foreground; font-size:.8rem; margin-top:4px; }
   .kitchen-next { @apply border-primary/30 bg-card/60; }

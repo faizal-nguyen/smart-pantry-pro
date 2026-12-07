@@ -42,6 +42,26 @@ export function patchCookingSession(owner: string,id:string,patch:Partial<Cookin
   if (previous.state === 'pending' && Object.keys(patch).some(key => !['state','error','journal_id','timers'].includes(key))) throw new Error('Vérifiez la confirmation envoyée avant de modifier les ingrédients.');
   return saveCookingSession(owner,{ ...previous,...patch,id:previous.id,owner });
 }
+/**
+ * Abandons a cooking from the home: nothing leaves the stock. Returns the session as it was, for the
+ * undo. A confirmation to check or a meal already recorded is refused: their stock may have moved.
+ */
+export function abandonCookingSession(owner: string, id: string): CookingSession {
+  const previous = readCookingSessions(owner).find(item => item.id === id);
+  if (!previous) throw new Error('Cette cuisine n’est plus sur cet appareil.');
+  if (previous.state === 'pending') throw new Error('Vérifie d’abord la confirmation envoyée : elle a peut-être déjà retiré les ingrédients du stock.');
+  if (previous.state === 'done') throw new Error('Ce repas est déjà enregistré : annule-le depuis sa cuisine.');
+  if (previous.state !== 'abandoned') patchCookingSession(owner, id, { state: 'abandoned' });
+  return previous;
+}
+/** Puts a session back exactly as it was, its last activity included: the undo of an abandon. */
+export function restoreCookingSession(owner: string, session: CookingSession): CookingSession {
+  const valid = CookingSessionSchema.parse(session);
+  if (valid.owner !== owner) throw new Error('Cette progression appartient à un autre compte.');
+  const sessions = readCookingSessions(owner);
+  writeOwnedValue(owner,'cooking-sessions',sessions.some(item => item.id === valid.id) ? sessions.map(item => item.id === valid.id ? valid : item) : [valid,...sessions]);
+  return valid;
+}
 async function requireOwner(owner: string) {
   if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnectez-vous au compte qui a commencé ce repas.');
 }
