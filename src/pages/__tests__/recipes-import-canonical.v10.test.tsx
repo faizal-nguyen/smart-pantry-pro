@@ -13,6 +13,7 @@ const mockSave = jest.fn(), mockCurrent = jest.fn(), mockToastError = jest.fn();
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/hooks/useUserRecipes', () => ({ useUserRecipes: () => ({ recipes: [], isLoading: false, addFromCatalog: jest.fn(), isAddingFromCatalog: false }) }));
 jest.mock('@/hooks/useRecipes', () => ({ useRecipes: () => ({ fetchRecipes: jest.fn() }) }));
+jest.mock('@/hooks/useAddCatalogRecipe', () => ({ useAddCatalogRecipe: () => ({ mutate: jest.fn(), isPending: false }) }));
 jest.mock('@/hooks/useSocialRecipeImports', () => ({ useSocialRecipeImports: () => ({
   items: [jest.requireActual('@/components/recipes/discovery/__tests__/fixtures').socialImport], pendingCount: 1,
   isLoading: false, isError: false, error: null, hasMore: false, isFetching: false,

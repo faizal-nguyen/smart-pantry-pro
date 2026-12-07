@@ -4,12 +4,12 @@
  * PRP-232 PR2 — split du composant monolithique 854L. Recipes.tsx ne porte
  * plus que :
  *  - le contrat d'URL state (`tab`, `filter`, etc. via `useSearchParams`) ;
- *  - les hooks de données partagés entre onglets ;
+ *  - la commande d’ajout depuis le catalogue (la bibliothèque lit ses pages elle-même, V11-03 E1) ;
  *  - les dialogues d’écriture et de vérification canonique ;
  *  - le layout Tabs.
  * Le contenu de chaque onglet vit dans `src/components/recipes/tabs/`.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, Compass, Plus, Bookmark, Sparkles } from 'lucide-react';
 
@@ -18,8 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 
-import { useUserRecipes } from '@/hooks/useUserRecipes';
-import { useRecipes } from '@/hooks/useRecipes';
+import { useAddCatalogRecipe } from '@/hooks/useAddCatalogRecipe';
 import { useSocialRecipeImports } from '@/hooks/useSocialRecipeImports';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 
@@ -64,11 +63,19 @@ const normalizeTab = (raw: string | null): RecipeTab => {
   return (TAB_VALUES as readonly string[]).includes(raw) ? (raw as RecipeTab) : 'library';
 };
 
-export default function Recipes() {return <RecipeLifecycleProvider><RecipesContent/></RecipeLifecycleProvider>;}
+// Library links without a tab (search, filter, cuisine, ingredient) keep opening the library.
+const tabFromParams = (params: URLSearchParams): RecipeTab =>
+  normalizeTab(params.get('tab') ?? (params.get('search') || params.get('filter') || params.get('cuisine') || params.get('ingredient') ? 'library' : null));
+
+/** V11-03 E1: only « Pour toi » uses the profile constraints, the other tabs skip that computation. */
+export default function Recipes() {
+  const [searchParams] = useSearchParams();
+  return <RecipeLifecycleProvider eligibility={tabFromParams(searchParams) === 'for-you'}><RecipesContent/></RecipeLifecycleProvider>;
+}
 function RecipesContent() {
   const user = useAuthenticatedUser();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = useMemo(() => normalizeTab(searchParams.get('tab')??(searchParams.get('search')||searchParams.get('filter')||searchParams.get('cuisine')||searchParams.get('ingredient')?'library':null)), [searchParams]);
+  const activeTab = useMemo(() => tabFromParams(searchParams), [searchParams]);
   const setActiveTab = (value: string) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
@@ -81,21 +88,12 @@ function RecipesContent() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [canonicalReview, setCanonicalReview] = useState<{ owner: string; prepared: PreparedCanonicalImport } | null>(null);
 
-  const {
-    recipes: userRecipes,
-    isLoading: libraryLoading,
-    addFromCatalog,
-    isAddingFromCatalog,
-  } = useUserRecipes();
-
-  const { fetchRecipes } = useRecipes();
+  // The library reads its own pages from the server: the page keeps only the add command.
+  const addFromCatalog = useAddCatalogRecipe();
   const { pendingCount: inboxPendingCount } = useSocialRecipeImports();
 
-  // Onboarding auto-trigger volontairement désactivé (legacy).
-  useEffect(() => {}, [userRecipes, libraryLoading]);
-
   const handleAddToLibrary = (recipeId: string, recipeName: string) => {
-    addFromCatalog({ catalogRecipeId: recipeId }, {
+    addFromCatalog.mutate({ catalogRecipeId: recipeId }, {
       onSuccess: () => toast('Recette ajoutée !', {
         description: `« ${recipeName} » est dans tes recettes.`,
       }),
@@ -128,7 +126,7 @@ function RecipesContent() {
           <TabsContent value="for-you" className="space-y-6"><RecipeInspiration/></TabsContent>
           <TabsContent value="soon" className="space-y-6"><RecipeSoon/></TabsContent>
           <TabsContent value="library" className="space-y-6">
-            <RoutineRecipeLibrary library={userRecipes} onAdd={handleAddToLibrary} isAdding={isAddingFromCatalog} />
+            <RoutineRecipeLibrary onAdd={handleAddToLibrary} isAdding={addFromCatalog.isPending} />
           </TabsContent>
 
           {activeTab==='discover'&&<section aria-label="Découvrir des sources" className="space-y-6">
@@ -170,7 +168,7 @@ function RecipesContent() {
         {canonicalReview?.owner === user.id && (
           <Suspense fallback={null}>
             <CanonicalDraftEditor key={`${user.id}:${canonicalReview.prepared.import.id}`} owner={user.id} prepared={canonicalReview.prepared}
-              onClose={() => setCanonicalReview(null)} onAdded={() => { void fetchRecipes(); }} />
+              onClose={() => setCanonicalReview(null)} onAdded={() => { /* The editor announces the new recipe; the library reloads on that event. */ }} />
           </Suspense>
         )}
         {showOnboarding && (

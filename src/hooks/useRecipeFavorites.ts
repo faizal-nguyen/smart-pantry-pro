@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { RecipeReference } from '@smart/shared';
 import { useAuthenticatedUser } from './useAuthenticatedUser';
+import { refreshRecipeLibrary } from './useRecipeLibrary';
 import { supabase } from '@/integrations/supabase/client';
 export function useRecipeFavorites() {
   const user = useAuthenticatedUser(), client=useQueryClient(), key=['routine-recipe-favorites',user.id];
@@ -16,7 +17,8 @@ export function useRecipeFavorites() {
       : await supabase.from('routine_recipe_favorites').insert({ user_id:user.id,recipe_id:recipe.id,recipe_source:recipe.source }).select('recipe_id');
     if (result.error || result.data?.length!==1) throw new Error('Favori non confirmé. Réessayez.');
     if ((await supabase.auth.getSession()).data.session?.user.id!==user.id) throw new Error('Le compte a changé.');
-    await client.invalidateQueries({ queryKey:key });
+    // The library's favorites filter and its cursors depend on this list (V11-03 E1).
+    await Promise.all([client.invalidateQueries({ queryKey:key }), refreshRecipeLibrary(client, user.id)]);
   };
   return { ...query,toggle,isFavorite:(id:string) => query.data?.some(row=>row.recipe_id===id) ?? false };
 }

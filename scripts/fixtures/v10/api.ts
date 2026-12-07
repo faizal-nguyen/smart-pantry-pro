@@ -1,7 +1,7 @@
 import {RecipeLibraryCursorError,RecipeLibraryQuerySchema,RecipeLifecycleWriteSchema,foldRecipeLifecycle,recipeLibraryCards,selectRecipeLibraryPage,type RecipeLibraryRows,type RecipeLifecycleEvent} from '@smart/shared';
 import { discoveryFixtureRequest, isDiscoveryFixturePath } from './discovery';
 import { classifyMemoryFact,MemoryCommandSchema,type MemoryWriteResult,emptyNutritionProfile,mapLibraryRecipe,recipeDurationMinutes,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type NutritionProfile,type ProfileWrite,allocateRecipeStock, allocateCookingStock, convertQuantity, packagingsUsed, type RecipeStockPreview, type StockCommand, type StockCommandResult, type StockIngredient, type StockLot } from '@smart/shared';
-import { data, failures, OWNER,persistFixtureData } from './supabase';
+import { data, failures, OWNER,persistFixtureData,recordFixtureRequest } from './supabase';
 import {modelCatalog,modelReceipt,MODEL_CONVERSATION} from './models';
 import { applyMenuAddMissing, weekShoppingPreview } from './weekShopping';
 import { applyUpdateMenu } from './menuEdit';
@@ -61,6 +61,7 @@ let privacy={ hasConsent:false,allowAnalytics:false,saveHistory:true,assistantMe
 const memoryReceipts=new Map<string,MemoryWriteResult>();
 const snapshots = new Map<string,{ inventory:typeof data.inventory;shopping:typeof data.shopping_list;meals?:typeof data.inventory }>(JSON.parse(localStorage.getItem('v10-fixture-snapshots') ?? '[]'));
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  recordFixtureRequest(`api:POST ${path}`);
   // V11-03 E1: the shared library rules applied to the fixture rows, as the API applies them to the database.
   if(path==='/v1/recommendations/library'){
     const query=RecipeLibraryQuerySchema.safeParse(body ?? {});
@@ -308,7 +309,11 @@ export async function apiPostForm<T>(path:string,_form:FormData,options?:{ signa
   }
   throw new ApiError('Service absent du jeu de test visuel.',{ status:503 });
 }
-export async function apiGet<T>(path:string):Promise<T> {
+// The query travels apart, as with the real client (`apiGet(path, query, options)`).
+export async function apiGet<T>(base:string,query?:Record<string,string|number|boolean|undefined>):Promise<T> {
+  const search=new URLSearchParams(Object.entries(query ?? {}).flatMap(([key,value])=>value===undefined?[]:[[key,String(value)]])).toString();
+  const path=search?`${base}${base.includes('?')?'&':'?'}${search}`:base;
+  recordFixtureRequest(`api:GET ${path}`);
   if (path==='/v1/receipts/history') return receiptHistoryFixture() as T;
   if (path.startsWith('/v1/receipts/')) {
     try { return receiptFixture(decodeURIComponent(path.split('/').pop()!)) as T; }

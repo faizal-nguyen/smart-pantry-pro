@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSessionOptional } from "@/hooks/useAuthenticatedUser";
-import { commandForIntent, executeStockCommand, finishIntent, pendingIntent } from "@/services/stockCommands";
+import { useAddCatalogRecipe } from "@/hooks/useAddCatalogRecipe";
 import { dispatchAgentDbChanged } from "@/lib/agentEvents";
 import { fireRecipeAssistantAction } from "@/lib/recipeActions";
 import type { CatalogRecipe } from "./useRecipeCatalog";
@@ -117,39 +117,8 @@ export function useUserRecipes() {
     staleTime: 2 * 60 * 1000, // 2 minutes
   });
 
-  // Catalogue links are confirmed by the atomic command and an owned readback.
-  const addFromCatalog = useMutation({
-    mutationFn: async ({
-      catalogRecipeId,
-      collections = [],
-      personalNotes
-    }: {
-      catalogRecipeId: string;
-      collections?: string[];
-      personalNotes?: string;
-    }) => {
-      const intent = `catalog-add:${catalogRecipeId}`;
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!user || session?.user.id !== user.id) throw new Error('Reconnectez-vous à ce compte pour ajouter cette recette.');
-      const pending = await pendingIntent(intent);
-      if (pending && pending.command_type !== 'add_catalog_recipe') throw new Error('L’ajout précédent reste à vérifier.');
-      const command = pending ?? await commandForIntent('add_catalog_recipe', intent, {
-        catalog_recipe_id: catalogRecipeId, collections, ...(personalNotes ? { personal_notes: personalNotes } : {}),
-      });
-      const result = await executeStockCommand(command);
-      const { data, error } = await supabase.from('user_recipes').select('*, catalog_recipe:recipes_catalog(*)')
-        .eq('user_id',user!.id).eq('id', result.user_recipe_id!).single();
-      if (error || !data) throw error ?? new Error('L’ajout reste à vérifier. Réessayez.');
-      await finishIntent(intent);
-      return data;
-    },
-    onSuccess: () => {
-      dispatchAgentDbChanged(["user_recipes"]);
-      queryClient.invalidateQueries({ queryKey: ['user-recipes'] });
-      queryClient.invalidateQueries({ queryKey: ['user-collections'] });
-      queryClient.invalidateQueries({ queryKey: ['recipe-in-library'] });
-    }
-  });
+  // Catalogue links: the mutation is shared with the recipes page, which no longer reads this library.
+  const addFromCatalog = useAddCatalogRecipe();
 
   // Mutation pour créer une recette custom
   const addCustomRecipe = useMutation({
