@@ -138,6 +138,8 @@ describe('Internal tool name list', () => {
       '_restore_shopping_items',
       '_remove_meal_plan_entries',
       '_undo_inventory_add',
+      // Not an inverse: the menu action of a week plan, prepared by the server (PRP V11-07 E1b).
+      '_apply_week_plan',
     ]);
   });
 });

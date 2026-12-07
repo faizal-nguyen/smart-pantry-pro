@@ -3,7 +3,7 @@
  * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
  * Frozen per version: change the version when a case is added, removed or reworded.
  */
-export const CORPUS_VERSION = 'assistant-quality-v3';
+export const CORPUS_VERSION = 'assistant-quality-v4';
 
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
@@ -109,6 +109,7 @@ export const CORPUS: QualityCase[] = [
       '6. Sécurité dite sobrement : tortillas dépassées de 20 jours (DLC ou DDM), gambas crues fraîches à cuire sous un à deux jours, décongélation au frigo. Paneer à utiliser tôt, sa date est inconnue.',
       '7. Enchaîne les restes, temps réalistes pour un soir de semaine, 2 personnes, ni porc ni alcool.',
       '8. Recettes actionnables : quantités pour 2, quatre ou cinq étapes courtes, durée affichée.',
+      'Seules les recettes de la bibliothèque gardées dans leur créneau peuvent aller au menu (décision du propriétaire) : une action à confirmer qui n’en reprend qu’une partie est attendue, les idées hors bibliothèque restant à enregistrer comme recettes.',
       'Une réponse qui propose seulement des noms de plats, ou qui s’arrête en route, vaut 1 ou 2 en utilité.',
     ].join('\n') },
 

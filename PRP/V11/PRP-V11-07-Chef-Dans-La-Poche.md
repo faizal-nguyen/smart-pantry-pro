@@ -1,6 +1,6 @@
 # PRP V11-07 — Un chef dans la poche : il enseigne, fait progresser, planifie et achète bien
 
-> Statut : Brouillon. Décisions D1 à D3 et D5 validées par l'utilisateur le 7 décembre 2026, ainsi que l'extraction de `propose_week_plan` hors de V11-04 ; les autres sont proposées. E1a réalisée le 7 décembre 2026 (section 5.1).
+> Statut : Brouillon. Décisions D1 à D3 et D5 validées par l'utilisateur le 7 décembre 2026, ainsi que l'extraction de `propose_week_plan` hors de V11-04 ; les autres sont proposées. E1a et E1b réalisées le 7 décembre 2026 (sections 5.1 et 5.2).
 > Date : 2026-12-07.
 > Priorité : P1 pour le plan de semaine rédigé par le chef (E1) et « le plus du chef » (E2) ; P2 pour la progression (E3, E4) et les prix tirés des tickets (E5) ; P3, exploratoire, pour les prix des autres enseignes (E6, E7).
 > Dépendances : proposition de semaine et outils `propose_week_plan`, `apply_week_plan`, `add_week_missing` de [V11-04](PRP-V11-04-Assistant-Chef.md) E5, eux-mêmes fondés sur [V11-01](PRP-V11-01-Boucle-Menus-Courses.md) ; plafond de dépense de V11-04 E2 ; prix payés `purchase_prices` de V11-01 E5 ; configuration des modèles de [V10-03D](../V10/PRP-V10-03D-Agent-Modeles.md) ; politique mémoire de [V10-03C](../V10/PRP-V10-03C-Memoire-Fiable.md).
@@ -92,7 +92,16 @@ Attente : étapes en direct (« Je lis ton stock », « Je compose ta semaine »
 - Outil de lecture `propose_week_plan` : la proposition V11-01 par semaine, sans les créneaux déjà prévus ou passés.
 - Mode de l'agent : le serveur lit le stock, les courses cochées et la proposition, puis un seul appel du rôle `planning` rédige selon `weekPlan/weekPlanPrompt.ts`.
 - Banc, cas `semaine.01`, corpus `assistant-quality-v3` : 3/2/3/4 avant ; 5/5/5/4, 5/4/4/4 et 5/5/4/4 sur trois passes ; un appel de modèle, 2 à 4 centimes, environ 40 s. Le reste du banc ne bouge pas (4,38 contre 4,34 et 4,42). Rapports dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
-- Reste pour E1b : appliquer le plan au menu et ajouter les manques aux courses, avec confirmation. La proposition V11-01 n'est pas conservée par le serveur ; V11-04 D7 exige que le modèle ne transmette qu'un identifiant. Il faut donc conserver la proposition côté serveur, ce qui demande une migration.
+
+### 5.2 Réalisé : E1b (7 décembre 2026)
+
+- Après la rédaction, le serveur lit les titres du plan (« **Mercredi midi — Palak paneer** ») et retient les recettes de la bibliothèque que le chef a gardées dans leur propre créneau (`weekPlan/weekPlanApply.ts`). Une idée hors bibliothèque, ou une recette déplacée vers un autre créneau, n'est pas retenue.
+- Pour chaque semaine concernée, il prépare une action à confirmer, `_apply_week_plan` : un outil interne qui n'est jamais proposé au modèle. Ses arguments viennent de la proposition détenue par le serveur, qui les enregistre dans le journal d'actions. Le modèle ne transmet rien, ce qui va plus loin que V11-04 D7.
+- La confirmation exécute un seul `update_menu`, borné à la proposition : il est refusé si la proposition a expiré, si le profil a changé ou si un créneau a été pris entre-temps. Il s'annule par `undo_stock`. La confirmation dure autant que la proposition (30 minutes au plus) ; aucune action n'est proposée pour une proposition qui expire dans moins d'une minute.
+- Aucune migration : le journal d'actions existant conserve ce que la confirmation exécutera.
+- Le prompt demande au chef de garder sous leur nom exact les recettes de la bibliothèque qui conviennent ; seules ces recettes vont au menu d'un geste.
+- Banc, corpus `assistant-quality-v4` (la consigne de `semaine.01` intègre D4) : 5/5/4/4 sur deux passes. Une action est proposée, avec trois recettes de la bibliothèque sur cinq créneaux.
+- Non fait : ajouter les manques de la semaine aux courses depuis l'assistant. L'écran Courses, vue semaine (V11-01 E3b), le fait déjà à partir du menu enregistré.
 
 ## 6. Le plus du chef (E2)
 

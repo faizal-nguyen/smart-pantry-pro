@@ -20,6 +20,7 @@ import {
   type ToolExecutionResult,
 } from './types.js';
 import { invalidateRecoCache } from './write.js';
+import { ApplyWeekPlanInternalHandler } from './weekPlan.js';
 
 export class UndoStockCommandInternalHandler implements ToolHandler<{ original_command_id: string }> {
   async execute(ctx: ToolExecutionContext,args: { original_command_id: string }) {
@@ -220,6 +221,7 @@ export const INTERNAL_TOOL_NAMES = [
   '_restore_shopping_items',
   '_remove_meal_plan_entries',
   '_undo_inventory_add',
+  '_apply_week_plan',
 ] as const;
 
 export function registerInternalHandlers(registry: ToolHandlerRegistry): void {
@@ -236,4 +238,6 @@ export function registerInternalHandlers(registry: ToolHandlerRegistry): void {
   registry.register('_restore_shopping_items', new RestoreShoppingItemsInternalHandler());
   registry.register('_remove_meal_plan_entries', new RemoveMealPlanEntriesInternalHandler());
   registry.register('_undo_inventory_add', new UndoInventoryAddInternalHandler());
+  // PRP V11-07 E1b: prepared by the server from its own proposal, confirmed by the person.
+  registry.register('_apply_week_plan', new ApplyWeekPlanInternalHandler());
 }

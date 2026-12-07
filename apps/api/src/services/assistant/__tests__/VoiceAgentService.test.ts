@@ -1749,7 +1749,7 @@ describe('assistant reliability (audit 2026-11-07)',()=>{
     const signer=new ConfirmationTokenSigner(SECRET);
     const token=signer.sign({userId:USER,sessionId:randomUUID(),actionLogIds:[randomUUID()],expiresAt:Date.now()-1000});
     await expect(serviceAt(new Date(),makeAi([])).handleConfirm({userId:USER,confirmationToken:token},makeCtx()))
-      .rejects.toMatchObject({code:'CONFIRMATION_EXPIRED',message:expect.stringMatching(/plus de 5 minutes.*redis-moi/i)});
+      .rejects.toMatchObject({code:'CONFIRMATION_EXPIRED',message:expect.stringMatching(/a expiré.*redis-moi/i)});
   });
   it('an action the server cannot run says it is not available, not « précise le produit »',async()=>{
     const {ai}=scripted([{call:{name:'add_recipe_to_meal_plan',arguments:JSON.stringify({recipe_id:RECIPE,date:'2026-11-02',meal_type:'dinner'})}}]);
@@ -2049,5 +2049,29 @@ describe('a tapped recipe choice (iPhone 2026-11-09: several seconds with nothin
     const {service}=makeService({ai:{complete},handlers:{},modelConfig:benchmarkConfig('baseline')});
     await service.handleRequest({...input,choice:{tool:'remove_shopping_items',args:{ids:['x']}}},ctx());
     expect(complete).toHaveBeenCalled();
+  });
+});
+
+describe('a week plan goes on the menu once confirmed (PRP V11-07 E1b)', () => {
+  const RECIPE = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const week = { week_start: '2026-12-07', proposal: { profile_version: 2, expires_at: new Date(Date.now() + 30 * 60_000).toISOString() },
+    meals: [{ date: '2026-12-09', meal_type: 'lunch', name: 'Palak paneer', recipe: { id: RECIPE, source: 'user_recipes' }, servings: 2 }] };
+  it('confirms the action the server prepared, with its own arguments', async () => {
+    const ai: AICompletionClient = { complete: async request => ({ content: '**Mercredi midi — Palak paneer**', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 } }) };
+    const apply = { execute: jest.fn(async () => ({ result: { command_id: 'c', summary: ['ok'] } })), preview: jest.fn(async () => ['Mercredi déjeuner : Palak paneer (2 pers.)']) };
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('luna'), handlers: {
+      read_inventory: { execute: async () => ({ result: { complete: true, items: [] } }) },
+      read_shopping_list: { execute: async () => ({ result: { items: [] } }) },
+      propose_week_plan: { execute: async () => ({ result: { weeks: [], already_planned: [], passed: [], unavailable: [], apply: [week] } }) },
+      _apply_week_plan: apply,
+    } });
+
+    const planned = await service.handleRequest({ userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text',
+      text: 'Fais-moi le menu pour mercredi midi, jeudi soir et vendredi soir' }, makeCtx());
+    const confirmed = await service.handleConfirm({ userId: USER, confirmationToken: planned.confirmation_token! }, makeCtx());
+
+    expect(planned.actions_pending.map(action => action.tool)).toEqual(['_apply_week_plan']);
+    expect(apply.execute).toHaveBeenCalledWith(expect.objectContaining({ commandId: planned.actions_pending[0].action_id }), week);
+    expect(confirmed.actions_executed.map(action => action.tool)).toEqual(['_apply_week_plan']);
   });
 });
