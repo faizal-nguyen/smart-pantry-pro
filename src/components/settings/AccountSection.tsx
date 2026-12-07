@@ -126,7 +126,7 @@ export default function AccountSection({ user }: AccountSectionProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmer la déconnexion</AlertDialogTitle>
             <AlertDialogDescription>
-              Voulez-vous vraiment vous déconnecter de Kitchen OS ?
+              Veux-tu vraiment te déconnecter de Kitchen OS ?
             </AlertDialogDescription>
             {accountError && <p role="alert" className="text-sm text-destructive">{accountError}</p>}
           </AlertDialogHeader>
@@ -148,8 +148,8 @@ export default function AccountSection({ user }: AccountSectionProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Réinitialiser les préférences</AlertDialogTitle>
             <AlertDialogDescription>
-              Voulez-vous vraiment réinitialiser vos préférences et refaire
-              l&apos;onboarding ? Cette action effacera toutes vos personnalisations.
+              Veux-tu vraiment réinitialiser tes préférences et refaire
+              l&apos;onboarding ? Cette action effacera toutes tes personnalisations.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

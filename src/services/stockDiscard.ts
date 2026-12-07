@@ -43,7 +43,7 @@ export function readDiscardDraft(owner:string): DiscardDraft|null {
 export function prepareDiscard(owner:string,item:InventoryItem,reason:DiscardDraft['reason']='expired'): DiscardDraft {
   const existing=readDiscardDraft(owner);
   if (existing) {
-    if (existing.inventory_id!==item.id) throw new Error('Reprenez la déclaration de perte précédente avant d’en commencer une autre.');
+    if (existing.inventory_id!==item.id) throw new Error('Reprends la déclaration de perte précédente avant d’en commencer une autre.');
     return existing;
   }
   const draft=DiscardDraftSchema.parse({ owner,event_id:crypto.randomUUID(),inventory_id:item.id,product_id:item.product_id,
@@ -53,22 +53,22 @@ export function prepareDiscard(owner:string,item:InventoryItem,reason:DiscardDra
 }
 export function editDiscard(owner:string,patch:Pick<DiscardDraft,'quantity'|'reason'|'notes'|'cost'>) {
   const draft=readDiscardDraft(owner);
-  if (!draft || draft.command || draft.stock_confirmed) throw new Error('Vérifiez la déclaration envoyée avant de la modifier.');
+  if (!draft || draft.command || draft.stock_confirmed) throw new Error('Vérifie la déclaration envoyée avant de la modifier.');
   writeOwnedValue(owner,key,DiscardDraftSchema.parse({ ...draft,...patch }));
 }
 export function abandonDiscardDraft(owner:string) {
   const draft=readDiscardDraft(owner);
-  if (draft?.command || draft?.stock_confirmed) throw new Error('Vérifiez la confirmation envoyée avant de terminer cette déclaration.');
+  if (draft?.command || draft?.stock_confirmed) throw new Error('Vérifie la confirmation envoyée avant de terminer cette déclaration.');
   writeOwnedValue(owner,key,null);
 }
 async function requireOwner(owner:string) {
-  if ((await supabase.auth.getSession()).data.session?.user.id!==owner) throw new Error('Reconnectez-vous au compte qui a commencé cette déclaration.');
+  if ((await supabase.auth.getSession()).data.session?.user.id!==owner) throw new Error('Reconnecte-toi au compte qui a commencé cette déclaration.');
 }
 /** The lot as it stands: its quantity, version and unit. */
 async function readLot(owner:string,id:string): Promise<{ quantity:number; stock_version:number; unit:string|null }> {
   const { data,error }=await supabase.from('inventory').select('quantity,stock_version,unit').eq('id',id).eq('user_id',owner).maybeSingle();
-  if (error) throw new Error('Ce lot ne peut pas être relu. Réessayez.');
-  if (!data) throw new Error('Ce lot n’est plus dans votre stock : la déclaration ne peut pas être confirmée.');
+  if (error) throw new Error('Ce lot ne peut pas être relu. Réessaie.');
+  if (!data) throw new Error('Ce lot n’est plus dans ton stock : la déclaration ne peut pas être confirmée.');
   return { quantity:Number(data.quantity),stock_version:Number(data.stock_version),unit:data.unit ?? null };
 }
 
@@ -78,8 +78,8 @@ export async function confirmDiscard(owner:string): Promise<{ commandId:string|n
   let draft=readDiscardDraft(owner);
   if (!draft) throw new Error('Aucune déclaration à confirmer.');
   const quantity=Number(draft.quantity.replace(',','.')), cost=draft.cost.trim() ? Number(draft.cost.replace(',','.')) : null;
-  if (!draft.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9 || !draft.unit.trim()) throw new Error('Indiquez une quantité positive avec une unité connue.');
-  if (cost!==null && (!Number.isFinite(cost) || cost<0 || cost>SHOPPING_PRICE_MAX)) throw new Error('Vérifiez le coût estimé (100 000 € au plus) ou laissez-le vide.');
+  if (!draft.quantity.trim() || !Number.isFinite(quantity) || quantity<=0 || quantity>1e9 || !draft.unit.trim()) throw new Error('Indique une quantité positive avec une unité connue.');
+  if (cost!==null && (!Number.isFinite(cost) || cost<0 || cost>SHOPPING_PRICE_MAX)) throw new Error('Vérifie le coût estimé (100 000 € au plus) ou laisse-le vide.');
   if (draft.command?.command_type==='consume_inventory') { await finishLegacy(owner,draft,quantity,cost); return { commandId:null }; }
   const wasSent=!!draft.command;
   if (!draft.command) {
@@ -140,7 +140,7 @@ async function finishLegacy(owner:string,start:DiscardDraft,quantity:number,cost
   draft={ ...draft,stock_confirmed:true };writeOwnedValue(owner,key,draft);
   const existing=await supabase.from('food_waste_events').select('id,user_id,product_id,product_name,category,quantity,unit_type,reason,notes,estimated_cost_eur,occurred_at').eq('id',draft.event_id).eq('user_id',owner).maybeSingle();
   await requireOwner(owner);
-  if (existing.error) throw new Error('Le stock est confirmé. La perte reste à enregistrer : réessayez cette déclaration.');
+  if (existing.error) throw new Error('Le stock est confirmé. La perte reste à enregistrer : réessaie cette déclaration.');
   if (existing.data) {
     if (existing.data.user_id!==owner || existing.data.product_id!==draft.product_id || Number(existing.data.quantity)!==quantity || existing.data.unit_type!==draft.unit || existing.data.reason!==draft.reason ||
         existing.data.product_name!==draft.product_name || existing.data.category!==draft.category || existing.data.notes!==(draft.notes.trim() || null) ||
@@ -151,7 +151,7 @@ async function finishLegacy(owner:string,start:DiscardDraft,quantity:number,cost
       product_name:draft.product_name,category:draft.category,quantity,unit_type:draft.unit,reason:draft.reason,
       notes:draft.notes.trim() || null,estimated_cost_eur:cost,occurred_at:draft.occurred_at }).select('id').single();
     await requireOwner(owner);
-    if (saved.error || saved.data?.id!==draft.event_id) throw new Error('Le stock est confirmé. La perte reste à enregistrer : réessayez cette déclaration.');
+    if (saved.error || saved.data?.id!==draft.event_id) throw new Error('Le stock est confirmé. La perte reste à enregistrer : réessaie cette déclaration.');
   }
   writeOwnedValue(owner,key,null);dispatchAgentDbChanged(['food_waste_events']);
 }

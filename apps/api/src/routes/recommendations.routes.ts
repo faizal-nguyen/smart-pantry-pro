@@ -106,7 +106,7 @@ export function createRecommendationsRouter(
       );
       return ok(res, result, 'OK', 'RECOMMENDATIONS_OK');
     } catch (err) {
-      return fail(res,'Les recommandations ne peuvent pas être vérifiées. Réessayez.',err instanceof ProfileError ? err.status : 503,err instanceof ProfileError ? err.code : 'RECOMMENDATIONS_FAILED');
+      return fail(res,'Les recommandations ne peuvent pas être vérifiées. Réessaie.',err instanceof ProfileError ? err.status : 503,err instanceof ProfileError ? err.code : 'RECOMMENDATIONS_FAILED');
     }
   });
 
@@ -120,7 +120,7 @@ export function createRecommendationsRouter(
       if (error) profileDatabaseError(error);
       if (!data?.id) throw new ProfileError('FEEDBACK_UNAVAILABLE',503);
       return ok(res,data,'OK','FEEDBACK_SAVED');
-    } catch (error) { return fail(res,'Retour non confirmé. Réessayez.',error instanceof ProfileError ? error.status : 503,error instanceof ProfileError ? error.code : 'FEEDBACK_UNAVAILABLE'); }
+    } catch (error) { return fail(res,'Retour non confirmé. Réessaie.',error instanceof ProfileError ? error.status : 503,error instanceof ProfileError ? error.code : 'FEEDBACK_UNAVAILABLE'); }
   });
   router.post('/evaluate',userRateLimit({ key:'recommendations.evaluate',freeMax:60,premiumMax:600,windowMs:HOUR }),async(req,res)=>{
     if (!req.user?.id || !req.supabaseClient) return fail(res,'Unauthorized',401,'UNAUTHORIZED');
@@ -132,7 +132,7 @@ export function createRecommendationsRouter(
       if (!checked.success) return fail(res,'Les informations de cette recette ne peuvent pas être vérifiées.',503,'RECIPE_EVALUATION_FAILED');
       return ok(res,checked.data,'OK','RECIPE_EVALUATION_OK');
     } catch (error) {
-      return fail(res,error instanceof ProfileError && error.status===404 ? 'Cette recette est absente ou inaccessible.' : 'Les informations de cette recette ne peuvent pas être vérifiées. Réessayez.',
+      return fail(res,error instanceof ProfileError && error.status===404 ? 'Cette recette est absente ou inaccessible.' : 'Les informations de cette recette ne peuvent pas être vérifiées. Réessaie.',
         error instanceof ProfileError ? error.status : 503,error instanceof ProfileError ? error.code : 'RECIPE_EVALUATION_FAILED');
     }
   });

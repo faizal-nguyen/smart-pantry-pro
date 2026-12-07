@@ -22,7 +22,7 @@ export function evaluateRecipe(recipe: RecipeWithIngredients, ctx: RecipeEvaluat
   const restricted = ctx.settings.allergies.length + ctx.settings.excludedIngredients.length + ctx.settings.diets.length > 0;
   if (ctx.legacyServerPresent && restricted && constraints.status === 'compatible') {
     constraints.status = 'verify';
-    constraints.limitations.push('Confirmez les anciennes préférences dans votre profil alimentaire.');
+    constraints.limitations.push('Confirme les anciennes préférences dans ton profil alimentaire.');
   }
   return {
     reference: { id: recipe.id, source: recipe.source ?? 'recipes' },

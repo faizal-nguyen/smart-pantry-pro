@@ -148,7 +148,7 @@ export class RestoreInventoryItemSnapshotInternalHandler
     ctx: ToolExecutionContext,
     args: RestoreInventoryItemSnapshotArgs
   ): Promise<ToolExecutionResult<{ restored: boolean }>> {
-    throw new Error('Cette ancienne action ne dispose pas d’une version de stock. Corrigez le lot manuellement après vérification.');
+    throw new Error('Cette ancienne action ne dispose pas d’une version de stock. Corrige le lot manuellement après vérification.');
   }
 }
 

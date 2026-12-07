@@ -43,9 +43,9 @@ export type VoiceContext =
 // Pre-defined response templates for different contexts
 const RESPONSE_TEMPLATES: Record<VoiceContext, string[]> = {
   inventory_add: [
-    "C'est noté, j'ai ajouté {item} à votre inventaire.",
+    "C'est noté, j'ai ajouté {item} à ton inventaire.",
     "Parfait, {item} a été ajouté.",
-    "{item} est maintenant dans votre garde-manger.",
+    "{item} est maintenant dans ton garde-manger.",
     "Ajouté ! {item} est bien enregistré."
   ],
   inventory_remove: [
@@ -61,20 +61,20 @@ const RESPONSE_TEMPLATES: Record<VoiceContext, string[]> = {
   expiration_alert: [
     "Attention, {item} expire bientôt.",
     "Alerte : {item} va périmer dans {days} jours.",
-    "N'oubliez pas d'utiliser {item}, il expire bientôt."
+    "N'oublie pas d'utiliser {item}, il expire bientôt."
   ],
   low_stock: [
-    "Il reste peu de {item}. Pensez à en racheter.",
-    "Stock bas : {item}. Voulez-vous l'ajouter à la liste de courses ?",
+    "Il reste peu de {item}. Pense à en racheter.",
+    "Stock bas : {item}. Veux-tu l'ajouter à la liste de courses ?",
     "Alerte stock : {item} est presque épuisé."
   ],
   recipe_suggestion: [
-    "Je vous propose une recette avec {item}.",
-    "Avec {item}, vous pourriez cuisiner...",
+    "Je te propose une recette avec {item}.",
+    "Avec {item}, tu pourrais cuisiner...",
     "Voici une idée de recette utilisant {item}."
   ],
   shopping_list: [
-    "J'ai ajouté {item} à votre liste de courses.",
+    "J'ai ajouté {item} à ta liste de courses.",
     "{item} est sur la liste de courses.",
     "Liste mise à jour avec {item}."
   ],
@@ -86,14 +86,14 @@ const RESPONSE_TEMPLATES: Record<VoiceContext, string[]> = {
   ],
   error: [
     "Désolé, je n'ai pas compris.",
-    "Pouvez-vous répéter ?",
+    "Peux-tu répéter ?",
     "Une erreur s'est produite.",
     "Je n'ai pas pu effectuer cette action."
   ],
   greeting: [
-    "Bonjour ! Comment puis-je vous aider ?",
-    "Bienvenue dans Kitchen OS. Que souhaitez-vous faire ?",
-    "Je suis là pour vous aider avec votre garde-manger."
+    "Bonjour ! Comment puis-je t’aider ?",
+    "Bienvenue dans Kitchen OS. Que veux-tu faire ?",
+    "Je suis là pour t’aider avec ton garde-manger."
   ],
   general: [
     "{message}"

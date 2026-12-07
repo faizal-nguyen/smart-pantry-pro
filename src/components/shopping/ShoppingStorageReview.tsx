@@ -37,10 +37,10 @@ export default function ShoppingStorageReview({ open,onOpenChange,items,busy,onC
       const selected = rows.filter(row => row.selected);
       const values = selected.map(row => {
         const quantity = Number(row.quantity.replace(',','.'));
-        if (!row.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0 || !row.unit.trim()) throw new Error(`Vérifiez la quantité et l’unité de ${row.name}.`);
+        if (!row.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0 || !row.unit.trim()) throw new Error(`Vérifie la quantité et l’unité de ${row.name}.`);
         return { id:row.id,expected_version:row.version,quantity,unit:row.unit.trim(),location:row.location.trim() || null,expiry_date:row.date || null,date_kind:row.dateKind ?? 'unknown',quantity_quality:row.quality ?? 'unknown' };
       });
-      if (!pending && !values.length) throw new Error('Sélectionnez au moins un achat à ranger.');
+      if (!pending && !values.length) throw new Error('Sélectionne au moins un achat à ranger.');
       const result = await onConfirm(values);
       if (result) {
         // Only the stored rows leave the draft; the others wait for a later storage.

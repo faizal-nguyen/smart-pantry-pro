@@ -34,7 +34,7 @@ export async function fetchUnifiedRecipe(id: string, source: RecipeReference['so
   try {
     const value = await inflight;
     const current = await supabase.auth.getSession();
-    if ((current.data.session?.user.id ?? null) !== owner) throw new Error('Le compte a changé. Rouvrez cette recette.');
+    if ((current.data.session?.user.id ?? null) !== owner) throw new Error('Le compte a changé. Rouvre cette recette.');
     const entry = cache.get(key);
     if (generation === started && value) cache.set(key,{ value, at: Date.now() });
     else if (entry && 'inflight' in entry && entry.inflight === inflight) cache.delete(key);

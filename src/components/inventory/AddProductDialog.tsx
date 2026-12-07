@@ -188,7 +188,7 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
       }
       setSelectedProduct(product);
       toast("Produit sélectionné !", {
-        description: `${product.name} - Vérifiez les informations avant de continuer`,
+        description: `${product.name} - Vérifie les informations avant de continuer`,
       });
     }
   };
@@ -211,7 +211,7 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
       }
       setSelectedProduct(existingProduct);
       toast("Produit existant trouvé !", {
-        description: `${existingProduct.name} - Vous pouvez modifier les informations si nécessaire`,
+        description: `${existingProduct.name} - Tu peux modifier les informations si nécessaire`,
       });
       return;
     }
@@ -391,7 +391,7 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
                     </NativeSelect>
                   {categoryAutoFilled && (
                     <p className="text-xs text-green-600">
-                      💡 Cette catégorie a été détectée automatiquement. Vous pouvez la modifier si nécessaire.
+                      💡 Cette catégorie a été détectée automatiquement. Tu peux la modifier si nécessaire.
                     </p>
                   )}
                 </div>

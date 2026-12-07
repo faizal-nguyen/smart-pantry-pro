@@ -100,7 +100,7 @@ export async function getAssistantModels(owner: string): Promise<AssistantModelC
 
 async function authHeader(expectedUserId?: string): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
-  if (expectedUserId && data.session?.user.id !== expectedUserId) throw new ApiError('Le compte a changé. Recommencez depuis ce compte.', { status: 401, code: 'AUTH_CHANGED' });
+  if (expectedUserId && data.session?.user.id !== expectedUserId) throw new ApiError('Le compte a changé. Recommence depuis ce compte.', { status: 401, code: 'AUTH_CHANGED' });
   const token = data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }

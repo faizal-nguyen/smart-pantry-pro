@@ -30,6 +30,6 @@ test('a stale device changing stock layout cannot reset the introduction complet
 test('switching account before saving never writes the previous account preferences',async()=>{
   const { result }=renderHook(()=>useRoutinePreferences(),{ wrapper:createWrapper() });
   await waitFor(()=>expect(result.current.isSuccess).toBe(true));mockOwner=B;
-  await expect(result.current.update({ introduction:'skipped' })).rejects.toThrow('Reconnectez');
+  await expect(result.current.update({ introduction:'skipped' })).rejects.toThrow('Reconnecte-toi');
   expect(mockUpsert).not.toHaveBeenCalled();
 });

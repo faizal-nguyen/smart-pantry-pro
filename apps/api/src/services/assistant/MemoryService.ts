@@ -167,7 +167,7 @@ export class MemoryService {
   async createConversation(userId: string, opts: CreateConversationOpts = {}): Promise<ConversationRow> {
     const policy = await this.readPolicy(userId);
     const data = await this.persistArtifact(userId, policy, 'conversation', { ...opts, title: opts.title ?? 'Échange en cuisine' });
-    if (!data) throw new MemoryServiceError('DISABLED', 'Activez l’historique pour conserver une conversation.');
+    if (!data) throw new MemoryServiceError('DISABLED', 'Active l’historique pour conserver une conversation.');
     return data as ConversationRow;
   }
 
@@ -361,7 +361,7 @@ export class MemoryService {
 
   /** Legacy writers fail explicitly instead of bypassing the command contract. */
   async createMemory(_userId: string, _opts: CreateMemoryOpts): Promise<MemoryRow> {
-    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilisez une commande mémoire versionnée.');
+    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilise une commande mémoire versionnée.');
   }
 
   async listMemories(
@@ -393,15 +393,15 @@ export class MemoryService {
   }
 
   async patchMemory(_memoryId: string, _userId: string, _opts: PatchMemoryOpts): Promise<MemoryRow> {
-    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilisez une commande de correction versionnée.');
+    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilise une commande de correction versionnée.');
   }
 
   async forgetMemory(_memoryId: string, _userId: string): Promise<MemoryRow> {
-    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilisez une commande d’oubli versionnée.');
+    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilise une commande d’oubli versionnée.');
   }
 
   async promoteCandidate(_memoryId: string, _userId: string): Promise<MemoryRow> {
-    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilisez une commande de confirmation versionnée.');
+    throw new MemoryServiceError('COMMAND_REQUIRED', 'Utilise une commande de confirmation versionnée.');
   }
 
   async markUsed(memoryId: string, userId: string): Promise<void> {
@@ -610,7 +610,7 @@ export class MemoryService {
       };
       if (error.code === '42501') throw new MemoryServiceError('FORBIDDEN', 'Modification non autorisée.');
       if (/MEMORY_(VERSION|REVISION|SEMANTIC)_CONFLICT|PROFILE_VERSION_CONFLICT/.test(error.message))
-        throw new MemoryServiceError('VERSION_CONFLICT', 'Une autre modification a été enregistrée. Rechargez la version actuelle.');
+        throw new MemoryServiceError('VERSION_CONFLICT', 'Une autre modification a été enregistrée. Recharge la version actuelle.');
       if (error.message.includes('IDEMPOTENCY_CONFLICT')) throw new MemoryServiceError('IDEMPOTENCY_CONFLICT', 'Cette commande correspond à une autre modification.');
       if (error.message.includes('MEMORY_NOT_FOUND')) throw new MemoryServiceError('NOT_FOUND', 'Souvenir introuvable.');
       if (error.message.includes('MEMORY_QUOTA')) throw new MemoryServiceError('QUOTA_EXCEEDED', 'La limite de souvenirs est atteinte.');

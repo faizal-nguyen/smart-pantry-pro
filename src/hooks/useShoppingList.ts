@@ -60,7 +60,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
 
   const requireOwner = async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session || session.user.id !== user?.id) throw new Error('Reconnectez-vous à ce compte pour reprendre.');
+    if (!session || session.user.id !== user?.id) throw new Error('Reconnecte-toi à ce compte pour reprendre.');
     return session.user.id;
   };
   const fetchShoppingList = useCallback(async () => {
@@ -68,7 +68,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     const { data, error: failure } = await supabase.from('shopping_list')
       .select('*, product:products(*)').eq('user_id', user.id)
       .order('priority', { ascending: false }).order('created_at', { ascending: false });
-    if (failure) { setError('Impossible de charger les courses. Réessayez.'); throw failure; }
+    if (failure) { setError('Impossible de charger les courses. Réessaie.'); throw failure; }
     setShoppingList((data ?? []) as ShoppingItem[]);
   }, [user?.id]);
 
@@ -78,7 +78,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     try {
       return await write(await requireOwner());
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Écriture non confirmée. Réessayez.';
+      const message = failure instanceof Error ? failure.message : 'Écriture non confirmée. Réessaie.';
       setError(message);
       if (options.notify!==false) toast.error('Action non confirmée', { description: message });
       throw failure;
@@ -111,22 +111,22 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
       throw new Error(stale);
     }
     setLastShoppingChange({ commandId: result.command_id, message: describeShoppingChanges(result.shopping_changes, result.command_type) });
-    await fetchShoppingList().catch(() => setError('Action confirmée, mais la liste n’a pas pu être relue. Actualisez les courses.'));
+    await fetchShoppingList().catch(() => setError('Action confirmée, mais la liste n’a pas pu être relue. Actualise les courses.'));
     return result;
   };
   const rowsAt = (ids: string[]) => {
     if (!ids.length) throw new Error('Aucun article sélectionné.');
     return sortedIds(ids).map(id => {
       const row = shoppingList.find(item => item.id === id);
-      if (!row) throw new Error('Cet article n’est plus disponible. Actualisez les courses.');
+      if (!row) throw new Error('Cet article n’est plus disponible. Actualise les courses.');
       return { id, expected_version: row.stock_version ?? 0 };
     });
   };
 
   const addToShoppingList = (item: NewShoppingItem, origin: ShoppingOrigin = 'manual') => withWrite('add', async () => {
     const name = item.productName.trim(), unit = item.unit.trim(), productId = item.productId?.trim();
-    if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error('Indiquez une quantité positive.');
-    if (!(name || productId) || !unit) throw new Error('Indiquez le produit et son unité.');
+    if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error('Indique une quantité positive.');
+    if (!(name || productId) || !unit) throw new Error('Indique le produit et son unité.');
     const category = item.category.trim();
     // A product sent by id lands on that product: a name could resolve to another one of the same name.
     const identity = productId ? { product_id: productId } : { name, ...(category ? { category } : {}) };
@@ -156,8 +156,8 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
   const updateShoppingItem = (id: string, item: NewShoppingItem) => withWrite(`edit:${id}`, async () => {
     const [row] = rowsAt([id]);
     const name = item.productName.trim(), unit = item.unit.trim(), category = item.category.trim();
-    if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error('Indiquez une quantité positive.');
-    if (!name || !unit) throw new Error('Indiquez le produit et son unité.');
+    if (!Number.isFinite(item.quantity) || item.quantity <= 0) throw new Error('Indique une quantité positive.');
+    if (!name || !unit) throw new Error('Indique le produit et son unité.');
     // The name resolves the catalogue product in the database; the unit stays on the shopping row.
     const intent = shoppingIntent(`update:${id}`);
     return listCommand(async () => sendShoppingCommand(intent, await commandForIntent('shopping_update', intent, { items: [{
@@ -171,7 +171,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
     if (!change) throw new Error('Aucune action récente à annuler.');
     await undoStockCommand(change.commandId);
     setLastShoppingChange(current => current?.commandId === change.commandId ? null : current);
-    await fetchShoppingList().catch(() => setError('Annulation confirmée, mais la liste n’a pas pu être relue. Actualisez les courses.'));
+    await fetchShoppingList().catch(() => setError('Annulation confirmée, mais la liste n’a pas pu être relue. Actualise les courses.'));
   });
 
   const addAllToInventory = async (reviewItems?: Extract<StockCommand,{ command_type:'transfer_shopping' }>['payload']['items']) => {
@@ -183,7 +183,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
         const saved = await pendingIntent(intent);
         if (saved && saved.command_type !== 'transfer_shopping') throw new Error('Le rangement précédent reste à vérifier.');
         const items = shoppingList.filter(row => row.is_purchased).sort((a,b) => a.id.localeCompare(b.id));
-        if (!saved && !reviewItems?.length && !items.length) throw new Error('Cochez les articles achetés avant de les ranger.');
+        if (!saved && !reviewItems?.length && !items.length) throw new Error('Coche les articles achetés avant de les ranger.');
         const command = saved ?? await commandForIntent('transfer_shopping', intent, {
           items: reviewItems ?? items.map(row => ({ id: row.id, expected_version: row.stock_version ?? 0 })),
         });
@@ -193,7 +193,7 @@ export const useShoppingList = (options: { notify?: boolean; resume?: boolean } 
         setPendingTransfer(false);
         const transferred = new Set(command.payload.items.map(item => item.id));
         setShoppingList(previous => previous.filter(row => !transferred.has(row.id)));
-        await fetchShoppingList().catch(() => setError('Les articles ont été rangés, mais la liste n’a pas pu être relue. Actualisez les courses.'));
+        await fetchShoppingList().catch(() => setError('Les articles ont été rangés, mais la liste n’a pas pu être relue. Actualise les courses.'));
         if (options.notify!==false) toast('Articles rangés', { description: `${result.inventory_ids?.length ?? items.length} article(s) ajoutés au stock.` });
         return result;
       });

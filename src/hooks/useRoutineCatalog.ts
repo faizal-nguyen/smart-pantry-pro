@@ -7,7 +7,7 @@ export function useRoutineCatalog(search:string) {
     let query=supabase.from('recipes_catalog').select('*',{ count:'exact' }).order('title').range(pageParam*20,pageParam*20+19).abortSignal(signal);
     if (search.trim()) query=query.ilike('title',`%${search.trim().replace(/[\\%_]/g,'\\$&')}%`);
     const { data,error,count }=await query;
-    if (error) throw new Error('Le catalogue ne peut pas être lu. Réessayez.');
+    if (error) throw new Error('Le catalogue ne peut pas être lu. Réessaie.');
     return { rows:data ?? [],next:(pageParam+1)*20<(count ?? 0) ? pageParam+1 : undefined };
   },getNextPageParam:page=>page.next });
 }

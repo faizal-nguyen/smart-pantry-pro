@@ -13,6 +13,6 @@ export function scoreMemoryTaste(recipe: RecipeWithIngredients, preference: 'spi
   if (!documented) return { score: 0, available: false, reason: null };
   const matches = preference === documented;
   return { score: matches ? 0.45 : -0.45, available: true,
-    reason: matches ? 'Correspond à votre ' + (temporary ? 'envie pour ce repas' : 'goût confirmé') + ' : plats ' + (preference === 'spicy' ? 'épicés' : 'doux') + '.'
-      : 'Caractère ' + (documented === 'spicy' ? 'épicé' : 'doux') + ' renseigné, moins proche de votre ' + (temporary ? 'envie pour ce repas.' : 'goût confirmé.') };
+    reason: matches ? 'Correspond à ton ' + (temporary ? 'envie pour ce repas' : 'goût confirmé') + ' : plats ' + (preference === 'spicy' ? 'épicés' : 'doux') + '.'
+      : 'Caractère ' + (documented === 'spicy' ? 'épicé' : 'doux') + ' renseigné, moins proche de ton ' + (temporary ? 'envie pour ce repas.' : 'goût confirmé.') };
 }

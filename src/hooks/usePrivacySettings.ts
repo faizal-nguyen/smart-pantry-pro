@@ -70,7 +70,7 @@ export function usePrivacySettings() {
       } catch (err) {
         // 401/non-auth → on garde DEFAULT_SETTINGS, sans toast (peut
         // arriver pendant la phase de session loading).
-        if (active) { setError(new Error('Vos choix de confidentialité ne peuvent pas être relus.')); toast.error('Vos choix de confidentialité ne peuvent pas être relus.'); }
+        if (active) { setError(new Error('Tes choix de confidentialité ne peuvent pas être relus.')); toast.error('Tes choix de confidentialité ne peuvent pas être relus.'); }
       } finally {
         if (active) setIsLoading(false);
       }
@@ -108,7 +108,7 @@ export function usePrivacySettings() {
   // ----- Export (download) -----
   const exportUserData = useCallback(async () => {
     try {
-      if (!owner) throw new Error("Connectez-vous pour exporter vos données.");
+      if (!owner) throw new Error("Connecte-toi pour exporter tes données.");
       const data = await postPrivacyExport(owner);
       const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: 'application/json',
@@ -131,7 +131,7 @@ export function usePrivacySettings() {
   // dans data_deletion_requests ; un worker backend finalise.
   const requestDataDeletion = useCallback(async () => {
     try {
-      if (!owner) throw new Error("Connectez-vous pour demander un effacement.");
+      if (!owner) throw new Error("Connecte-toi pour demander un effacement.");
       const res = await postPrivacyDeleteRequest(owner);
       if (res.alreadyPending && res.status === 'processing') {
         // Rows already erased: the call has just removed the remaining photos.
@@ -139,7 +139,7 @@ export function usePrivacySettings() {
       } else if (res.alreadyPending) {
         toast.info('Une demande de suppression est déjà en attente.');
       } else {
-        toast.success('Demande enregistrée, en attente de traitement. Vos données ne sont pas encore effacées.');
+        toast.success('Demande enregistrée, en attente de traitement. Tes données ne sont pas encore effacées.');
       }
       return res;
     } catch (err) {

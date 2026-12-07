@@ -39,7 +39,7 @@ export function patchCookingSession(owner: string,id:string,patch:Partial<Cookin
   const previous = readCookingSessions(owner).find(item => item.id === id);
   if (!previous) throw new Error('Session introuvable sur cet appareil.');
   // V11-03 E5: the timers go on while a confirmation is checked; the ingredients do not change.
-  if (previous.state === 'pending' && Object.keys(patch).some(key => !['state','error','journal_id','timers'].includes(key))) throw new Error('Vérifiez la confirmation envoyée avant de modifier les ingrédients.');
+  if (previous.state === 'pending' && Object.keys(patch).some(key => !['state','error','journal_id','timers'].includes(key))) throw new Error('Vérifie la confirmation envoyée avant de modifier les ingrédients.');
   return saveCookingSession(owner,{ ...previous,...patch,id:previous.id,owner });
 }
 /**
@@ -63,7 +63,7 @@ export function restoreCookingSession(owner: string, session: CookingSession): C
   return valid;
 }
 async function requireOwner(owner: string) {
-  if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnectez-vous au compte qui a commencé ce repas.');
+  if ((await supabase.auth.getSession()).data.session?.user.id !== owner) throw new Error('Reconnecte-toi au compte qui a commencé ce repas.');
 }
 export function instructionSteps(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item):item is string => typeof item === 'string' && !!item.trim());
@@ -132,7 +132,7 @@ export async function confirmCookingSession(owner:string,id:string,preview?:Reci
     try { return await recoverCookingConfirmation(owner,id); }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }
   } else {
-    if (!preview || preview.recipe.version !== session.recipe_version || preview.servings !== session.servings) throw new Error('La recette a changé. Relisez les ingrédients avant de confirmer.');
+    if (!preview || preview.recipe.version !== session.recipe_version || preview.servings !== session.servings) throw new Error('La recette a changé. Relis les ingrédients avant de confirmer.');
     // V11-05 E9: the packagings this cooking goes through, on the version the preview read.
     const equivalences = cookingEquivalences(preview.recipe.ingredients,preview.lots,preview.recipe.servings,session.servings,session);
     const command = StockCommandSchema.parse({ command_id:crypto.randomUUID(),command_type:'consume_recipe',payload_version:1,

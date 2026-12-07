@@ -58,12 +58,12 @@ export default function AssistantMemorySection() {
             Ce que l’assistant retient
           </CardTitle>
           <CardDescription>
-            Vos goûts et habitudes, avec une destination claire. Vous pouvez les vérifier, les corriger et les oublier.
+            Tes goûts et habitudes, avec une destination claire. Tu peux les vérifier, les corriger et les oublier.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-start justify-between gap-4"><label htmlFor="assistant-memory-enabled" className="space-y-1"><span className="block font-medium text-sm">Retenir mes goûts et habitudes</span><span className="block text-xs text-muted-foreground">Autorise les nouveaux souvenirs et leur réutilisation. La désactivation conserve la liste et permet l’oubli.</span></label><Switch id="assistant-memory-enabled" aria-label="Retenir mes goûts et habitudes" className="shrink-0" checked={privacy.settings.assistantMemoryEnabled ?? false} disabled={privacy.isLoading || privacy.isUpdating || !!privacy.error} onCheckedChange={enabled => void toggleMemory(enabled)} /></div>
-          {privacy.error && <p role="alert" className="text-sm">Vos autorisations ne peuvent pas être relues. Rechargez les réglages avant de les modifier.</p>}
+          {privacy.error && <p role="alert" className="text-sm">Tes autorisations ne peuvent pas être relues. Recharge les réglages avant de les modifier.</p>}
           {notice && notice.owner === privacy.owner && <p role="status" className="text-sm">{notice.text}</p>}
           <p className="text-sm text-muted-foreground"><span role="status">{privacy.isLoading ? 'Chargement de l’autorisation d’historique…' : privacy.error ? 'L’autorisation d’historique est indisponible.' : `L’historique des conversations est ${privacy.settings.saveHistory ? 'activé' : 'désactivé'}.`}</span> Le partage du profil est un choix distinct.</p>
           <Button variant="ghost" className="min-h-11" onClick={() => navigate('/settings?section=data-privacy')}>Gérer l’historique et mes données</Button>

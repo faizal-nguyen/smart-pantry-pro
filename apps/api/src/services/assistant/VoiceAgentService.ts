@@ -1986,14 +1986,14 @@ function memoryCommandId(value: string): string {
   return hex.slice(0,8) + '-' + hex.slice(8,12) + '-4' + hex.slice(13,16) + '-8' + hex.slice(17,20) + '-' + hex.slice(20);
 }
 function memoryResultNotice(result: MemoryWriteResult): string {
-  if (result.status === 'verification_required') return 'Enregistrement à vérifier dans Ma mémoire. Réessayez avec la même commande après vérification.';
-  if (result.status === 'disabled') return 'La mémoire est désactivée. Vous pouvez l’activer dans Réglages → Ma mémoire.';
+  if (result.status === 'verification_required') return 'Enregistrement à vérifier dans Ma mémoire. Réessaie avec la même commande après vérification.';
+  if (result.status === 'disabled') return 'La mémoire est désactivée. Tu peux l’activer dans Réglages → Ma mémoire.';
   if (result.status === 'awaiting_confirmation') return result.destination === 'profile'
-    ? 'Proposition enregistrée. Confirmez le changement dans Ma mémoire ou dans votre profil alimentaire.'
+    ? 'Proposition enregistrée. Confirme le changement dans Ma mémoire ou dans ton profil alimentaire.'
     : 'Préférence proposée dans Ma mémoire, à confirmer.';
-  if (result.status === 'not_saved') return 'La préférence n’a pas été enregistrée. Votre demande reste utilisable pour cet échange.';
+  if (result.status === 'not_saved') return 'La préférence n’a pas été enregistrée. Ta demande reste utilisable pour cet échange.';
   if (result.operation === 'forget') return result.destination === 'profile'
-    ? 'Référence oubliée. Le réglage confirmé reste dans votre profil alimentaire.' : 'Souvenir oublié.';
+    ? 'Référence oubliée. Le réglage confirmé reste dans ton profil alimentaire.' : 'Souvenir oublié.';
   if (result.operation === 'reject') return 'Proposition rejetée.';
   return result.destination === 'profile' ? 'Profil alimentaire mis à jour.' : result.operation === 'correct' ? 'Souvenir corrigé.' : 'Préférence retenue.';
 }

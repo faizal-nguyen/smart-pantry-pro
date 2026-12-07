@@ -187,7 +187,7 @@ export function useUserRecipes() {
   // Mutation pour supprimer une recette
   const deleteRecipe = useMutation({
     mutationFn: async (recipeId: string) => {
-      if (!user) throw new Error('Reconnectez-vous pour supprimer cette recette.');
+      if (!user) throw new Error('Reconnecte-toi pour supprimer cette recette.');
       const { data, error } = await supabase
         .from('user_recipes')
         .delete()
@@ -195,7 +195,7 @@ export function useUserRecipes() {
         .eq('user_id', user.id)
         .select('id');
 
-      if (error || data?.length !== 1) throw error ?? new Error('Suppression non confirmée. Actualisez la bibliothèque.');
+      if (error || data?.length !== 1) throw error ?? new Error('Suppression non confirmée. Actualise la bibliothèque.');
     },
     onSuccess: () => {
       dispatchAgentDbChanged(["user_recipes"]);
@@ -407,7 +407,7 @@ async function fetchUserRecipes(
   expectedUserId: string
 ) {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || user.id !== expectedUserId) throw new Error('Le compte a changé. Rouvrez la bibliothèque.');
+  if (!user || user.id !== expectedUserId) throw new Error('Le compte a changé. Rouvre la bibliothèque.');
 
   // The library has two storage layers (PRP-031 "Spotify" architecture):
   //   1. `recipes`       — legacy/standalone recipes owned by the user

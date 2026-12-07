@@ -18,7 +18,7 @@ export function useNutritionProfile() {
     return()=>{ void supabase.removeChannel(channel); };
   },[owner,client]);
   const save=async(settings:NutritionProfileSettings,version:number,operation:'save'|'clear'='save',origin:'explicit'|'imported'='explicit')=>{
-    if (!owner) throw new Error('Connectez-vous pour enregistrer votre profil.');
+    if (!owner) throw new Error('Connecte-toi pour enregistrer ton profil.');
     const result=await writeNutritionProfile(owner,settings,version,operation,origin);
     client.setQueryData(key,{ profile:result.profile,legacyServerPresent:false });
     await Promise.all(['routine-meal-ideas','today-recommendations','personalized-recommendations','assistant-memories'].map(name=>client.invalidateQueries({ queryKey:[name] })));

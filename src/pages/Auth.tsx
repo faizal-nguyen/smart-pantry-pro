@@ -40,7 +40,7 @@ const Auth = () => {
 
         // Handle specific error cases
         if (error.message.includes('Email not confirmed')) {
-          message = "Veuillez vérifier votre email et cliquer sur le lien de confirmation.";
+          message = "Vérifie ton e-mail et ouvre le lien de confirmation.";
         } else if (error.message.includes('User already registered')) {
           message = "Un compte existe déjà avec cet email.";
         } else if (error.message.includes('Invalid email')) {
@@ -53,10 +53,10 @@ const Auth = () => {
       } else {
         setEmail("");
         setPassword("");
-        setSuccessMessage("Inscription réussie ! Vérifiez votre email pour confirmer votre compte.");
+        setSuccessMessage("Inscription réussie ! Vérifie ton e-mail pour confirmer ton compte.");
       }
     } catch (error) {
-      setErrorMessage("Une erreur inattendue s'est produite. Veuillez réessayer.");
+      setErrorMessage("Une erreur inattendue s'est produite. Réessaie.");
     } finally {
       setLoading(false);
     }
@@ -80,9 +80,9 @@ const Auth = () => {
         if (error.message.includes('Invalid login credentials')) {
           message = "Email ou mot de passe incorrect.";
         } else if (error.message.includes('Email not confirmed')) {
-          message = "Veuillez d'abord confirmer votre email.";
+          message = "Confirme d'abord ton e-mail.";
         } else if (error.message.includes('Too many requests')) {
-          message = "Trop de tentatives de connexion. Réessayez plus tard.";
+          message = "Trop de tentatives de connexion. Réessaie plus tard.";
         }
 
         setErrorMessage(message);
@@ -91,7 +91,7 @@ const Auth = () => {
         navigate(destination, { replace: true });
       }
     } catch (error) {
-      setErrorMessage("Une erreur inattendue s'est produite. Veuillez réessayer.");
+      setErrorMessage("Une erreur inattendue s'est produite. Réessaie.");
     } finally {
       setLoading(false);
     }
@@ -103,7 +103,7 @@ const Auth = () => {
         <div className="p-6 text-center border-b">
           <h1 className="flex justify-center"><KitchenBrand /></h1>
           <p className="text-sm text-muted-foreground mt-2">
-            Gérez votre inventaire et vos courses intelligemment
+            Gère ton inventaire et tes courses intelligemment
           </p>
         </div>
         
@@ -164,7 +164,7 @@ const Auth = () => {
               <input
                 id="email"
                 type="email"
-                placeholder="votre@email.com"
+                placeholder="ton@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -206,7 +206,7 @@ const Auth = () => {
           </form>
           
           <p className="mt-4 text-center text-xs text-muted-foreground">
-            En vous inscrivant, vos données sont traitées comme le décrit la{' '}
+            En t’inscrivant, tes données sont traitées comme le décrit la{' '}
             <Link to="/confidentialite" className="underline underline-offset-4">politique de confidentialité</Link>.
           </p>
         </div>

@@ -9,10 +9,10 @@ export async function saveRecipeWithIngredients(payload: SavePayload, intent = '
   if (pending && pending.command_type !== 'save_recipe') throw new Error('Une sauvegarde précédente reste à vérifier.');
   const command = pending ?? await commandForIntent('save_recipe',intent,payload);
   const result = await executeStockCommand(command);
-  if (!result.recipe_id) throw new Error('La recette enregistrée reste à vérifier. Réessayez avec ce brouillon.');
+  if (!result.recipe_id) throw new Error('La recette enregistrée reste à vérifier. Réessaie avec ce brouillon.');
   const recipe = await fetchUnifiedRecipe(result.recipe_id);
   const { data: ingredients, error } = await supabase.from('recipe_ingredients').select('id').eq('recipe_id',result.recipe_id);
-  if (error || !recipe || ingredients?.length !== command.payload.ingredients.length) throw new Error('La sauvegarde reste à vérifier. Conservez ce brouillon et réessayez.');
+  if (error || !recipe || ingredients?.length !== command.payload.ingredients.length) throw new Error('La sauvegarde reste à vérifier. Conserve ce brouillon et réessaie.');
   await finishIntent(intent);
   return recipe;
 }

@@ -23,10 +23,10 @@ export function createRecipeDiscoveryRouter(admin: SupabaseClient, options: { se
       const service = options.service ? options.service(req) : new DiscoveryService(req.supabaseClient, req.user.id);
       return ok(res, await run(service, req));
     } catch (error) {
-      if (error instanceof z.ZodError) return fail(res, 'Vérifiez les champs saisis.', 400, 'INVALID_BODY');
+      if (error instanceof z.ZodError) return fail(res, 'Vérifie les champs saisis.', 400, 'INVALID_BODY');
       if (error instanceof DiscoveryError) return fail(res, error.code, error.status, error.code);
       // No external source text, profile or signed URL is logged here.
-      return fail(res, 'La découverte n’a pas pu être chargée. Votre saisie est conservée.', 503, 'DISCOVERY_UNAVAILABLE');
+      return fail(res, 'La découverte n’a pas pu être chargée. Ta saisie est conservée.', 503, 'DISCOVERY_UNAVAILABLE');
     }
   };
   router.get('/', handler(service => service.feed()));

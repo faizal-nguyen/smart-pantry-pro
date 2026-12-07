@@ -45,7 +45,7 @@ export const ProfileWriteSchema = z.object({
   operation:z.enum(['save','clear']),settings:NutritionProfileSettingsSchema,
   origin:z.enum(['explicit','imported']).default('explicit'),
 }).strict().superRefine((value,ctx) => {
-  if (value.operation==='save' && !value.settings.consent) ctx.addIssue({ code:z.ZodIssueCode.custom,path:['settings','consent'],message:'Confirmez l’enregistrement de votre profil.' });
+  if (value.operation==='save' && !value.settings.consent) ctx.addIssue({ code:z.ZodIssueCode.custom,path:['settings','consent'],message:'Confirme l’enregistrement de ton profil.' });
 });
 export type ProfileWrite = z.infer<typeof ProfileWriteSchema>;
 export interface ProfileWriteResult { applied_version:number; profile:NutritionProfile; }

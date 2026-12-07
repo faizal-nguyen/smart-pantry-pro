@@ -118,7 +118,7 @@ export default function RecipeOnboarding({
         return [...prev, recipe];
       } else {
         toast.error("Limite atteinte", {
-          description: "Vous pouvez sélectionner maximum 10 recettes pour commencer.",
+          description: "Tu peux sélectionner maximum 10 recettes pour commencer.",
         });
         return prev;
       }
@@ -138,7 +138,7 @@ export default function RecipeOnboarding({
   const handleFinish = async () => {
     if (selectedRecipes.length === 0) {
       toast.error("Sélection requise", {
-        description: "Veuillez sélectionner au moins une recette pour commencer.",
+        description: "Sélectionne au moins une recette pour commencer.",
       });
       return;
     }
@@ -150,13 +150,13 @@ export default function RecipeOnboarding({
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       toast("🎉 Bibliothèque créée !", {
-        description: `${selectedRecipes.length} recettes ont été ajoutées à votre bibliothèque.`,
+        description: `${selectedRecipes.length} recettes ont été ajoutées à ta bibliothèque.`,
       });
       
       onComplete();
     } catch (error) {
       toast.error("Erreur", {
-        description: "Impossible de créer votre bibliothèque. Réessayez.",
+        description: "Impossible de créer ta bibliothèque. Réessaie.",
       });
     } finally {
       setIsLoading(false);
@@ -185,8 +185,8 @@ export default function RecipeOnboarding({
             <div className="flex items-center gap-3">
               <Sparkles className="h-8 w-8" />
               <div>
-                <h1 className="text-2xl font-bold">Créons votre bibliothèque !</h1>
-                <p className="text-orange-100">Sélectionnez vos recettes préférées en quelques secondes</p>
+                <h1 className="text-2xl font-bold">Créons ta bibliothèque !</h1>
+                <p className="text-orange-100">Sélectionne tes recettes préférées en quelques secondes</p>
               </div>
             </div>
             
@@ -224,10 +224,10 @@ export default function RecipeOnboarding({
               >
                 <div className="text-center mb-8">
                   <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                    Quel type de cuisine vous intéresse ?
+                    Quel type de cuisine t’intéresse ?
                   </h2>
                   <p className="text-gray-600">
-                    Choisissez une catégorie pour voir des recettes personnalisées
+                    Choisis une catégorie pour voir des recettes personnalisées
                   </p>
                 </div>
 
@@ -278,10 +278,10 @@ export default function RecipeOnboarding({
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">
-                      Parfait ! Sélectionnez vos favoris
+                      Parfait ! Sélectionne tes favoris
                     </h2>
                     <p className="text-gray-600">
-                      Choisissez jusqu'à 10 recettes qui vous intéressent
+                      Choisis jusqu'à 10 recettes qui t’intéressent
                     </p>
                   </div>
                   
@@ -349,7 +349,7 @@ export default function RecipeOnboarding({
           <div className="flex justify-between items-center">
             <div className="text-sm text-gray-600">
               {currentStep === 1 
-                ? "Choisissez votre style de cuisine préféré"
+                ? "Choisis ton style de cuisine préféré"
                 : `${selectedRecipes.length} recettes sélectionnées`
               }
             </div>

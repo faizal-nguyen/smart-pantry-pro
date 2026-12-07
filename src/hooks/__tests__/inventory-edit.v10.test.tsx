@@ -98,12 +98,12 @@ describe('renaming a lot with its correction', () => {
       payload: { items: [{ id: 'rice', quantity: 2, unit: 'paquet', expected_version: 3, product_name: 'Riz basmati' }] } };
     const hook = await loaded();
     await expect(run(hook, inventory => inventory.updateInventoryItem('rice', { quantity: 2, unit: 'paquet', product_name: 'Riz rond' })))
-      .rejects.toThrow('Réessayez la correction précédente avant de modifier sa saisie.');
+      .rejects.toThrow('Réessaie la correction précédente avant de modifier sa saisie.');
     // Without a name sent before, a new name now is another correction too.
     mockPending = { command_id: 'old', command_type: 'adjust_inventory', payload_version: 1,
       payload: { items: [{ id: 'rice', quantity: 2, unit: 'paquet', expected_version: 3 }] } };
     await expect(run(hook, inventory => inventory.updateInventoryItem('rice', { quantity: 2, unit: 'paquet', product_name: 'Riz rond' })))
-      .rejects.toThrow('Réessayez la correction précédente avant de modifier sa saisie.');
+      .rejects.toThrow('Réessaie la correction précédente avant de modifier sa saisie.');
     expect(executeStockCommand).not.toHaveBeenCalled();
   });
 });

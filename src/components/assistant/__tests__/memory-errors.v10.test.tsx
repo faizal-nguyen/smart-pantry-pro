@@ -29,7 +29,7 @@ test('real correction preserves its draft through conflict and needs explicit re
   const view=render(<MemoryPanel/>);fireEvent.click(screen.getByRole('button',{name:'Corriger'}));
   const dialog=screen.getByRole('dialog');fireEvent.change(within(dialog).getByRole('textbox'),{target:{value:'Finalement je préfère les plats doux'}});
   fireEvent.click(within(dialog).getByRole('button',{name:'Enregistrer la correction'}));
-  expect(await within(dialog).findByText('Un autre appareil a changé ce souvenir. Votre texte est conservé.')).toBeInTheDocument();
+  expect(await within(dialog).findByText('Un autre appareil a changé ce souvenir. Ton texte est conservé.')).toBeInTheDocument();
   expect(within(dialog).getByRole('textbox')).toHaveValue('Finalement je préfère les plats doux');
   expect(within(dialog).getByRole('button',{name:'Enregistrer la correction'})).toBeDisabled();
   const latest={...item,version:2,content:'Version sur un autre appareil'};mockItems=[latest];mockRefetch.mockResolvedValue({memories:[latest]});view.rerender(<MemoryPanel/>);
