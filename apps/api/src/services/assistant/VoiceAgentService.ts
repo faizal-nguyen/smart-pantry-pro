@@ -87,6 +87,8 @@ import {
 import { ASSISTANT_VOICE, VOICE_REMINDER } from './assistantVoice.js';
 import { parisDay, parseWeekPlanRequest } from './weekPlan/weekPlanRequest.js';
 import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanPrompt.js';
+import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/weekPlanApply.js';
+import { weekPlanModelResult } from './handlers/weekPlan.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
 const DEFAULT_CONFIRMATION_TTL_MS = 5 * 60_000;
@@ -392,6 +394,36 @@ export class VoiceAgentService {
    * routes pass `undefined` and stay unchanged.
    */
   /** A preview that cannot be computed leaves the action to confirm without details. */
+  /** The menu actions of a written week plan: one per week with library meals kept in their slot. */
+  private async prepareWeekPlanApply(executed: ExecutedActionDescriptor[], message: string, input: VoiceAgentRequestInput, sessionId: string,
+    firstStep: number, model: string, ctx: ToolExecutionContext): Promise<{ pending: PendingActionDescriptor[]; notice: string; expiresAt: number }> {
+    const proposed = executed.find(action => action.tool === 'propose_week_plan')?.result as { apply?: WeekPlanApply[] } | undefined;
+    // A proposal about to expire would be refused by update_menu: no action is offered for it.
+    const live = (proposed?.apply ?? []).filter(week => Date.parse(week.proposal.expires_at) > Date.now() + WEEK_PLAN_MIN_CONFIRMATION_MS);
+    const weeks = keptLibraryMeals(message, live);
+    const pending: PendingActionDescriptor[] = [];
+    for (const [index, week] of weeks.entries()) {
+      try {
+        const planned = await this.writer.insertPlanned({ userId: input.userId, clientRequestId: input.clientRequestId, sessionId, stepSeq: firstStep + index,
+          audioSha256: input.audioSha256 ?? null, tool: '_apply_week_plan', toolArgs: week as unknown as Record<string, unknown>, riskTier: 'medium',
+          reversible: true, llmModel: model || null });
+        // A retried request finds its row: offered again only while it still awaits confirmation.
+        if (planned.replayed && planned.status !== 'planned') continue;
+        const details = await this.previewPending('_apply_week_plan', week, ctx);
+        pending.push({ action_id: planned.id, step_seq: firstStep + index, tool: '_apply_week_plan', args: week as unknown as Record<string, unknown>,
+          ...(details ? { details } : {}), risk_tier: 'medium', reason: defaultReasonForTier('medium', '_apply_week_plan') });
+      } catch {
+        console.error('[assistant.week_plan] apply action not prepared.');
+      }
+    }
+    const meals = weeks.flatMap(week => week.meals.map(meal => `${meal.name} (${mealSlotLabel(meal)})`));
+    // A proposal is applied before it expires: the confirmation lasts as long, within the week-plan bound.
+    const expiresAt = Math.min(...weeks.map(week => Date.parse(week.proposal.expires_at)), Date.now() + WEEK_PLAN_CONFIRMATION_MS);
+    const notice = `De ce plan, ${meals.length > 1 ? 'ces recettes viennent' : 'cette recette vient'} de ta bibliothèque et peu${meals.length > 1 ? 'vent' : 't'} aller au menu : ${meals.join(' ; ')}. Confirme ci-dessous. ` +
+      'Les idées hors bibliothèque n’y entrent pas tant qu’elles ne sont pas enregistrées comme recettes.';
+    return { pending, notice, expiresAt };
+  }
+
   private async previewPending(tool: string, args: unknown, ctx: ToolExecutionContext): Promise<string[] | undefined> {
     if (!this.handlerRegistry.has(tool)) return undefined;
     const handler = this.handlerRegistry.get(tool);
@@ -1122,6 +1154,16 @@ export class VoiceAgentService {
       else if (mealStock && !executed.some(action=>action.tool==='read_inventory'))
         message = 'Je n’ai pas pu lire ton stock pour ce repas. Réessaie dans un instant pour que je te propose des idées avec tes ingrédients.';
     }
+    // PRP V11-07 E1b: the library meals the chef kept in their slot can go on the menu, after confirmation.
+    // The server prepares the action from its own proposal: the model transmits nothing.
+    if (weekPlanned && !toolIssue && !pending.length && !unverified.length) {
+      const prepared = await this.prepareWeekPlanApply(executed, message, input, sessionId, toolCalls.length, activeResponse.model, ctx);
+      if (prepared.pending.length) {
+        pending.push(...prepared.pending);
+        message = `${message}\n\n${prepared.notice}`;
+        confirmationToken = this.signer.sign({ userId: input.userId, sessionId, actionLogIds: pending.map(p => p.action_id), expiresAt: prepared.expiresAt });
+      }
+    }
     if (unverified.length) message = 'Une action n’a pas pu être confirmée. Vérifie son résultat avant de la répéter. ' + synthesizeMessage(executed,pending);
     // A model can announce a change no write tool made ("J'ai ajouté…" after
     // a read only). Only an executed, pending or unverified write backs it.
@@ -1299,7 +1341,7 @@ export class VoiceAgentService {
     } catch (err) {
       if (err instanceof ConfirmationTokenError) {
         // The client shows this text as is.
-        if (err.code === 'EXPIRED') throw new VoiceAgentError('CONFIRMATION_EXPIRED', 'Cette confirmation date de plus de 5 minutes : redis-moi ta demande pour la préparer à nouveau.');
+        if (err.code === 'EXPIRED') throw new VoiceAgentError('CONFIRMATION_EXPIRED', 'Cette confirmation a expiré : redis-moi ta demande pour la préparer à nouveau.');
         throw new VoiceAgentError('CONFIRMATION_INVALID', 'Cette confirmation n’est plus valable : redis-moi ta demande.');
       }
       throw err;
@@ -1556,7 +1598,7 @@ export class VoiceAgentService {
 const CONFIRMATION_TARGET: Record<string, string> = {
   consume_inventory_items: 'ton stock', update_inventory_item: 'ton stock', clear_inventory_category: 'ton stock', cook_recipe: 'ton stock',
   remove_shopping_items: 'ta liste de courses', clear_shopping_list: 'ta liste de courses',
-  delete_recipe: 'tes recettes', import_recipe_from_url: 'tes recettes',
+  delete_recipe: 'tes recettes', import_recipe_from_url: 'tes recettes', _apply_week_plan: 'ton menu',
 };
 function defaultReasonForTier(tier: RiskTier, tool?: string): string {
   const target = (tool && CONFIRMATION_TARGET[tool]) ?? 'tes données';
@@ -1600,7 +1642,13 @@ function todayContext(now: Date): string {
 const MODEL_RESULT_CHARS = 6000;
 /** The server reads of a week plan (PRP V11-07 E1). */
 const WEEK_PLAN_TOOLS = ['read_inventory', 'read_shopping_list', 'propose_week_plan'];
-function serializeToolReceipt(tool:string,result:unknown):string {
+/** A week plan is long to read: its menu action can be confirmed for 30 minutes, the life of its proposal. */
+const WEEK_PLAN_CONFIRMATION_MS = 30 * 60_000;
+/** Less than this left on a proposal: too short to read the plan and confirm. */
+const WEEK_PLAN_MIN_CONFIRMATION_MS = 60_000;
+function serializeToolReceipt(tool:string,value:unknown):string {
+  // What a confirmation of a week plan would write stays with the server.
+  const result=tool==='propose_week_plan' ? weekPlanModelResult(value) : value;
   const limit=tool==='read_food_guidance' ? 36000 : tool==='read_inventory' || tool==='read_recipe' ? 24000 : tool==='search_web_recipes' || tool==='propose_week_plan' ? 16000 : MODEL_RESULT_CHARS;
   const compact=compactForModel(result) as Record<string,unknown>;
   let text=JSON.stringify(compact);

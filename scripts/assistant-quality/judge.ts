@@ -4,6 +4,7 @@
  * It is a first reading that makes runs comparable; the report prints every answer in
  * full so a person has the last word.
  */
+import { weekPlanModelResult } from '../../apps/api/src/services/assistant/handlers/weekPlan.js';
 import type { AICompletionClient } from '../../apps/api/src/services/imports/RecipeExtractionService.js';
 import type { CaseRun } from './harness.js';
 
@@ -52,7 +53,8 @@ function readable(result: unknown): string {
 
 function material(run: CaseRun): string {
   const history = (run.history ?? []).map(turn => `${turn.role === 'user' ? 'Personne' : 'Assistant'} : ${turn.content}`).join('\n');
-  const tools = run.tools.map(trace => `${trace.tool}(${JSON.stringify(trace.args)}) → ${readable(trace.result)}`).join('\n');
+  // The assistant never reads what a week-plan confirmation would write: neither does its judge.
+  const tools = run.tools.map(trace => `${trace.tool}(${JSON.stringify(trace.args)}) → ${readable(trace.tool === 'propose_week_plan' ? weekPlanModelResult(trace.result) : trace.result)}`).join('\n');
   return [
     `Date du jour : ${new Date().toISOString().slice(0, 10)}`,
     history && `Échanges précédents :\n${history}`,

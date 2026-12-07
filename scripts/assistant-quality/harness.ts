@@ -7,6 +7,7 @@ import type { AICompletionClient } from '../../apps/api/src/services/imports/Rec
 import { VoiceAgentService } from '../../apps/api/src/services/assistant/VoiceAgentService.js';
 import { ToolRegistry } from '../../apps/api/src/services/assistant/ToolRegistry.js';
 import { ToolHandlerRegistry, type ToolExecutionContext } from '../../apps/api/src/services/assistant/handlers/types.js';
+import { ApplyWeekPlanInternalHandler } from '../../apps/api/src/services/assistant/handlers/weekPlan.js';
 import { ConfirmationTokenSigner } from '../../apps/api/src/services/assistant/ConfirmationTokenSigner.js';
 import { ContextBuilder } from '../../apps/api/src/services/assistant/ContextBuilder.js';
 import type { ActionLogWriter } from '../../apps/api/src/services/assistant/ActionLogWriter.js';
@@ -36,6 +37,8 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
       return { result };
     } });
   }
+  // Its preview reads no database: the bench shows what a week-plan confirmation would put on the menu.
+  handlers.register('_apply_week_plan', new ApplyWeekPlanInternalHandler());
   const writer = { insertPlanned: async (input: Record<string, unknown>) => ({ id: randomUUID(), ...input }),
     markExecuted: async () => undefined, markFailed: async () => undefined, findByAudioSha: async () => null } as unknown as ActionLogWriter;
   const policy = { userId: USER, revision: 1, memoryEnabled: true, saveHistory: true, shareProfile: true, profileVersion: 1 };
@@ -58,7 +61,7 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
   try {
     const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),
       ...(test.history?.length ? { conversationId: CONVERSATION } : {}) }, ctx);
-    return { ...base, message: response.message, tools, pending: response.actions_pending.map(action => action.tool),
+    return { ...base, message: response.message, tools, pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
       latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
       llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
   } catch (error) {
