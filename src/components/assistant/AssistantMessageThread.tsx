@@ -13,9 +13,9 @@ import { MessageCircle, User as UserIcon, Cog, BookmarkPlus } from 'lucide-react
 import { Button } from '@/components/ui/button';
 import type { AssistantMessage } from '@/services/assistantApi';
 import AssistantRecipeProposals from './AssistantRecipeProposals';
-import AddChefIdeaDialog from './AddChefIdeaDialog';
+import AddChefIdeaDialog, { type ChefIdeaSlot } from './AddChefIdeaDialog';
 import {AssistantText} from './AssistantText';
-import { formatTime } from '@smart/shared';
+import { formatTime, planHeadings, planWeekdayOf, type PlanHeading } from '@smart/shared';
 
 /**
  * PRP-239 PR4 §10.4 — split a chef synthesis text on the off-DB header.
@@ -35,6 +35,59 @@ function splitChefSections(text: string): { db: string; offDb: string | null } {
   return { db, offDb };
 }
 
+/** The slots a week plan was asked for (VoiceAgentService, PRP V11-07): they date each idea. */
+function weekPlanSlots(metadata: Record<string, unknown> | undefined): Array<{ date: string; meal_type: 'lunch' | 'dinner' }> {
+  const slots = metadata?.week_plan_slots;
+  if (!Array.isArray(slots)) return [];
+  return slots.filter((slot): slot is { date: string; meal_type: 'lunch' | 'dinner' } =>
+    !!slot && typeof slot.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(slot.date) && (slot.meal_type === 'lunch' || slot.meal_type === 'dinner'));
+}
+
+function slotOf(heading: PlanHeading, slots: ReturnType<typeof weekPlanSlots>): ChefIdeaSlot | undefined {
+  const slot = slots.find(candidate => candidate.meal_type === heading.meal_type && planWeekdayOf(candidate.date) === heading.weekday);
+  return slot && { ...slot, label: `${heading.weekday} ${heading.meal_type === 'lunch' ? 'midi' : 'soir'}` };
+}
+
+/**
+ * PRP V11-07 — a week plan written by the chef: each idea outside the library gets its own
+ * « Ajouter à mes recettes », prefilled from its block and, when its slot is known, offered for the menu.
+ */
+function WeekPlanContent({ content, ideas, slots, conversationId }: {
+  content: string;
+  ideas: PlanHeading[];
+  slots: ReturnType<typeof weekPlanSlots>;
+  conversationId?: string;
+}): React.ReactElement {
+  const [opened, setOpened] = useState<number | null>(null);
+  const idea = opened === null ? null : ideas[opened];
+  return (
+    <>
+      {ideas.map((heading, index) => {
+        const before = content.slice(index === 0 ? 0 : ideas[index - 1].end, heading.end).trim();
+        return (
+          <div key={heading.start} className="space-y-2">
+            {before && <p className="whitespace-pre-wrap text-sm"><AssistantText text={before}/></p>}
+            <Button type="button" variant="outline" size="sm" className="min-h-11 text-sm" aria-label={`Ajouter « ${heading.dish} » à mes recettes`} onClick={() => setOpened(index)}>
+              <BookmarkPlus className="h-3 w-3 mr-1" />
+              Ajouter à mes recettes
+            </Button>
+          </div>
+        );
+      })}
+      {content.slice(ideas[ideas.length - 1].end).trim() && (
+        <p className="mt-2 whitespace-pre-wrap text-sm"><AssistantText text={content.slice(ideas[ideas.length - 1].end).trim()}/></p>
+      )}
+      <AddChefIdeaDialog
+        open={idea !== null}
+        onOpenChange={open => { if (!open) setOpened(null); }}
+        ideaText={idea ? content.slice(idea.start, idea.end) : ''}
+        conversationId={conversationId}
+        slot={idea ? slotOf(idea, slots) : undefined}
+      />
+    </>
+  );
+}
+
 /**
  * Inner component that renders the chef synthesis. Extracted so it can
  * own the AddChefIdeaDialog `open` state — keeping it close to the
@@ -43,10 +96,18 @@ function splitChefSections(text: string): { db: string; offDb: string | null } {
 function ChefContent({
   content,
   conversationId,
+  metadata,
 }: {
   content: string;
   conversationId?: string;
+  metadata?: Record<string, unknown>;
 }): React.ReactElement {
+  const ideas = planHeadings(content).filter(heading => heading.is_idea);
+  if (ideas.length > 0) return <WeekPlanContent content={content} ideas={ideas} slots={weekPlanSlots(metadata)} conversationId={conversationId} />;
+  return <ChefSections content={content} conversationId={conversationId} />;
+}
+
+function ChefSections({ content, conversationId }: { content: string; conversationId?: string }): React.ReactElement {
   const { db, offDb } = splitChefSections(content);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -133,7 +194,7 @@ function MessageBubble({ msg }: { msg: AssistantMessage }) {
               section so users can convert chef suggestions into real
               library entries via RecipePolicySanitizer + RPC. */}
           {isAssistant && msg.content
-            ? <ChefContent content={msg.content} conversationId={msg.conversation_id} />
+            ? <ChefContent content={msg.content} conversationId={msg.conversation_id} metadata={msg.metadata} />
             : <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
           }
           <p

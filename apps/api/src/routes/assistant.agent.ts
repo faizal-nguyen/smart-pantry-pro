@@ -41,6 +41,7 @@ import { ContextBuilder } from '../services/assistant/ContextBuilder.js';
 import { MemoryExtractor } from '../services/assistant/MemoryExtractor.js';
 import { registerMemoryHandlers } from '../services/assistant/handlers/memory.js';
 import { CookingJournalService } from '../services/cooking/CookingJournalService.js';
+import { StockCommandError, StockCommandService } from '../services/stock/StockCommandService.js';
 import type { Database } from '../types/supabase.js';
 import { ToolHandlerRegistry, ToolHandlerNotFoundError, type ToolExecutionContext } from '../services/assistant/handlers/types.js';
 import { registerReadHandlers } from '../services/assistant/handlers/read.js';
@@ -213,13 +214,15 @@ const ConfirmRequestSchema = z.object({
   confirmation_token: z.string().min(1).max(2000),
 });
 
-// PRP-239 PR-D — body for /api/assistant/save-chef-idea. The frontend
-// dialog hands us a structured draft that the user already curated.
-// We still run RecipePolicySanitizer.run() server-side as defence in
-// depth — the LLM-parsed initial draft could leak porc/alcool tokens.
+// PRP-239 PR-D, V11-07 — body for /api/assistant/save-chef-idea. The person reviewed the recipe in
+// the dialog (prefilled from the chef's text); the server still sanitizes it (pork, alcohol) before it
+// is saved by the save_recipe stock command, atomic and idempotent on command_id.
 const ChefIdeaSaveSchema = z.object({
+  command_id: z.string().uuid(),
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
+  servings: z.number().int().min(1).max(100),
+  minutes: z.number().int().min(0).max(10080).optional(),
   instructions: z.array(z.string().min(1).max(1000)).min(1).max(50),
   ingredients: z
     .array(
@@ -230,12 +233,21 @@ const ChefIdeaSaveSchema = z.object({
         notes: z.string().max(200).optional(),
       }),
     )
-    .max(60)
-    .optional(),
+    .min(1)
+    .max(60),
   cuisine_category: z.string().max(50).optional(),
   meal_type: z.string().max(50).optional(),
   conversation_id: z.string().uuid().optional(),
+  /** The week-plan slot the idea was written for: the recipe also goes there if it is still empty. */
+  slot: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']) }).strict().optional(),
 });
+/** A chef idea carries no difficulty: « facile », which the person can change in the recipe. */
+const DEFAULT_CHEF_IDEA_DIFFICULTY = 2;
+/** The menu command of a save, derived from its command: a retry finds it again. */
+function derivedCommandId(commandId: string, step: string): string {
+  const hex = createHash('sha256').update(`${commandId}:${step}`).digest('hex').slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
 
 // ---- Error mapping --------------------------------------------------
 
@@ -676,109 +688,121 @@ export function createAssistantAgentRouter(
     }
   });
 
-  // ---- /save-chef-idea (PRP-239 PR-D) ------------------------------
-  // Persist a user-curated chef idea as a real recipe.
+  // ---- /save-chef-idea (PRP-239 PR-D, V11-07) -----------------------
+  // Persist a chef idea the person reviewed as a real recipe.
   //
   //   1. Validate body shape (Zod).
   //   2. Run the draft through RecipePolicySanitizer.run() (defence in
   //      depth — PRP V3.1 mandates every conversion from off-DB ideas
   //      goes through the sanitizer).
-  //   3. INSERT INTO public.recipes + public.recipe_ingredients via the
-  //      user-scoped Supabase client (RLS sets user_id).
-  //   4. Tag source_type='assistant_chef' + recipe_facets.quality_flags.
-  //   5. Return the new recipe_id + sanitisation report so the dialog
-  //      can surface "we replaced X with Y" to the user.
+  //   3. Save it with the save_recipe stock command, through the user's
+  //      client (RLS): recipe and ingredients in one transaction, once per
+  //      command_id, ingredients linked to known products.
+  //   4. Keep the facets the sanitizer gave it (best effort).
+  //   5. With a slot, put the recipe on the menu if the slot is still empty.
   router.post('/save-chef-idea', requestLimiter, async (req: Request, res: Response) => {
     const parsed = ChefIdeaSaveSchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 'Invalid body', 400, 'INVALID_BODY');
     if (!req.user?.id || !req.supabaseClient) return fail(res, 'Unauthorized', 401, 'UNAUTHORIZED');
 
     const body = parsed.data;
+    const userId = req.user.id;
     const client = req.supabaseClient as SupabaseClient<any, any, any>;
 
-    // Run sanitizer on the curated draft.
-    const sanitizer = new RecipePolicySanitizer();
-    const policyResult = sanitizer.run({
+    const policyResult = new RecipePolicySanitizer().run({
       name: body.title,
       description: body.description ?? null,
       instructions: body.instructions,
-      ingredients: (body.ingredients ?? []).map((i) => ({
+      ingredients: body.ingredients.map((i) => ({
         name: i.name,
         quantity: i.quantity ?? null,
         unit: i.unit ?? null,
         notes: i.notes ?? null,
       })),
     });
-
     const sanitized = policyResult.sanitized;
     const instructionsText = (sanitized.instructions as string[])
       .map((step, i) => `${i + 1}. ${step}`)
       .join('\n');
+    const commands = new StockCommandService(client);
 
+    let recipeId: string;
     try {
-      const { data: recipeRow, error: insertErr } = await client
-        .from('recipes')
-        .insert({
-          user_id: req.user.id,
-          name: sanitized.name,
-          description: sanitized.description ?? null,
-          instructions: instructionsText,
-          source_type: 'assistant_chef',
-          source_url: null,
-          image_url: null,
-          cuisine_category: body.cuisine_category ?? null,
-          meal_type: body.meal_type ?? null,
-          tags: [],
-          recipe_facets: {
-            protein_families: [],
-            protein_cuts: [],
-            dietary_flags: ['sans_porcin', 'sans_alcool'],
-            quality_flags: [
-              ...(policyResult.qualityFlags ?? []),
-              'assistant_chef_origin',
-            ],
-            generated_at: new Date().toISOString(),
-            generated_by: 'prp-239-prd',
+      const saved = await commands.execute(userId, {
+        command_id: body.command_id,
+        command_type: 'save_recipe',
+        payload_version: 1,
+        payload: {
+          recipe: {
+            name: sanitized.name,
+            description: sanitized.description ?? null,
+            instructions: instructionsText,
+            cuisine_category: body.cuisine_category ?? null,
+            meal_type: body.meal_type ?? null,
+            prep_time: body.minutes ?? 0,
+            cook_time: 0,
+            servings: body.servings,
+            difficulty: DEFAULT_CHEF_IDEA_DIFFICULTY,
+            tags: [],
+            source_type: 'assistant_chef',
           },
-        })
-        .select('id')
-        .single();
-      if (insertErr) throw insertErr;
-      const recipeId = recipeRow?.id as string;
-
-      const ingredientRows = sanitized.ingredients.map((ing, idx) => ({
-        recipe_id: recipeId,
-        ingredient_name: ing.name,
-        quantity: ing.quantity ?? null,
-        unit: ing.unit ?? null,
-        is_essential: ing.isEssential ?? true,
-        order_index: idx + 1,
-        notes: ing.notes ?? null,
-      }));
-      if (ingredientRows.length > 0) {
-        const { error: ingErr } = await client
-          .from('recipe_ingredients')
-          .insert(ingredientRows);
-        if (ingErr) {
-          // Best-effort rollback so we don't leave an orphan recipe.
-          await client.from('recipes').delete().eq('id', recipeId);
-          throw ingErr;
-        }
-      }
-
-      return ok(res, {
-        recipe_id: recipeId,
-        sanitization: {
-          changes: policyResult.changes,
-          quality_flags: policyResult.qualityFlags,
-          violations_remaining: policyResult.violationsRemaining,
+          ingredients: sanitized.ingredients.map((ing) => ({
+            ingredient_name: ing.name,
+            // save_recipe keeps a positive amount or none.
+            quantity: ing.quantity && ing.quantity > 0 ? ing.quantity : null,
+            unit: ing.unit ?? null,
+            is_essential: ing.isEssential ?? true,
+            notes: ing.notes ?? null,
+          })),
         },
-      }, 'OK', 'CHEF_IDEA_SAVED');
+      });
+      if (!saved.recipe_id) throw new Error('save_recipe returned no recipe');
+      recipeId = saved.recipe_id;
     } catch (err) {
-      console.error('[assistant.save-chef-idea] error:', err instanceof Error ? err.name : 'AssistantError');
-      const message = err instanceof Error ? err.message : 'Save failed';
-      return fail(res, message, 500, 'CHEF_IDEA_SAVE_FAILED');
+      console.error('[assistant.save-chef-idea] save failed:', err instanceof Error ? err.name : 'AssistantError');
+      if (err instanceof StockCommandError) return fail(res, err.message, err.status, err.code);
+      return fail(res, 'Impossible d’enregistrer cette recette. Réessaie dans un instant.', 500, 'CHEF_IDEA_SAVE_FAILED');
     }
+
+    const { error: facetsError } = await client.from('recipes').update({
+      recipe_facets: {
+        protein_families: [],
+        protein_cuts: [],
+        dietary_flags: ['sans_porcin', 'sans_alcool'],
+        quality_flags: [...(policyResult.qualityFlags ?? []), 'assistant_chef_origin'],
+        generated_at: new Date().toISOString(),
+        generated_by: 'prp-239-prd',
+      },
+    }).eq('id', recipeId);
+    if (facetsError) console.error('[assistant.save-chef-idea] facets not written:', facetsError.code ?? 'unknown');
+
+    let menu: 'planned' | 'slot_taken' | 'failed' | undefined;
+    if (body.slot) {
+      try {
+        await commands.execute(userId, {
+          command_id: derivedCommandId(body.command_id, 'menu'),
+          command_type: 'update_menu',
+          payload_version: 1,
+          payload: { operations: [{ op: 'set', date: body.slot.date, meal_type: body.slot.meal_type,
+            recipe: { id: recipeId, source: 'recipes' }, servings: body.servings, expected_version: null }] },
+        });
+        menu = 'planned';
+      } catch (err) {
+        // The recipe stays saved: only the menu is refused (a meal took the slot since).
+        menu = err instanceof StockCommandError && err.code === 'MENU_CHANGED' ? 'slot_taken' : 'failed';
+        if (menu === 'failed') console.error('[assistant.save-chef-idea] menu not written:', err instanceof StockCommandError ? err.code : 'unknown');
+      }
+    }
+
+    return ok(res, {
+      recipe_id: recipeId,
+      ...(menu ? { menu } : {}),
+      sanitization: {
+        changes: policyResult.changes,
+        quality_flags: policyResult.qualityFlags,
+        violations_remaining: policyResult.violationsRemaining,
+      },
+    }, 'OK', 'CHEF_IDEA_SAVED');
   });
 
   // ---- /actions/execute --------------------------------------------

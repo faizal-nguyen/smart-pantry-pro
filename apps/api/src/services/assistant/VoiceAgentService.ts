@@ -1224,6 +1224,9 @@ export class VoiceAgentService {
         if (recipeProposals) {
           messageMetadata.recipe_proposals = recipeProposals;
         }
+        // PRP V11-07: the slots of a written week plan, which date its ideas when the app offers to save them.
+        const weekSlots = weekPlanned ? weekPlanSlotsOf(executed) : [];
+        if (weekSlots.length) messageMetadata.week_plan_slots = weekSlots;
         await this.memoryService.recordMessage(conversationId, input.userId, {
           id: memoryCommandId(input.userId + ':' + conversationId + ':' + input.clientRequestId + ':assistant'),
           role: 'assistant',
@@ -1642,6 +1645,12 @@ function todayContext(now: Date): string {
 const MODEL_RESULT_CHARS = 6000;
 /** The server reads of a week plan (PRP V11-07 E1). */
 const WEEK_PLAN_TOOLS = ['read_inventory', 'read_shopping_list', 'propose_week_plan'];
+/** The proposed slots of a week plan (lunch and dinner only): date and meal, nothing the model wrote. */
+function weekPlanSlotsOf(executed: ExecutedActionDescriptor[]): Array<{ date: string; meal_type: 'lunch' | 'dinner' }> {
+  const result = executed.find(action => action.tool === 'propose_week_plan')?.result as { weeks?: Array<{ slots?: Array<{ date?: unknown; meal_type?: unknown }> }> } | undefined;
+  return (result?.weeks ?? []).flatMap(week => week.slots ?? []).flatMap(slot =>
+    typeof slot.date === 'string' && (slot.meal_type === 'lunch' || slot.meal_type === 'dinner') ? [{ date: slot.date, meal_type: slot.meal_type }] : []);
+}
 /** A week plan is long to read: its menu action can be confirmed for 30 minutes, the life of its proposal. */
 const WEEK_PLAN_CONFIRMATION_MS = 30 * 60_000;
 /** Less than this left on a proposal: too short to read the plan and confirm. */

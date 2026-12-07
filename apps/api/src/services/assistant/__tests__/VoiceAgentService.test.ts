@@ -2077,4 +2077,21 @@ describe('a week plan goes on the menu once confirmed (PRP V11-07 E1b)', () => {
     expect(apply.execute).toHaveBeenCalledWith(expect.objectContaining({ commandId: planned.actions_pending[0].action_id }), week);
     expect(confirmed.actions_executed.map(action => action.tool)).toEqual(['_apply_week_plan']);
   });
+  it('saves the slots of the plan with the reply, so the app can date each idea it offers to save', async () => {
+    const ai: AICompletionClient = { complete: async request => ({ content: '**Mercredi soir — Curry (idée hors bibliothèque)**', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 } }) };
+    const memory = new StubMemoryService();
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('luna'), memoryService: memory, handlers: {
+      read_inventory: { execute: async () => ({ result: { complete: true, items: [] } }) },
+      read_shopping_list: { execute: async () => ({ result: { items: [] } }) },
+      propose_week_plan: { execute: async () => ({ result: { weeks: [{ proposal_id: 'p', week_start: '2026-12-07', expires_at: week.proposal.expires_at,
+        slots: [{ date: '2026-12-09', meal_type: 'lunch', status: 'proposed' }, { date: '2026-12-09', meal_type: 'dinner', status: 'empty' }] }],
+        already_planned: [], passed: [], unavailable: [], apply: [] } }) },
+    } });
+
+    await service.handleRequest({ userId: USER, clientRequestId: '33333333-3333-4333-8333-333333333333', source: 'text',
+      text: 'Fais-moi le menu pour mercredi midi, mercredi soir et jeudi soir' }, makeCtx());
+
+    expect(memory.messages.find(message => message.role === 'assistant')!.metadata.week_plan_slots)
+      .toEqual([{ date: '2026-12-09', meal_type: 'lunch' }, { date: '2026-12-09', meal_type: 'dinner' }]);
+  });
 });
