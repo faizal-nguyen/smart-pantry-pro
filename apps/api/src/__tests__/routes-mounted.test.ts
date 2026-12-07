@@ -87,6 +87,8 @@ const AUTH_ONLY_ROUTES: Probe[] = [
   { method: 'post', path: '/api/social/instagram/thumbnail' },
   // V11-06 E6a: client crash reports are accepted from signed-in users only.
   { method: 'post', path: '/api/v1/client-errors' },
+  // V11-03 E1: the recipe library read, behind the session.
+  { method: 'post', path: '/api/v1/recommendations/library' },
 ];
 
 const ALL_ROUTES = [

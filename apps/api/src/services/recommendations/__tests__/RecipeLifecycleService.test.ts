@@ -53,3 +53,11 @@ test('a catalogue recipe can be queued without being saved, and reads back on it
  expect((await service.read()).recipes).toEqual([expect.objectContaining({recipe:catalogue,queued_at:expect.any(String)})]);
  expect(new Set(f.visited)).not.toContain('user_recipes');
 });
+test('V11-03 E1: the library state can skip the profile constraints of the whole library',async()=>{
+ const constraints=jest.spyOn(RecommendationEngine.prototype,'libraryConstraintsForUser').mockResolvedValue([{recipe,status:'compatible'}]);
+ const service=new RecipeLifecycleService(fixture().client,OWNER,()=>new Date('2026-11-14T12:00:00Z'));
+ await expect(service.read({eligibility:false})).resolves.toMatchObject({eligibility:[],eligibility_included:false});
+ expect(constraints).not.toHaveBeenCalled();
+ await expect(service.read()).resolves.toMatchObject({eligibility:[{recipe,status:'compatible'}],eligibility_included:true});
+ expect(constraints).toHaveBeenCalledTimes(1);
+});

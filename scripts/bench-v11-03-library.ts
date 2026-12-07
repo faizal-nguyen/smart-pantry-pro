@@ -1,4 +1,5 @@
 // V11-03 E0, part 3: local computation bench of the recipe library, on fictitious, deterministic data.
+// V11-03 E1 adds « E1 réel »: the shared cards, filters, order and page that the server computes per request.
 // What a server read of the whole library (D1) would cost per request: shared search on title,
 // ingredients and tags, facets computed at read time, the engine's constraints and availability,
 // sorting, and the size of one page of cards. No database, no network, no real data.
@@ -9,7 +10,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { gzipSync } from 'node:zlib';
-import { emptyNutritionProfile, recipeDurationMinutes, recipeSearchWords, recipeWordMatches, type NutritionProfile } from '@smart/shared';
+import {
+  emptyNutritionProfile, recipeDurationMinutes, recipeLibraryCards, recipeSearchWords, recipeWordMatches, RecipeLibraryQuerySchema, selectRecipeLibraryPage,
+  type LibraryCatalogRow, type LibraryRecipeRow, type LibraryRecipeTableRow, type NutritionProfile, type RecipeLibraryRows,
+} from '@smart/shared';
 import { evaluateAvailability, evaluateConstraints, UNCLEAR_REASONS, type IngredientProduct, type QualifiedLot } from '../apps/api/src/services/recommendations/PersonalizationScoring.js';
 import { evaluateRecipe } from '../apps/api/src/services/recommendations/RecipeEvaluation.js';
 import { extractRecipeFacets } from '../apps/api/src/services/recipes/RecipeFacetExtractor.js';
@@ -153,6 +157,29 @@ function passE3(recipes: RecipeWithIngredients[], lots: QualifiedLot[], products
   return rows.sort((a, b) => stockRank(a.availability) - stockRank(b.availability) || byTitle(a.recipe, b.recipe)).slice(0, size).map(row => card(row.recipe, row.availability, row.constraint));
 }
 
+// V11-03 E1, « E1 réel »: the rows the server reads, then the shared cards, filters, order and page of one request.
+function libraryRows(recipes: RecipeWithIngredients[]): RecipeLibraryRows {
+  const json = (recipe: RecipeWithIngredients) => (recipe.recipe_ingredients ?? []).map(i => ({ name: i.ingredient_name, amount: i.quantity == null ? undefined : String(i.quantity), unit: i.unit ?? undefined }));
+  const catalog = (recipe: RecipeWithIngredients, catalogId = recipe.id): LibraryCatalogRow => ({ id: catalogId, title: recipe.name, photo_url: recipe.image_url ?? null,
+    prep_time: recipe.prep_time ?? null, cook_time: recipe.cook_time ?? null, rest_time: null, servings: recipe.servings ?? null, tags: recipe.tags ?? [],
+    ingredients_json: json(recipe), created_at: recipe.created_at ?? NOW.toISOString(), updated_at: recipe.created_at ?? NOW.toISOString() });
+  const rows: RecipeLibraryRows = { recipes: [], userRecipes: [], catalog: [] };
+  for (const recipe of recipes) {
+    const at = recipe.created_at ?? NOW.toISOString();
+    if (recipe.source === 'recipes') rows.recipes.push({ id: recipe.id, user_id: PROFILE.user_id, name: recipe.name, image_url: recipe.image_url ?? null, prep_time: recipe.prep_time ?? null,
+      cook_time: recipe.cook_time ?? null, rest_time: null, servings: recipe.servings ?? null, cuisine_category: recipe.cuisine_category ?? null, tags: recipe.tags ?? [],
+      created_at: at, updated_at: at, recipe_ingredients: (recipe.recipe_ingredients ?? []).map(i => ({ ingredient_name: i.ingredient_name, inventory_product_id: i.inventory_product_id ?? null })) } satisfies LibraryRecipeTableRow);
+    // Saved copies point to a catalogue recipe outside the read catalogue: nothing to deduplicate, every card kept.
+    else if (recipe.source === 'user_recipes') rows.userRecipes.push({ id: recipe.id, user_id: PROFILE.user_id, is_from_catalog: true, catalog_recipe: catalog(recipe, id(0x50000000, rows.userRecipes.length + 1)),
+      custom_title: null, custom_ingredients_json: null, custom_photo_url: null, personal_tags: [], personal_rating: null, custom_modifications: null, created_at: at, updated_at: at } satisfies LibraryRecipeRow);
+    else rows.catalog.push(catalog(recipe));
+  }
+  return rows;
+}
+const libraryQuery = (q?: string) => RecipeLibraryQuerySchema.parse(q ? { q } : {});
+const libraryPage = (rows: RecipeLibraryRows, q?: string) =>
+  selectRecipeLibraryPage(recipeLibraryCards(PROFILE.user_id, rows), libraryQuery(q), { owner: PROFILE.user_id, favorites: [], now: NOW });
+
 const percentile = (values: number[], p: number) => { const s = [...values].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]; };
 // Below 20 runs a 95th percentile is only the slowest run: it is then left out and max says it.
 const stats = (values: number[], digits = 2) => ({ p50: +percentile(values, 50).toFixed(digits),
@@ -183,6 +210,7 @@ for (const lotCount of LOT_COUNTS) for (const size of SIZES) {
   const rand = prng(size * 1000 + lotCount), recipes = makeRecipes(size, rand), lots = makeLots(lotCount, rand), products = makeProducts(rand);
   const ctx = { profile: PROFILE, settings: PROFILE.settings, legacyServerPresent: false, lots, products, servings: null, stockVersion: 'bench', now: NOW };
   const sample = recipes.slice(0, Math.min(recipes.length, 500));
+  const rows = libraryRows(recipes);
   const pages = Object.fromEntries(PAGE_SIZES.map(n => { const json = JSON.stringify({ items: passE3(recipes, lots, products, n), total: recipes.length, next_cursor: 'x'.repeat(64) });
     // The fingerprint proves that two runs on different code return the same page.
     return [n, { raw_bytes: Buffer.byteLength(json), gzip_bytes: gzipSync(json).length, sha256: createHash('sha256').update(json).digest('hex').slice(0, 16) }]; }));
@@ -200,9 +228,12 @@ for (const lotCount of LOT_COUNTS) for (const size of SIZES) {
     pass_e3_ms: stats(repeat(() => passE3(recipes, lots, products, 24))),
     page_bytes: pages,
     e1_pages_sha256: createHash('sha256').update(JSON.stringify(QUERIES.map(q => passE1(recipes, products, q)))).digest('hex').slice(0, 16),
+    library_open_ms: stats(repeat(() => libraryPage(rows))),
+    library_search_ms: stats(repeat(i => libraryPage(rows, QUERIES[i % QUERIES.length]))),
+    library_pages_sha256: createHash('sha256').update(JSON.stringify(QUERIES.map(q => { const page = libraryPage(rows, q); return { ...page, calculated_at: null }; }))).digest('hex').slice(0, 16),
   };
   cases.push(result);
-  console.log(`${String(size).padStart(5)} recettes, ${lotCount} lots : médianes recherche ${result.search_ms.p50} ms, E1 ${result.pass_e1_ms.p50} ms, E3 ${result.pass_e3_ms.p50} ms (plus lent ${result.pass_e3_ms.max} ms), page 24 ${pages[24].raw_bytes} o (${pages[24].gzip_bytes} o compressée)`);
+  console.log(`${String(size).padStart(5)} recettes, ${lotCount} lots : médianes recherche ${result.search_ms.p50} ms, E1 ${result.pass_e1_ms.p50} ms, E3 ${result.pass_e3_ms.p50} ms (plus lent ${result.pass_e3_ms.max} ms), lecture E1 ${result.library_open_ms.p50} ms, recherche E1 ${result.library_search_ms.p50} ms (95e centile ${result.library_search_ms.p95 ?? '—'}), page 24 ${pages[24].raw_bytes} o (${pages[24].gzip_bytes} o compressée)`);
 }
 mkdirSync('output/v11-03', { recursive: true });
 writeFileSync(REPORT, JSON.stringify({ query: 'bench-v11-03-library', environment: 'local, fictif', label: LABEL ?? null, quick: QUICK, generated_at: new Date().toISOString(),

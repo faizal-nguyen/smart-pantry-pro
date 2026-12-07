@@ -1,4 +1,4 @@
-import { RecipeLifecycleCommandSchema,RecipeLifecycleWriteSchema,foldRecipeLifecycle,type RecipeLifecycleEvent,type RecipeLifecycleCommand } from '@smart/shared';
+import { RecipeLifecycleCommandSchema,RecipeLifecycleWriteSchema,foldRecipeLifecycle,type RecipeLifecycleEvent,type RecipeLifecycleCommand,type RecipeLifecycleSnapshot } from '@smart/shared';
 import { isDeepStrictEqual } from 'node:util';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RecommendationEngine } from './RecommendationEngine.js';
@@ -21,11 +21,12 @@ export class RecipeLifecycleService {
     // Never claim that an incomplete queue or cooking history is empty.
     throw new ProfileError('LIBRARY_HISTORY_TOO_LARGE',503);
   }
-  async read(){
+  /** `eligibility: false` skips the profile constraints of the whole library: only « Pour toi » uses them (V11-03 E1). */
+  async read({eligibility:withEligibility=true}:{eligibility?:boolean}={}):Promise<RecipeLifecycleSnapshot>{
     const [rows,history,eligibility]=await Promise.all([
       this.pages<InteractionRow>('recipe_interactions','id,recipe_reference,metadata,created_at',q=>q.contains('metadata',{library_lifecycle:true})),
       this.pages<JournalRow>('cooking_journal_entries','id,recipe_id,cooked_at,adjustments',q=>q.is('voided_at',null)),
-      new RecommendationEngine().libraryConstraintsForUser({userId:this.owner,userClient:this.client}),
+      withEligibility?new RecommendationEngine().libraryConstraintsForUser({userId:this.owner,userClient:this.client}):Promise.resolve([]),
     ]);
     const events:RecipeLifecycleEvent[]=[];
     for(const row of rows){
@@ -36,7 +37,7 @@ export class RecipeLifecycleService {
       const parsed=RecipeLifecycleCommandSchema.safeParse({id:row.id,recipe:row.adjustments?.recipe_reference??{id:row.recipe_id,source:'recipes'},action:'cooked'});
       if(parsed.success&&Number.isFinite(Date.parse(row.cooked_at)))events.push({...parsed.data,at:new Date(row.cooked_at).toISOString()});
     }
-    return {...foldRecipeLifecycle(events),eligibility};
+    return {...foldRecipeLifecycle(events),eligibility,eligibility_included:withEligibility};
   }
   async write(input:unknown){
     const {commands}=RecipeLifecycleWriteSchema.parse(input);
