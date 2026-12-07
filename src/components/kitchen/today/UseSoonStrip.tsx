@@ -1,6 +1,6 @@
 import { LoadingSkeleton } from '@/components/ui/skeleton';
 import { Link } from 'react-router-dom';
-import { Leaf, Milk, Package } from 'lucide-react';
+import { ChevronRight, Leaf, Milk, Package } from 'lucide-react';
 import { APP_LOCALE, calendarDaysUntil, pantryDateLabel } from '@smart/shared';
 import type { InventoryItem } from '@/hooks/useInventory';
 
@@ -19,6 +19,7 @@ export default function UseSoonStrip({ inventory, loading, failed, now }: { inve
       return <li key={item.id}><Link className="kitchen-stock-item" to={`/pantry/inventory?product=${item.id}`}>
         <span className="kitchen-stock-symbol"><StockIcon aria-hidden="true" strokeWidth={1.25} />{photo && /^(https?:\/\/|\/(?!\/))/.test(photo) && <img key={photo} src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true; }} />}</span>
         <span><span className="font-medium">{item.product?.name ?? 'Produit à vérifier'}</span><span className="kitchen-stock-separator"> · </span><span className={days < 0 ? 'text-destructive' : ''}>{label}</span><span className="sr-only"> · {item.quantity} {item.unit ?? item.product?.unit_type} · {pantryDateLabel(item.expiry_date, now)}</span></span>
+        <ChevronRight className="kitchen-stock-chevron" aria-hidden="true" />
       </Link></li>;
     })}</ul> : <p className="text-sm text-muted-foreground">{failed ? 'Dates non disponibles pour le moment.' : 'Aucune date proche renseignée.'}</p>}
   </section>;

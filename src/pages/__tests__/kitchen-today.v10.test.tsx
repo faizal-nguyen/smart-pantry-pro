@@ -224,12 +224,11 @@ describe('home: the planned meal of today', () => {
     renderHome();
     const card = tonight();
     expect(card).toHaveAccessibleName('Ton repas de ce soir');
-    expect(within(card).getByText('Prévu ce soir')).toBeInTheDocument();
+    expect(within(card).getByText('Prévu dans tes menus · 25 min · 4 personnes')).toBeInTheDocument(); // after its name, no label above it
     const href = `/kitchen/recipes/${RECIPE}?source=recipes&servings=4&meal=dinner`;
     expect(within(card).getByRole('link', { name: 'Couscous de légumes' })).toHaveAttribute('href', href);
     expect(within(card).getByRole('link', { name: 'Voir la recette de ce soir' })).toHaveAttribute('href', href);
     expect(within(card).getByRole('link', { name: 'Voir Couscous de légumes' })).toHaveAttribute('href', href);
-    expect(within(card).getByText('25 min · 4 personnes')).toBeInTheDocument();
     expect(detailsCalls[0]).toEqual({ id: RECIPE, source: 'recipes' });
     expect(detailsOwners[0]).toBe(OWNER); // read by the same authorised reader as the recipe page, for this account
     expect(new Set(menuWeeks)).toEqual(new Set(['2026-11-23'])); // the Paris week, read once for the whole home
@@ -310,7 +309,6 @@ describe('home: the planned meal of today', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Régler sur midi' }));
     const card = tonight();
     expect(card).toHaveAccessibleName('Ton repas de ce midi');
-    expect(within(card).getByText('Prévu ce midi')).toBeInTheDocument();
     expect(within(card).getByRole('heading', { name: /Salade de lentilles/ })).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Voir la recette de ce midi' })).toBeInTheDocument();
   });
@@ -322,7 +320,7 @@ describe('home: the planned meal of today', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Régler sur la pause' }));
     const card = tonight();
     expect(card).toHaveAccessibleName('Ta pause');
-    expect(within(card).getByText('Prévu pour la pause')).toBeInTheDocument();
+    expect(within(card).getByText(/^Prévu dans tes menus · /)).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Voir la recette de la pause' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/de pour la pause/);
   });
