@@ -79,7 +79,7 @@ export default function RecipeMobileActionBar({
             <>
               <span>Manquants</span>
               {missingCount && missingCount > 0 ? (
-                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-semibold rounded-full min-w-5 h-5 flex items-center justify-center px-1">
+                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[11px] font-semibold tabular-nums rounded-full min-w-5 h-5 flex items-center justify-center px-1">
                   {missingCount}
                 </span>
               ) : null}

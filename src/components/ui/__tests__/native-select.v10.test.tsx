@@ -20,8 +20,9 @@ describe('NativeSelect', () => {
     expect(screen.getByRole('combobox', { name: 'Repas' })).toHaveValue('Déjeuner');
   });
 
-  test('uses 16 px text on the phone, so Safari does not zoom in', () => {
+  test('uses 16 px text on the phone, so Safari does not zoom in, and grows with the iOS text size', () => {
     render(<NativeSelect aria-label="Catégorie"><option>Fruits</option></NativeSelect>);
-    expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveClass('text-base', 'md:text-sm', 'h-11');
+    // Typeset 2026-12-07: 44 px at the default size, taller once the text base grows (index.css).
+    expect(screen.getByRole('combobox', { name: 'Catégorie' })).toHaveClass('text-base', 'md:text-sm', 'h-[max(2.75rem,calc(var(--type-base)*1.5+1rem))]');
   });
 });
