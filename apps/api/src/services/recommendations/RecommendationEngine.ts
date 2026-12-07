@@ -11,6 +11,7 @@ import { evaluateConstraints,namesIngredient,qualifyLots,evaluateAvailability,sc
 import { evaluateRecipe } from './RecipeEvaluation.js';
 import { requestConstraints,resolveExclusions } from './RequestConstraints.js';
 import { scoreMemoryTaste } from './MemoryTasteScoring.js';
+import { dailyPickKey,selectDailyPick } from './DailyPick.js';
 import { sameMemoryPolicy } from '../assistant/MemoryPolicy.js';
 import type { RecommendationContext,RecommendationResult,RecipeWithIngredients,RecommendedRecipeView,RecommendationScoreParts } from './types.js';
 
@@ -222,12 +223,16 @@ export class RecommendationEngine {
     const goalRank=(view:RecommendedRecipeView)=>view.goal_evidence?.status==='documented' ? 2 : view.goal_evidence?.status==='not_met' ? 1 : 0;
     // Home fix 2026-12-06: only a day before today counts (Paris calendar), the latest of them. Shown
     // today, the meal of the day keeps its rank until midnight instead of changing after one glance.
+    // Days since that exposure, by `source:id`, read once (2026-12-07): the recipe of the day uses them too.
+    const lastShown=new Map<string,number>();
+    for (const item of interactions ?? []) {
+      if (item.metadata?.library_lifecycle!==true || item.metadata.action!=='shown' || !item.recipe_reference) continue;
+      const ago=-(calendarDaysUntil(item.created_at,now) ?? 0),key=dailyPickKey({ reference:item.recipe_reference });
+      if (ago>0 && ago<(lastShown.get(key) ?? Number.POSITIVE_INFINITY)) lastShown.set(key,ago);
+    }
     const rotationPenalty=(view:RecommendedRecipeView)=>{
-      const days=(interactions??[]).filter(i=>i.metadata?.library_lifecycle===true&&i.metadata.action==='shown'&&i.recipe_reference?.id===view.id&&i.recipe_reference.source===view.reference.source)
-        .map(i=>-(calendarDaysUntil(i.created_at,now) ?? 0)).filter(ago=>ago>0);
-      if(!days.length)return 0;
-      const ago=Math.min(...days);
-      return ago<2?15:ago<7?7:0;
+      const ago=lastShown.get(dailyPickKey(view));
+      return ago===undefined ? 0 : ago<2 ? 15 : ago<7 ? 7 : 0;
     };
     for(const bucket of [cookable,almost,verify,excluded,recent])for(const view of bucket){
       const penalty=rotationPenalty(view);
@@ -239,8 +244,17 @@ export class RecommendationEngine {
         ? (a.goal_evidence.value! - b.goal_evidence.value!) : 0) || b.score_total-a.score_total || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
     for (const bucket of [cookable,almost,verify,excluded,recent]) bucket.sort(sort);
     const selected=new Set([...cookable,...almost].sort(sort).slice(0,limit).map(recipe=>`${recipe.reference.source}:${recipe.id}`));
+    // Home fix 2026-12-07: the recipe of the day, among every dish cookable for this meal when there are two or
+    // more (a dessert, a sauce or a breakfast labelled as such stays out of a main meal), else among the best ideas.
+    const dailyPick=()=>{
+      const wanted=mealGroup(input.mealType) ?? 'main';
+      const meals=cookable.filter(view=>{ const group=mealGroup(view.meal_type) ?? (view.tags ?? []).map(mealGroup).find(Boolean);return !group || group===wanted; });
+      const pool=meals.length>=2 ? meals : [...cookable,...almost].filter(view=>selected.has(dailyPickKey(view)));
+      return selectDailyPick(pool,{ date:calendarDate(now) ?? '',owner:ctx.userId,lastShown,keep:input.dailyPick?.keep });
+    };
     const result:RecommendationResult={ cookable_now:cookable.filter(recipe=>selected.has(`${recipe.reference.source}:${recipe.id}`)),almost_cookable:almost.filter(recipe=>selected.has(`${recipe.reference.source}:${recipe.id}`)),recent_suggestions:input.includeRecentFallback===false ? [] : recent.slice(0,limit).map(recipe=>({ ...recipe,description:recipe.description ?? null,servings:recipe.servings ?? null,cuisine_category:recipe.cuisine_category ?? null,meal_type:recipe.meal_type ?? null,tags:recipe.tags ?? null })),
-      verify_suggestions:verify.slice(0,limit),excluded_suggestions:excluded.slice(0,limit),total_user_recipes:recipes.length,pipeline_version:3,profile_version:profile.version,memory_revision:memoryPolicy?.revision,calculated_at:now.toISOString(),has_constraints:settings.allergies.length+settings.diets.length+settings.excludedIngredients.length>0,...requestView };
+      verify_suggestions:verify.slice(0,limit),excluded_suggestions:excluded.slice(0,limit),total_user_recipes:recipes.length,pipeline_version:3,profile_version:profile.version,memory_revision:memoryPolicy?.revision,calculated_at:now.toISOString(),has_constraints:settings.allergies.length+settings.diets.length+settings.excludedIngredients.length>0,...requestView,
+      ...(input.dailyPick ? { daily_pick:dailyPick() } : {}) };
     if (ctx.memoryService && !sameMemoryPolicy(memoryPolicy, await ctx.memoryService.readPolicySafe(ctx.userId)))
       return this.suggestForUser({ ...ctx, memoryService: undefined }, input);
     // No sensitive input or raw conversation goes into ordinary recommendation events.

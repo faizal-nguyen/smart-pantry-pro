@@ -153,6 +153,8 @@ export interface RecommendationResult {
   has_constraints?:boolean;
   /** Exclusions and diets of the current request that were applied; absent when none. */
   request_constraints?:{ exclude_ingredients:string[];diets:string[] };
+  /** Home fix 2026-12-07: the recipe of the day, only when the request asks for it (`dailyPick`); null: none. */
+  daily_pick?:RecommendedRecipeView|null;
 }
 
 // ---- Engine inputs (loaded by orchestrator) -------------------------

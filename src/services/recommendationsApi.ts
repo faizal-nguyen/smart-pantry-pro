@@ -18,6 +18,8 @@ export interface RecommendationResultView {
   cookable_now:RecommendedRecipeView[];almost_cookable:RecommendedRecipeView[];
   recent_suggestions:RecommendedRecipeView[];verify_suggestions:RecommendedRecipeView[];excluded_suggestions:RecommendedRecipeView[];
   total_user_recipes:number;event_id?:string;pipeline_version:3;profile_version:number;calculated_at:string;has_constraints:boolean;
+  /** The recipe of the day, when asked for (`dailyPick`); null: none. */
+  daily_pick?:RecommendedRecipeView|null;
 }
 export async function postRecommendationSuggest(input:SuggestRecommendationsInput={},owner?:string):Promise<RecommendationResultView> {
   const result=await apiPost<RecommendationResultView>('/v1/recommendations/suggest',input,{ expectedUserId:owner });

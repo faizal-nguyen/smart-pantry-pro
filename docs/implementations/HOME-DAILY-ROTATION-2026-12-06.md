@@ -3,6 +3,7 @@
 > Date : 6 décembre 2026.
 > Correctif hors PRP, deuxième des trois lots ouverts par les tests sur téléphone du 6 décembre 2026 (stock, accueil, « À cuisiner bientôt »).
 > Règles communes (PRP-236) : tests d'abord ; pas de migration.
+> **Mise à jour du 7 décembre 2026** : le tirage de la vedette (§ 2.2) est remplacé. Le serveur la choisit désormais parmi toutes les recettes faisables, voir [HOME-DAILY-ROTATION-ALL-COOKABLE-2026-12-07](HOME-DAILY-ROTATION-ALL-COOKABLE-2026-12-07.md).
 
 ## 1. Décisions
 

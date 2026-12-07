@@ -602,3 +602,93 @@ describe('RecommendationEngine — excludeRecipeIds', () => {
     expect(proposed(result)).toEqual(next);
   });
 });
+
+// Home fix 2026-12-07 (« on doit même être sur l'ensemble des recettes ») : the recipe of the day is no longer
+// drawn among the three best ideas only. Every dish cookable for this meal takes its turn, the one shown least
+// recently before today first, on every device; it stays the same all day.
+describe('RecommendationEngine — the recipe of the day', () => {
+  const at = (day: number) => new Date(NOW.getTime() + day * 86_400_000);
+  // 11:00 in Paris on that day: before the 12:00 Paris of `at(day)`, so it is a « today » exposure there.
+  const shownAt = (id: string, day: number) => shownOn(id, new Date(at(day).getTime() - 3_600_000).toISOString());
+  const dish = (id: string, mealType: string | null = 'dinner') => makeRecipe({ id, name: `Plat ${id}`, mealType, ings: [{ pid: 'p', name: 'Riz' }] });
+  const dishes = ['a', 'b', 'c', 'd', 'e'].map(id => dish(id));
+  // Tomatoes dated within the week: Rasam has the best score every day, as on the iPhone.
+  const rasam = makeRecipe({ id: 'rasam', name: 'Rasam', mealType: 'dinner', ings: [{ pid: 't', name: 'Tomate' }] });
+  const stock = [makeInvRow('p', 1000), { ...makeInvRow('t', 1000, isoPlusDays(7)), products: { name: 'Tomate' } }];
+  const suggest = async (day: number, { recipes = [rasam, ...dishes], interactions = [] as unknown[], input = {} as Partial<RecommendationContext> } = {}) =>
+    new RecommendationEngine().suggestForUser(
+      { userId: USER, userClient: makeClient({ recipes, inventory: stock, interactions }) as unknown as SupabaseClient, now: at(day) },
+      { goal: 'tonight', mealType: 'dinner', limitPerBucket: 3, dailyPick: {}, ...input },
+    );
+  /** One pick a day, each shown that day, as the home records it. */
+  const rotate = async (days: number, options: Parameters<typeof suggest>[1] = {}) => {
+    const seen: string[] = [];
+    let interactions = [...(options.interactions ?? [])];
+    for (let day = 0; day < days; day++) {
+      const id = (await suggest(day, { ...options, interactions })).daily_pick!.id;
+      seen.push(id);
+      interactions = [...interactions, shownAt(id, day)];
+    }
+    return { seen, interactions };
+  };
+
+  test('every cookable dish takes its turn, the best score included, before one comes back', async () => {
+    expect((await suggest(0)).cookable_now.map(r => r.id)[0]).toBe('rasam');
+    const { seen, interactions } = await rotate(6);
+    expect(new Set(seen)).toEqual(new Set(['rasam', 'a', 'b', 'c', 'd', 'e']));
+    // Day 7: the dish shown longest ago comes back.
+    expect((await suggest(6, { interactions })).daily_pick!.id).toBe(seen[0]);
+  });
+
+  test('shown yesterday, it gives way, even with the best score', async () => {
+    const pick = await suggest(1, { interactions: [shownAt('rasam', 0)], input: { limitPerBucket: 20 } });
+    expect(pick.cookable_now.map(r => r.id)).toContain('rasam');
+    expect(pick.daily_pick!.id).not.toBe('rasam');
+  });
+
+  test('the same all day: shown today, it stays; a dish cookable later in the day does not replace the one kept', async () => {
+    const morning = (await suggest(0)).daily_pick!;
+    expect((await suggest(0, { interactions: [shownAt(morning.id, 0)] })).daily_pick!.id).toBe(morning.id);
+    // Day 7, every dish shown before: a dish never shown, cookable after shopping, would take the place.
+    const { interactions } = await rotate(6);
+    const seventh = (await suggest(6, { interactions })).daily_pick!.id;
+    const recipes = [rasam, ...dishes, dish('new')];
+    expect((await suggest(6, { interactions, recipes })).daily_pick!.id).toBe('new');
+    expect((await suggest(6, { interactions, recipes, input: { dailyPick: { keep: `recipes:${seventh}` } } })).daily_pick!.id).toBe(seventh);
+  });
+
+  test('even when no exposure was recorded (offline), the recipe of the day changes from one day to the next', async () => {
+    const picks = await Promise.all([0, 1, 2, 3].map(async day => (await suggest(day)).daily_pick!.id));
+    expect(new Set(picks).size).toBeGreaterThan(1);
+  });
+
+  test('a kept dish that is no longer cookable, or put aside « pas ce soir », gives way', async () => {
+    const morning = (await suggest(0)).daily_pick!;
+    const keep = { dailyPick: { keep: `recipes:${morning.id}` } };
+    const gone = await suggest(0, { recipes: [rasam, ...dishes].filter(r => r.id !== morning.id), input: keep });
+    expect(gone.daily_pick!.id).not.toBe(morning.id);
+    const notToday = { recipe_id: morning.id, recipe_reference: { id: morning.id, source: 'recipes' }, feedback: 'not_today', interaction_type: 'dismissed', created_at: new Date(at(0).getTime() - 3_600_000).toISOString() };
+    expect((await suggest(0, { interactions: [notToday], input: keep })).daily_pick!.id).not.toBe(morning.id);
+  });
+
+  test('a dessert, a sauce or a breakfast is never the dish of the day while two dishes are cookable', async () => {
+    const recipes = [dish('m1'), dish('m2', null), { ...dish('mousse', null), tags: ['dessert'] }, dish('sauce', 'sauce'), dish('crepes', 'breakfast')];
+    // « Pour toi » asks without a meal type.
+    const { seen } = await rotate(5, { recipes, input: { mealType: undefined } });
+    expect(new Set(seen)).toEqual(new Set(['m1', 'm2']));
+  });
+
+  test('fewer than two cookable dishes: the best ideas take turns', async () => {
+    const almost = (id: string) => makeRecipe({ id, name: `Presque ${id}`, mealType: 'dinner', ings: [{ pid: 'p', name: 'Riz' }, { pid: 'absent', name: 'Safran' }] });
+    const { seen } = await rotate(3, { recipes: [dish('a'), almost('x'), almost('y')] });
+    expect(new Set(seen)).toEqual(new Set(['a', 'x', 'y']));
+  });
+
+  test('nothing to cook: no recipe of the day; not asked (assistant, week menu): none computed', async () => {
+    // Four ingredients to buy: neither cookable nor almost, only among the closest recipes.
+    const far = makeRecipe({ id: 'z', name: 'Z', ings: ['Safran', 'Agneau', 'Yaourt', 'Cardamome'].map((name, index) => ({ pid: `absent${index}`, name })) });
+    expect((await suggest(0, { recipes: [far] })).daily_pick).toBeNull();
+    const plain = await new RecommendationEngine().suggestForUser({ userId: USER, userClient: makeClient({ recipes: [rasam, ...dishes], inventory: stock }) as unknown as SupabaseClient, now: NOW }, { goal: 'tonight' });
+    expect(plain).not.toHaveProperty('daily_pick');
+  });
+});

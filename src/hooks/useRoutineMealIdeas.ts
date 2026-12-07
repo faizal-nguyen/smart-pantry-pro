@@ -7,23 +7,28 @@ import { useNutritionProfile } from './useNutritionProfile';
 import { postRecommendationSuggest,type SuggestRecommendationsInput } from '@/services/recommendationsApi';
 import { useAgentDbInvalidation } from '@/lib/agentEvents';
 import { calendarDate } from '@smart/shared';
+import { keptDailyPick } from '@/lib/dailyPick';
 
 /**
  * Render the shared server result; no local stock preview or second scoring path. The Paris day is part
  * of the key (home fix 2026-12-06): past midnight, the ideas are read again and ranked for the new day.
  * `now`: the clock of the page (the home's), so that the ideas and the recipe of the day change together.
+ * `dailyPick` (home fix 2026-12-07): ask the server for the recipe of the day, with the one this device kept
+ * today. That memory is read with the ideas and stays out of the key: keeping the pick reads nothing again.
  */
-export function useRoutineMealIdeas(input:SuggestRecommendationsInput,now?:Date) {
+export function useRoutineMealIdeas(input:SuggestRecommendationsInput,now?:Date,dailyPick=false) {
   const { user }=useAuthSessionOptional(),local=usePersonalization(),profile=useNutritionProfile();
+  const day=calendarDate(now ?? new Date());
   const query=useQuery({
-    queryKey:['routine-meal-ideas',user?.id,profile.data?.profile.version,input,local.personalizationData?.dietaryPreferences,calendarDate(now ?? new Date())],
+    queryKey:['routine-meal-ideas',user?.id,profile.data?.profile.version,input,local.personalizationData?.dietaryPreferences,day,dailyPick],
     enabled:!!user && !!profile.data,staleTime:0,refetchOnWindowFocus:true,
     queryFn:async()=>{
       if (profile.error) throw new Error('Le profil alimentaire doit être relu avant les idées.');
       if (profile.data?.profile.version===0 && (local.error || local.personalizationData?.dietaryPreferences.length)) {
         throw new Error('Confirme les contraintes enregistrées sur cet appareil dans ton profil alimentaire.');
       }
-      return postRecommendationSuggest({ ...input,limitPerBucket:3 },user!.id);
+      const pick=dailyPick ? { dailyPick:{ keep:day ? keptDailyPick(user!.id,day) : null } } : {};
+      return postRecommendationSuggest({ ...input,limitPerBucket:3,...pick },user!.id);
     },
   });
   const { refetch }=query;

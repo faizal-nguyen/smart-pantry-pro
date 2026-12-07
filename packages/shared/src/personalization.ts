@@ -51,6 +51,8 @@ export type ProfileWrite = z.infer<typeof ProfileWriteSchema>;
 export interface ProfileWriteResult { applied_version:number; profile:NutritionProfile; }
 export interface NutritionProfileRead { profile:NutritionProfile; legacyServerPresent:boolean; }
 
+/** A recipe as the recipe of the day is kept: `source:id` (home fix 2026-12-07). */
+export const DailyPickKeySchema = z.string().regex(/^(recipes|user_recipes|recipes_catalog):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 export const MealContextSchema = z.object({
   goal:z.enum(['tonight','quick','anti_waste','light','high_protein','comfort','batch_cooking']).optional(),
   mealType:z.enum(['breakfast','lunch','dinner','snack']).optional(),
@@ -68,6 +70,8 @@ export const MealContextSchema = z.object({
   limitPerBucket:z.number().int().min(1).max(20).optional(),
   nearExpiryDays:z.number().int().min(1).max(30).optional(),
   includeRecentFallback:z.boolean().optional(),
+  /** Home fix 2026-12-07: the recipe of the day among every cookable dish; `keep`, the one this device showed today. */
+  dailyPick:z.object({ keep:DailyPickKeySchema.nullable().optional() }).strict().optional(),
 }).strict();
 export type MealContext = z.infer<typeof MealContextSchema>;
 export type ProfileFeedback = 'repeat'|'dislike'|'too_long'|'not_today';
