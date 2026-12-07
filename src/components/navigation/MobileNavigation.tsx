@@ -1,13 +1,21 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { NavigationItem } from './NavigationHub';
 import { isNavigationActive } from '@/lib/routineRoutes';
-import { cn } from '@/lib/utils';
 interface Props {
   navigationConfig: { mainNavigation:NavigationItem[]; specialNavigation:NavigationItem[]; allNavigation:NavigationItem[] };
 }
+/** What each count means, read by VoiceOver with the tab name. */
+const COUNT_MEANING: Record<string, string> = { pantry:'à utiliser bientôt', shopping:'à acheter' };
+const MAX_SHOWN_COUNT = 99;
+const tabCount = (badge: NavigationItem['badge']) => { const count = Number(badge); return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0; };
+
+/**
+ * iOS tab bar (adapt 2026-12-07): 49 pt of tabs above the home indicator, the current tab marked by
+ * the tint alone, counts shown as badges. Links, so each tab can open in a new tab or be copied.
+ */
 export default function MobileNavigation({ navigationConfig }: Props) {
-  const location = useLocation(), navigate = useNavigate(), ref = useRef<HTMLElement>(null);
+  const location = useLocation(), ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const measure = () => document.documentElement.style.setProperty('--mobile-nav-total-height',`${ref.current?.getBoundingClientRect().height ?? 0}px`);
     measure(); const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -15,15 +23,22 @@ export default function MobileNavigation({ navigationConfig }: Props) {
     window.addEventListener('resize',measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize',measure); document.documentElement.style.removeProperty('--mobile-nav-total-height'); };
   },[]);
-  return <nav ref={ref} aria-label="Navigation principale" data-testid="mobile-bottom-nav" className="kitchen-bottom-nav fixed bottom-0 inset-x-0 z-40 border-t bg-background/95 backdrop-blur-md">
-    <div className="grid grid-cols-5 gap-1 p-1">
+  return <nav ref={ref} aria-label="Navigation principale" data-testid="mobile-bottom-nav" className="kitchen-bottom-nav">
+    <ul className="kitchen-tab-list">
       {navigationConfig.mainNavigation.map(item => {
         const active = isNavigationActive(location.pathname,item.path), Icon = item.icon;
-        return <button key={item.id} onClick={() => navigate(item.path)} aria-current={active ? 'page' : undefined} className={cn('min-h-[64px] min-w-11 rounded-lg flex flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring',active ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}>
-          <Icon className="h-5 w-5" aria-hidden="true" /><span className="break-words">{item.id === 'pantry' ? 'Stock' : item.label}</span>
-          {!!item.badge && <span className="sr-only">{item.badge} à traiter</span>}
-        </button>;
+        const label = item.id === 'pantry' ? 'Stock' : item.label, count = tabCount(item.badge);
+        const meaning = COUNT_MEANING[item.id] ?? 'à traiter';
+        return <li key={item.id}>
+          <Link to={item.path} className="kitchen-tab" aria-current={active ? 'page' : undefined} aria-label={count ? `${label}, ${count} ${meaning}` : undefined}>
+            <span className="kitchen-tab-icon">
+              <Icon aria-hidden="true" strokeWidth={active ? 2.25 : 1.75} />
+              {count > 0 && <span className="kitchen-tab-badge" aria-hidden="true">{count > MAX_SHOWN_COUNT ? `${MAX_SHOWN_COUNT}+` : count}</span>}
+            </span>
+            <span className="kitchen-tab-label">{label}</span>
+          </Link>
+        </li>;
       })}
-    </div>
+    </ul>
   </nav>;
 }

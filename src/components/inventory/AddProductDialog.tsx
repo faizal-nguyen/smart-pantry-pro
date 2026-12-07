@@ -10,13 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from '@/components/ui/native-select';
 import { Plus, Camera, Search, Loader2 } from "lucide-react";
 import { useInventory, Product } from "@/hooks/useInventory";
 import { useBarcodeAPI, ProductInfo } from "@/hooks/useBarcodeAPI";
@@ -332,18 +326,13 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
             {products.length > 0 && (
               <div className="space-y-2">
                 <Label>Produit existant</Label>
-                <Select onValueChange={handleExistingProduct}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choisir un produit existant" />
-                  </SelectTrigger>
-                  <SelectContent>
+                <NativeSelect onValueChange={handleExistingProduct} placeholder="Choisir un produit existant">
                     {products.map((product) => (
-                      <SelectItem key={product.id} value={product.id}>
+                      <option key={product.id} value={product.id}>
                         {product.name} ({product.category})
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </NativeSelect>
                 
                 <div className="text-center text-sm text-muted-foreground my-4">
                   ou créer un nouveau produit
@@ -388,25 +377,18 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
                       </span>
                     )}
                   </Label>
-                  <Select 
-                    value={category} 
+                  <NativeSelect value={category} 
                     onValueChange={(value) => {
                       setCategory(value);
                       setCategoryAutoFilled(false); // Reset auto-filled status when manually changed
                     }} 
-                    required
-                  >
-                    <SelectTrigger className={categoryAutoFilled ? "border-green-300 bg-green-50" : ""}>
-                      <SelectValue placeholder="Choisir..." />
-                    </SelectTrigger>
-                    <SelectContent>
+                    required className={categoryAutoFilled ? "border-green-300 bg-green-50" : ""} placeholder="Choisir...">
                       {CATEGORIES.map((cat) => (
-                        <SelectItem key={cat} value={cat}>
+                        <option key={cat} value={cat}>
                           {cat}
-                        </SelectItem>
+                        </option>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </NativeSelect>
                   {categoryAutoFilled && (
                     <p className="text-xs text-green-600">
                       💡 Cette catégorie a été détectée automatiquement. Vous pouvez la modifier si nécessaire.
@@ -416,18 +398,13 @@ const AddProductDialog = ({ trigger, open: controlledOpen, onOpenChange, startWi
 
                 <div className="space-y-2">
                   <Label htmlFor="unitType">Unité *</Label>
-                  <Select value={unitType} onValueChange={setUnitType} required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choisir..." />
-                    </SelectTrigger>
-                    <SelectContent>
+                  <NativeSelect value={unitType} onValueChange={setUnitType} required placeholder="Choisir...">
                       {UNIT_TYPES.map((unit) => (
-                        <SelectItem key={unit} value={unit}>
+                        <option key={unit} value={unit}>
                           {unit}
-                        </SelectItem>
+                        </option>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </NativeSelect>
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown, MessageCircle } from 'lucide-react';
+import { ChevronDown, CircleHelp, MessageCircle, UserRound } from 'lucide-react';
 import { APP_LOCALE, keepsSessionTurns, type AssistantSessionMessage } from '@smart/shared';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { CookingSessionSchema, type CookingSession } from '@/services/cookingSes
 import KitchenBrand from './KitchenBrand';
 import { useNavigationConfig, type NavigationItem } from './NavigationHub';
 import { isNavigationActive } from '@/lib/routineRoutes';
+import { useCollapsingTitle } from '@/hooks/useCollapsingTitle';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 const CONVERSATION_TTL = 24 * 3600 * 1000;
 export default function RoutineHeader({ navigationConfig }: { navigationConfig?: { mainNavigation: NavigationItem[]; specialNavigation: NavigationItem[] } }) {
@@ -29,6 +30,8 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
   const active = useRef(key); active.current = key;
   const [open,setOpen] = useState(false);
   const helpTrigger=useRef<HTMLButtonElement>(null),profileTrigger=useRef<HTMLButtonElement>(null);
+  // Adapt 2026-12-07: on the phone, the bar shows the page title once its large title is under the bar.
+  const barRef=useRef<HTMLElement>(null), bar=useCollapsingTitle(barRef,'kitchen-content',location.pathname);
   const [state,setState] = useState<{ key: string; busy: boolean; answer: string; error: string | null;
     session: AssistantSessionMessage[]; revision?: number }>({ key, busy:false, answer:'', error:null, session:[] });
   const current = state.key === key ? state : { key, busy:false, answer:'', error:null, session:[] };
@@ -73,9 +76,10 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
     catch (failure) { setState({ ...current,error:(failure as Error).message }); }
   };
   return <>
-    <header className="kitchen-header">
+    <header ref={barRef} className="kitchen-header" data-scrolled={bar.scrolled ? 'true' : undefined} data-collapsed={bar.collapsed && bar.title ? 'true' : undefined}>
       <div className="kitchen-header-inner">
-      <Link to="/kitchen" className="flex min-h-11 shrink-0 items-center" aria-label="Kitchen OS — accueil"><KitchenBrand /></Link>
+      <Link to="/kitchen" className="kitchen-header-brand flex min-h-11 shrink-0 items-center" aria-label="Kitchen OS — accueil"><KitchenBrand /></Link>
+      <p className="kitchen-header-title" aria-hidden="true">{bar.title}</p>
       <nav className="kitchen-desktop-nav" aria-label="Navigation principale">
         {navigation.mainNavigation.map(item => {
           const active = isNavigationActive(location.pathname,item.path);
@@ -88,17 +92,18 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
           </DropdownMenu> : <Link key={item.id} to={item.path} className="kitchen-nav-link" data-active={active} aria-current={active ? 'page' : undefined}>{item.label}{!!item.badge && <span className={item.id==='shopping' ? 'kitchen-nav-count' : 'sr-only'}>{item.badge}<span className="sr-only"> à traiter</span></span>}</Link>;
         })}
       </nav>
-      <div className="flex items-center gap-1">
-        {!isHome && <Button ref={helpTrigger} variant="ghost" className="min-h-11 gap-2" aria-label="Aide" onClick={() => setOpen(true)}><MessageCircle className="w-4 h-4" aria-hidden="true" /><span className="hidden xs:inline">Aide</span></Button>}
+      <div className="kitchen-header-actions flex items-center gap-1">
+        {!isHome && <Button ref={helpTrigger} variant="ghost" className="kitchen-header-help min-h-11 gap-2" aria-label="Aide" onClick={() => setOpen(true)}><MessageCircle className="w-4 h-4" aria-hidden="true" /><span className="hidden xs:inline">Aide</span></Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button ref={profileTrigger} variant="ghost" size="icon" className="kitchen-profile h-11 w-11" aria-label="Profil et paramètres"><span className="kitchen-profile-initial" aria-hidden="true">{profileInitial}</span></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={10} className="w-64 p-2">
-            <DropdownMenuLabel>Ma cuisine</DropdownMenuLabel>
-            <DropdownMenuItem className="min-h-11" onSelect={()=>setOpen(true)}>Aide pour cette tâche</DropdownMenuItem>
-            {navigation.mainNavigation.flatMap(item=>item.subItems ?? []).map(sub=><DropdownMenuItem key={sub.id} asChild className="min-h-11"><Link to={sub.path}>{sub.label}</Link></DropdownMenuItem>)}
+          {/* Adapt 2026-12-07: on the phone, an iOS pull-down menu, symbols at the end of each line. */}
+          <DropdownMenuContent align="end" sideOffset={8} className="kitchen-menu w-64 p-2">
+            <DropdownMenuLabel className="kitchen-menu-title">Ma cuisine</DropdownMenuLabel>
+            <DropdownMenuItem className="kitchen-menu-item min-h-11" onSelect={()=>setOpen(true)}>Aide pour cette tâche<CircleHelp aria-hidden="true" /></DropdownMenuItem>
+            {navigation.mainNavigation.flatMap(item=>item.subItems ?? []).map(sub=>{ const Icon = sub.icon; return <DropdownMenuItem key={sub.id} asChild className="kitchen-menu-item min-h-11"><Link to={sub.path}>{sub.label}{Icon && <Icon aria-hidden="true" />}</Link></DropdownMenuItem>; })}
             <DropdownMenuSeparator />
-            {navigation.specialNavigation.map(item=><DropdownMenuItem key={item.id} asChild className="min-h-11"><Link to={item.path}>{item.label}</Link></DropdownMenuItem>)}
-            <DropdownMenuItem asChild className="min-h-11"><Link to="/settings?section=account">Mon compte et déconnexion</Link></DropdownMenuItem>
+            {navigation.specialNavigation.map(item=>{ const Icon = item.icon; return <DropdownMenuItem key={item.id} asChild className="kitchen-menu-item min-h-11"><Link to={item.path}>{item.label}<Icon aria-hidden="true" /></Link></DropdownMenuItem>; })}
+            <DropdownMenuItem asChild className="kitchen-menu-item min-h-11"><Link to="/settings?section=account">Mon compte et déconnexion<UserRound aria-hidden="true" /></Link></DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

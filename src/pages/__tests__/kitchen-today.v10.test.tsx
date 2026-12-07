@@ -203,11 +203,11 @@ describe('home: the meal settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Régler sur midi' }));
     first.unmount();
     const back = renderHome();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ce midi, on cuisine ?');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Qu’est-ce qu’on cuisine ce midi ?');
     back.unmount();
     nowValue = new Date('2026-11-26T10:00:00+01:00');
     renderHome();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ce soir, on cuisine ?');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Qu’est-ce qu’on cuisine ce soir ?');
   });
 
   test('they stay with their account', () => {

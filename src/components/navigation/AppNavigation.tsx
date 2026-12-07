@@ -46,7 +46,7 @@ export function AppNavigation({ children, user }: { children: React.ReactNode; u
     <a href="#kitchen-content" className="kitchen-skip-link">Aller au contenu</a>
     <RoutineHeader navigationConfig={navigationConfigWithBadges} />
     <MobileNavigation navigationConfig={navigationConfigWithBadges} />
-    <main id="kitchen-content" tabIndex={-1} className="kitchen-main flex-1 min-w-0">{children}</main>
+    <main id="kitchen-content" tabIndex={-1} className="kitchen-main flex-1 min-w-0"><span data-scroll-edge="" aria-hidden="true" className="kitchen-scroll-edge" />{children}</main>
   </div>;
 }
 export default AppNavigation;

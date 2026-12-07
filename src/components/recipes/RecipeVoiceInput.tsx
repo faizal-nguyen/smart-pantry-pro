@@ -11,13 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from '@/components/ui/native-select';
 import { Switch } from "@/components/ui/switch";
 import { 
   Mic, 
@@ -459,21 +453,14 @@ const RecipeVoiceInput = ({ open, onOpenChange, onRecipeValidated }: RecipeVoice
                             step="0.1"
                             className="col-span-2"
                           />
-                          <Select
-                            value={ingredient.unit}
-                            onValueChange={(value) => updateIngredient(index, 'unit', value)}
-                          >
-                            <SelectTrigger className="col-span-2">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
+                          <NativeSelect value={ingredient.unit}
+                            onValueChange={(value) => updateIngredient(index, 'unit', value)} className="col-span-2">
                               {COOKING_UNITS.map((unit) => (
-                                <SelectItem key={unit} value={unit}>
+                                <option key={unit} value={unit}>
                                   {unit}
-                                </SelectItem>
+                                </option>
                               ))}
-                            </SelectContent>
-                          </Select>
+                            </NativeSelect>
                           <Input
                             value={ingredient.name}
                             onChange={(e) => updateIngredient(index, 'name', e.target.value)}
