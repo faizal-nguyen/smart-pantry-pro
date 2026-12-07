@@ -134,6 +134,14 @@ Mesure : cinquième critère au banc, `apprend`, noté seulement sur les catégo
 - Limite connue : sans mémoire d'une conversation à l'autre, la même ligne peut revenir pour le même plat (« les lentilles corail se défont en cuisant… »).
 - Rapports `e2-ref-*`, `e2-after-*` et `e2-v2-*` dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
 
+### 6.2 Premier essai en production (7 et 8 décembre 2026)
+
+- Le plan de semaine a fonctionné du premier coup : quatre recettes de la bibliothèque, une confirmation. La carte « Mettre le plan au menu » affichait toutefois ses arguments en JSON ; corrigé à part (PR #193).
+- « Pour jeudi soir, j'ai envie de ramen » recevait « aucune recette enregistrée » au-dessus d'une carte Chicken Katsu Ramen. Le moteur range dans `recent_suggestions` les recettes qui répondent mais demandent plus de trois achats ; l'écran les montre, le modèle ne les recevait pas. Elles lui sont désormais transmises (deux au plus) quand rien n'est faisable ou presque, et le prompt chef les fait proposer sous leur nom. Banc, cas `plat.05` (corpus v6) : 2/2/3/2 et 2/2/4/3 avant, justesse 5 sur les deux passes après, ensemble dans le bruit (4,10 et 4,21 contre 4,24 et 4,18).
+- Règle des unités de cuisine, validée par le propriétaire le 7 décembre 2026 : petites quantités en gousses, brins, cuillères ou ½ citron, le reste en grammes ronds. Banc, `semaine.01` (corpus v7, besoins en grammes à virgule comme la vraie proposition) : sans la règle, « 5 g d'ail » quatre fois, « 17,5 g de jus », « 1 g de thym » ; avec, aucune petite quantité en grammes ni décimale. Notes inchangées.
+- À trancher : sur « Pour jeudi soir, j'ai envie de… », le chef met parfois la recette au menu de lui-même. `add_recipe_to_meal_plan` est classé à faible risque, donc exécuté sans confirmation et annulable : c'est le comportement existant.
+- Rapports `ramen-repro-2`, `v6-ref-*`, `fix-*` et `unites-*` dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)
