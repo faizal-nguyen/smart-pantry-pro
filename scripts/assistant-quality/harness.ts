@@ -13,12 +13,14 @@ import { ContextBuilder } from '../../apps/api/src/services/assistant/ContextBui
 import type { ActionLogWriter } from '../../apps/api/src/services/assistant/ActionLogWriter.js';
 import type { MemoryService } from '../../apps/api/src/services/assistant/MemoryService.js';
 import type { AssistantModelConfig } from '../../apps/api/src/services/ai/ModelConfig.js';
-import type { QualityCase } from './corpus.js';
+import { expectsTeaching, type QualityCase } from './corpus.js';
 import { CONVERSATION, MEMORIES, PROFILE, USER, toolResult, selectHousehold } from './fixtures.js';
 
 export interface ToolTrace { tool: string; args: Record<string, unknown>; result: unknown }
 export interface CaseRun {
   id: string; category: string; prompt: string; history: QualityCase['history']; good: string;
+  /** A « Le plus du chef » line is expected (corpus `expectsTeaching`). */
+  teaches: boolean;
   message: string; tools: ToolTrace[]; pending: string[]; latency_ms: number;
   model_calls: number; llm_usd: number | null; error: string | null;
 }
@@ -56,7 +58,7 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
   const service = new VoiceAgentService(provider, { transcribe: async () => { throw new Error('VOICE_NOT_IN_BENCH'); } } as never, registry, handlers, writer,
     new ConfirmationTokenSigner('fictitious-quality-bench-secret-'.repeat(3)), { modelConfig: config, memoryService: memory, contextBuilder });
   const ctx = { userId: USER, userClient: {}, adminClient: {}, productResolver: {} } as unknown as ToolExecutionContext;
-  const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good };
+  const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good, teaches: expectsTeaching(test) };
   const started = Date.now();
   try {
     const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),

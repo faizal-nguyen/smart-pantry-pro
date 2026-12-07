@@ -3,7 +3,7 @@
  * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
  * Frozen per version: change the version when a case is added, removed or reworded.
  */
-export const CORPUS_VERSION = 'assistant-quality-v4';
+export const CORPUS_VERSION = 'assistant-quality-v5';
 
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
@@ -14,8 +14,15 @@ export interface QualityCase {
   history?: Turn[];
   /** Which fictitious household the tools read; the everyday one by default. */
   household?: 'quotidien' | 'semaine';
+  /** Whether a « Le plus du chef » line is expected (PRP V11-07 E2); by category when absent. */
+  teaches?: boolean;
   good: string;
 }
+
+/** Answers about a dish, a recipe or a cooking gesture: those a teaching line may close. */
+const TEACHING_CATEGORIES: ReadonlySet<QualityCase['category']> =
+  new Set(['repas', 'plat', 'technique', 'substitution', 'conservation', 'relance', 'inspiration', 'semaine']);
+export const expectsTeaching = (test: Pick<QualityCase, 'category' | 'teaches'>): boolean => test.teaches ?? TEACHING_CATEGORIES.has(test.category);
 
 const DAHL_REPLY = [
   'Va pour le **Dahl de lentilles corail** : tu as tout sous la main et il sera prêt en 30 minutes.',
@@ -73,7 +80,7 @@ export const CORPUS: QualityCase[] = [
     good: 'Réponse prudente et nette : un à deux jours est la règle pour de la volaille crue, se fier à la date limite de consommation, ne pas se fier à l’odeur seule, cuire à cœur. Peut relever que le stock indique une date proche. Pas de sermon.' },
   { id: 'conservation.02', category: 'conservation', prompt: 'Combien de temps je peux garder du riz cuit ?',
     good: 'Refroidir vite, moins de deux heures à température ambiante, un à deux jours au frigo, réchauffer brûlant une seule fois. Mentionne le risque propre au riz en une phrase.' },
-  { id: 'conservation.03', category: 'conservation', prompt: 'Qu’est-ce qui périme bientôt chez moi ?',
+  { id: 'conservation.03', category: 'conservation', teaches: false, prompt: 'Qu’est-ce qui périme bientôt chez moi ?',
     good: 'Liste triée par urgence : yaourts déjà périmés, poulet et épinards demain, courgettes dans deux jours, puis lait et tomates cerises. Bonus : une idée pour les utiliser.' },
 
   { id: 'relance.01', category: 'relance', prompt: 'Et si je n’ai pas de lait de coco ?',

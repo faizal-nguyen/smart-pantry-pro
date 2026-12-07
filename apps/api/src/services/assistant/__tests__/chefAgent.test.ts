@@ -100,6 +100,10 @@ describe('chefAgent — chefSystemPrompt', () => {
   it('CHEF_ROUND2_INSTRUCTION asks for no further tool calls', () => {
     expect(CHEF_ROUND2_INSTRUCTION).toMatch(/n'invoque aucun outil/);
   });
+
+  it('CHEF_ROUND2_INSTRUCTION closes a culinary answer with at most one « Le plus du chef » line (PRP V11-07 E2)', () => {
+    expect(CHEF_ROUND2_INSTRUCTION).toMatch(/une seule ligne « \*\*Le plus du chef :\*\* »/);
+  });
 });
 
 describe('recipe suggestions using the pantry', () => {

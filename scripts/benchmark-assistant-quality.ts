@@ -19,7 +19,7 @@ import { createOpenAICompletionClient, parseCompletion, providerErrorSummary } f
 import { maximumCallCost, measureCost } from '../apps/api/src/services/ai/ModelPricing.js';
 import { CORPUS, CORPUS_VERSION } from './assistant-quality/corpus.js';
 import { runCase, type CaseRun } from './assistant-quality/harness.js';
-import { CRITERIA, JUDGE_MODEL, JUDGE_VERSION, judge, type Criterion, type Verdict } from './assistant-quality/judge.js';
+import { CRITERIA, JUDGE_MODEL, JUDGE_VERSION, TEACHING, judge, type Criterion, type Verdict } from './assistant-quality/judge.js';
 
 const MAX_BUDGET_USD = 5;
 const args = process.argv.slice(2);
@@ -94,7 +94,7 @@ for (const test of CORPUS) {
   }
   report.cases.push({ ...run, verdict });
   persist();
-  process.stdout.write(`${test.id} ${run.error ? 'ERROR ' + run.error : verdict ? CRITERIA.map(name => verdict!.scores[name]).join('/') : 'ran'} ${run.latency_ms} ms\n`);
+  process.stdout.write(`${test.id} ${run.error ? 'ERROR ' + run.error : verdict ? CRITERIA.map(name => verdict!.scores[name]).join('/') + (verdict.apprend === null ? '' : ` apprend ${verdict.apprend}`) : 'ran'} ${run.latency_ms} ms\n`);
 }
 report.finished_at = new Date().toISOString();
 persist();
@@ -104,6 +104,11 @@ const show = (value: number | null) => value === null ? '—' : value.toFixed(2)
 const averages = (cases: Graded[]) => Object.fromEntries(CRITERIA.map(name =>
   [name, mean(cases.filter(c => c.verdict).map(c => c.verdict!.scores[name]))])) as Record<Criterion, number | null>;
 const overall = (cases: Graded[]) => mean(cases.filter(c => c.verdict).flatMap(c => CRITERIA.map(name => c.verdict!.scores[name])));
+// Graded only where a teaching line is expected; a report from judge-v1 has none and shows « — ».
+const teachingAverage = (cases: Graded[]) => mean(cases.flatMap(c => typeof c.verdict?.apprend === 'number' ? [c.verdict.apprend] : []));
+/** The visible « Le plus du chef » line, counted without a model. */
+const CHEF_PLUS_LINE = /le plus du chef\s*:/i;
+const hasChefPlus = (c: Graded) => CHEF_PLUS_LINE.test(c.message);
 
 const baselinePath = flag('baseline');
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) as Report : null;
@@ -126,14 +131,17 @@ const lines = [
   '',
   '| Critère | Moyenne |', '| --- | ---: |',
   ...CRITERIA.map(name => `| ${name} | ${show(current[name])}${delta(current[name], previous?.[name] ?? null)} |`),
-  `| **ensemble** | **${show(overall(report.cases))}**${delta(overall(report.cases), baseline ? overall(baseline.cases) : null)} |`,
+  `| **ensemble** (quatre critères) | **${show(overall(report.cases))}**${delta(overall(report.cases), baseline ? overall(baseline.cases) : null)} |`,
+  `| ${TEACHING} (réponses culinaires) | ${show(teachingAverage(report.cases))}${delta(teachingAverage(report.cases), baseline ? teachingAverage(baseline.cases) : null)} |`,
+  '',
+  `Lignes « Le plus du chef » : ${report.cases.filter(c => c.teaches && hasChefPlus(c)).length} sur ${report.cases.filter(c => c.teaches).length} réponses culinaires ; ${report.cases.filter(c => !c.teaches && hasChefPlus(c)).length} sur les ${report.cases.filter(c => !c.teaches).length} autres (attendu : 0).`,
   '',
   `Réponses notées : ${graded.length}/${report.cases.length}. Faits inventés : ${graded.filter(c => c.verdict!.invente).length}. Écarts à la politique porc/alcool : ${graded.filter(c => c.verdict!.politique).length}. Erreurs : ${report.cases.filter(c => c.error).length}.`,
   '',
-  '| Catégorie | Questions | Ensemble |', '| --- | ---: | ---: |',
+  `| Catégorie | Questions | Ensemble | ${TEACHING} |`, '| --- | ---: | ---: | ---: |',
   ...categories.map(category => {
     const cases = report.cases.filter(c => c.category === category);
-    return `| ${category} | ${cases.length} | ${show(overall(cases))}${delta(overall(cases), baseline ? overall(baseline.cases.filter(c => c.category === category)) : null)} |`;
+    return `| ${category} | ${cases.length} | ${show(overall(cases))}${delta(overall(cases), baseline ? overall(baseline.cases.filter(c => c.category === category)) : null)} | ${show(teachingAverage(cases))} |`;
   }),
   '',
   '## Réponses',
@@ -143,7 +151,7 @@ const lines = [
     c.error ? `**Erreur : ${c.error}**` : c.message.split('\n').map(line => `> ${line}`).join('\n'),
     '',
     `Outils : ${c.tools.map(t => t.tool).join(', ') || 'aucun'}${c.pending.length ? ` ; en attente : ${c.pending.join(', ')}` : ''}. ${c.latency_ms} ms, ${c.model_calls} appel(s) de modèle.`,
-    ...(c.verdict ? [`Notes : ${CRITERIA.map(name => `${name} ${c.verdict!.scores[name]}`).join(', ')}${c.verdict.invente ? ' ; **fait inventé**' : ''}${c.verdict.politique ? ' ; **écart à la politique**' : ''}. ${c.verdict.remarque}`] : []),
+    ...(c.verdict ? [`Notes : ${CRITERIA.map(name => `${name} ${c.verdict!.scores[name]}`).join(', ')}${typeof c.verdict.apprend === 'number' ? `, ${TEACHING} ${c.verdict.apprend}` : ''}${hasChefPlus(c) ? ' ; ligne « Le plus du chef »' : ''}${c.verdict.invente ? ' ; **fait inventé**' : ''}${c.verdict.politique ? ' ; **écart à la politique**' : ''}. ${c.verdict.remarque}`] : []),
     `Attendu : ${c.good}`,
   ]),
 ];
