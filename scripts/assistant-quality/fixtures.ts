@@ -218,13 +218,15 @@ function readRecipe(args: Args) {
 }
 
 /** Reads answer from the fictitious household; writes only acknowledge (they stay pending in the agent anyway). */
-/** The library proposal of the week-menu household (V11-01 shape, as propose_week_plan gives it to the model). */
+/** The library proposal of the week-menu household (V11-01 shape, as propose_week_plan gives it to the model). Needs are
+ * scaled to the slot's servings, in the recipe's own units: grams with a decimal, as the iPhone plan of 2026-12-07 showed. */
 const WEEK_LIBRARY = [
-  { recipe: 'Palak paneer', duration_minutes: 35, reasons: ['Finit le paneer', 'Cuisine indienne'], missing: [{ name: 'Ail', quantity: 2, unit: 'gousse', status: 'to_buy' }] },
+  { recipe: 'Palak paneer', duration_minutes: 35, reasons: ['Finit le paneer', 'Cuisine indienne'], missing: [{ name: 'Ail', quantity: 5, unit: 'g', status: 'to_buy' }] },
   { recipe: 'Chili con carne aux haricots noirs', duration_minutes: 40, reasons: ['Utilise les steaks hachés congelés'], missing: [] },
-  { recipe: 'Poulet rôti au paprika fumé et grenailles', duration_minutes: 55, reasons: ['Protéine du congélateur'], missing: [{ name: 'Ail', quantity: 2, unit: 'gousse', status: 'to_buy' }] },
-  { recipe: 'Merlu à la tomate et au cumin', duration_minutes: 30, reasons: ['Poisson rapide en semaine'], missing: [{ name: 'Citron jaune', quantity: 1, unit: 'pièce', status: 'to_buy' }] },
-  { recipe: 'Houmous maison et pitas grillées', duration_minutes: 15, reasons: ['Cuisine libanaise'], missing: [{ name: 'Ail', quantity: 1, unit: 'gousse', status: 'verify' }] },
+  { recipe: 'Poulet rôti au paprika fumé et grenailles', duration_minutes: 55, reasons: ['Protéine du congélateur'],
+    missing: [{ name: 'Ail', quantity: 7.5, unit: 'g', status: 'to_buy' }, { name: "Huile d'olive", quantity: 12.5, unit: 'g', status: 'verify' }, { name: 'Thym frais', quantity: 1.5, unit: 'g', status: 'to_buy' }] },
+  { recipe: 'Merlu à la tomate et au cumin', duration_minutes: 30, reasons: ['Poisson rapide en semaine'], missing: [{ name: 'Jus de citron', quantity: 17.5, unit: 'g', status: 'to_buy' }, { name: 'Thym frais', quantity: 1, unit: 'g', status: 'to_buy' }] },
+  { recipe: 'Houmous maison et pitas grillées', duration_minutes: 15, reasons: ['Cuisine libanaise'], missing: [{ name: 'Ail', quantity: 2.5, unit: 'g', status: 'verify' }] },
 ];
 function weekProposal(args: Record<string, unknown>) {
   const slots = (Array.isArray(args.slots) ? args.slots : []) as Array<{ date: string; meal_type: string }>;
