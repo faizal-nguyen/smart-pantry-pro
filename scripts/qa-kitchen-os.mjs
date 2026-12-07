@@ -60,7 +60,7 @@ try {
   await page.screenshot({path:`${output}/alternatives.png`});
   await page.keyboard.press('Escape');await expect(featured.getByRole('button',{name:'Autres idées'})).toBeFocused();
   console.log('PASS alternatives, preuves du choix et retour du focus');
-  await page.getByRole('button',{name:/Une envie, une contrainte/}).click();
+  await page.getByRole('button',{name:/Modifier le repas|Une envie, une contrainte/}).click();
   await expect(page.getByRole('combobox',{name:'Temps disponible'})).toBeVisible();
   await page.getByRole('combobox',{name:'Portions pour ce repas'}).selectOption('3');
   await page.getByRole('button',{name:'Voir les idées',exact:true}).click();
