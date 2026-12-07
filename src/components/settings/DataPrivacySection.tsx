@@ -39,13 +39,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { NativeSelect } from '@/components/ui/native-select';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -197,24 +191,17 @@ export default function DataPrivacySection() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Select
-            value={settings.dataRetention}
+          <NativeSelect value={settings.dataRetention}
             onValueChange={(v) =>
               updateSettings({ dataRetention: v as PrivacyDataRetention })
             }
-            disabled={!!error || isUpdating || isLoading}
-          >
-            <SelectTrigger className="w-full" aria-label="Conservation des données">
-              <SelectValue placeholder="Choisir" />
-            </SelectTrigger>
-            <SelectContent>
+            disabled={!!error || isUpdating || isLoading} className="w-full" aria-label="Conservation des données" placeholder="Choisir">
               {(Object.keys(RETENTION_LABELS) as PrivacyDataRetention[]).map((k) => (
-                <SelectItem key={k} value={k}>
+                <option key={k} value={k}>
                   {RETENTION_LABELS[k]}
-                </SelectItem>
+                </option>
               ))}
-            </SelectContent>
-          </Select>
+            </NativeSelect>
         </CardContent>
       </Card>
 

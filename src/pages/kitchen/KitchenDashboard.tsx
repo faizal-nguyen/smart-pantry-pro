@@ -68,7 +68,8 @@ export default function KitchenDashboard() {
   const mealType = input.mealType ?? 'dinner';
   return <div className="culinary-page kitchen-today" data-culinary-view={design}>
     <header className="kitchen-today-heading">
-      <h1 className="culinary-title"><span className="hidden md:inline">Qu’est-ce qu’on cuisine {context.occasion==='lunch' ? 'ce midi' : context.occasion==='snack' ? 'pour une pause' : 'ce soir'} ?</span><span className="md:hidden">{context.occasion==='lunch' ? 'Ce midi' : context.occasion==='snack' ? 'Pour une pause' : 'Ce soir'}, on cuisine ?</span></h1>
+      {/* Adapt 2026-12-07: on the phone, the tab's name as an iOS large title; the computer keeps the question. */}
+      <h1 className="culinary-title" data-bar-title="Aujourd’hui"><span className="max-[899px]:hidden">Qu’est-ce qu’on cuisine {context.occasion==='lunch' ? 'ce midi' : context.occasion==='snack' ? 'pour une pause' : 'ce soir'} ?</span><span className="min-[900px]:hidden">Aujourd’hui</span></h1>
       <p className="kitchen-date">{formatDate(now, 'weekdayDayMonth')}</p>
     </header>
     {next && <ResumeCard next={next} />}

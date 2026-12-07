@@ -17,15 +17,25 @@ const nav = (path: string) => render(<MemoryRouter initialEntries={[path]}><Mobi
 describe('five tabs, menus inside recipes', () => {
   test('the bottom bar has Aujourd’hui, Recettes, Stock, Courses and Assistant', () => {
     nav('/kitchen');
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Aujourd’hui', 'Recettes', 'Stock', 'Courses', 'Assistant']);
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Aujourd’hui', 'Recettes', 'Stock', 'Courses', 'Assistant']);
+    expect(screen.getByRole('link', { name: 'Courses' })).toHaveAttribute('href', '/shopping/list');
   });
   test('the menus keep the Recettes tab current', () => {
     nav('/kitchen/meal-planning');
-    expect(screen.getByRole('button', { name: 'Recettes' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Recettes' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Aujourd’hui' })).not.toHaveAttribute('aria-current');
   });
   test('the assistant tab is current on the assistant page', () => {
     nav('/assistant');
-    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Assistant' })).toHaveAttribute('aria-current', 'page');
+  });
+  // Adapt 2026-12-07: counts are shown on the tab, and VoiceOver reads what they count.
+  test('counts show as badges and are read with their meaning', () => {
+    const counted = { ...config, mainNavigation: NAVIGATION_CONFIG.map(item => item.id === 'shopping' ? { ...item, badge: 4 } : item.id === 'pantry' ? { ...item, badge: 120 } : item) };
+    render(<MemoryRouter initialEntries={['/kitchen']}><MobileNavigation navigationConfig={counted} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Courses, 4 à acheter' })).toHaveTextContent('4Courses');
+    expect(screen.getByRole('link', { name: 'Stock, 120 à utiliser bientôt' })).toHaveTextContent('99+Stock');
+    expect(screen.getByRole('link', { name: 'Recettes' })).toHaveTextContent(/^Recettes$/);
   });
   test('the recipes and menus pages share a switch', () => {
     render(<MemoryRouter initialEntries={['/kitchen/meal-planning']}><RecipesMenusSwitch /></MemoryRouter>);

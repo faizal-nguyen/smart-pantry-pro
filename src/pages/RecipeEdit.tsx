@@ -17,13 +17,7 @@ import { toast } from "sonner";
 import { useRecipes } from "@/hooks/useRecipes";
 import { supabase } from "@/integrations/supabase/client";
 import { PhotoUploadError, uploadRecipePhoto } from "@/lib/photoUpload";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from '@/components/ui/native-select';
 
 interface RecipeIngredient {
   id?: string;
@@ -389,43 +383,29 @@ const RecipeEdit = () => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="cuisine">Cuisine</Label>
-                <Select 
-                  value={recipe.cuisine_category} 
-                  onValueChange={(value) => setRecipe({ ...recipe, cuisine_category: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Française">Française</SelectItem>
-                    <SelectItem value="Italienne">Italienne</SelectItem>
-                    <SelectItem value="Asiatique">Asiatique</SelectItem>
-                    <SelectItem value="Méditerranéenne">Méditerranéenne</SelectItem>
-                    <SelectItem value="Mexicaine">Mexicaine</SelectItem>
-                    <SelectItem value="Indienne">Indienne</SelectItem>
-                    <SelectItem value="Végétarienne">Végétarienne</SelectItem>
-                    <SelectItem value="Végan">Végan</SelectItem>
-                  </SelectContent>
-                </Select>
+                <NativeSelect value={recipe.cuisine_category} 
+                  onValueChange={(value) => setRecipe({ ...recipe, cuisine_category: value })} placeholder="Sélectionner">
+                    <option value="Française">Française</option>
+                    <option value="Italienne">Italienne</option>
+                    <option value="Asiatique">Asiatique</option>
+                    <option value="Méditerranéenne">Méditerranéenne</option>
+                    <option value="Mexicaine">Mexicaine</option>
+                    <option value="Indienne">Indienne</option>
+                    <option value="Végétarienne">Végétarienne</option>
+                    <option value="Végan">Végan</option>
+                  </NativeSelect>
               </div>
 
               <div>
                 <Label htmlFor="meal_type">Type de repas</Label>
-                <Select 
-                  value={recipe.meal_type} 
-                  onValueChange={(value) => setRecipe({ ...recipe, meal_type: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Petit-déjeuner">Petit-déjeuner</SelectItem>
-                    <SelectItem value="Déjeuner">Déjeuner</SelectItem>
-                    <SelectItem value="Dîner">Dîner</SelectItem>
-                    <SelectItem value="Dessert">Dessert</SelectItem>
-                    <SelectItem value="Collation">Collation</SelectItem>
-                  </SelectContent>
-                </Select>
+                <NativeSelect value={recipe.meal_type} 
+                  onValueChange={(value) => setRecipe({ ...recipe, meal_type: value })} placeholder="Sélectionner">
+                    <option value="Petit-déjeuner">Petit-déjeuner</option>
+                    <option value="Déjeuner">Déjeuner</option>
+                    <option value="Dîner">Dîner</option>
+                    <option value="Dessert">Dessert</option>
+                    <option value="Collation">Collation</option>
+                  </NativeSelect>
               </div>
             </div>
 
@@ -553,36 +533,29 @@ const RecipeEdit = () => {
                   
                   <div className="w-32">
                     <Label>Unité</Label>
-                    <Select 
-                      value={ingredient.unit} 
-                      onValueChange={(value) => updateIngredient(index, 'unit', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Unité" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="g">g</SelectItem>
-                        <SelectItem value="kg">kg</SelectItem>
-                        <SelectItem value="ml">ml</SelectItem>
-                        <SelectItem value="L">L</SelectItem>
-                        <SelectItem value="cl">cl</SelectItem>
-                        <SelectItem value="dl">dl</SelectItem>
-                        <SelectItem value="c. à soupe">c. à soupe</SelectItem>
-                        <SelectItem value="c. à café">c. à café</SelectItem>
-                        <SelectItem value="tasse">tasse</SelectItem>
-                        <SelectItem value="verre">verre</SelectItem>
-                        <SelectItem value="pincée">pincée</SelectItem>
-                        <SelectItem value="unité">unité</SelectItem>
-                        <SelectItem value="tranche">tranche</SelectItem>
-                        <SelectItem value="feuille">feuille</SelectItem>
-                        <SelectItem value="gousse">gousse</SelectItem>
-                        <SelectItem value="branche">branche</SelectItem>
-                        <SelectItem value="bouquet">bouquet</SelectItem>
-                        <SelectItem value="sachet">sachet</SelectItem>
-                        <SelectItem value="boîte">boîte</SelectItem>
-                        <SelectItem value="pot">pot</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <NativeSelect value={ingredient.unit} 
+                      onValueChange={(value) => updateIngredient(index, 'unit', value)} placeholder="Unité">
+                        <option value="g">g</option>
+                        <option value="kg">kg</option>
+                        <option value="ml">ml</option>
+                        <option value="L">L</option>
+                        <option value="cl">cl</option>
+                        <option value="dl">dl</option>
+                        <option value="c. à soupe">c. à soupe</option>
+                        <option value="c. à café">c. à café</option>
+                        <option value="tasse">tasse</option>
+                        <option value="verre">verre</option>
+                        <option value="pincée">pincée</option>
+                        <option value="unité">unité</option>
+                        <option value="tranche">tranche</option>
+                        <option value="feuille">feuille</option>
+                        <option value="gousse">gousse</option>
+                        <option value="branche">branche</option>
+                        <option value="bouquet">bouquet</option>
+                        <option value="sachet">sachet</option>
+                        <option value="boîte">boîte</option>
+                        <option value="pot">pot</option>
+                      </NativeSelect>
                   </div>
                   
                   <div className="flex items-center gap-2">

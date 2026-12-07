@@ -17,13 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from '@/components/ui/native-select';
 import {
   Tabs,
   TabsContent,
@@ -541,18 +535,13 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
               
               <div>
                 <Label htmlFor="cuisine">Cuisine</Label>
-                <Select value={cuisineCategory} onValueChange={setCuisineCategory}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choisir une cuisine" />
-                  </SelectTrigger>
-                  <SelectContent>
+                <NativeSelect value={cuisineCategory} onValueChange={setCuisineCategory} placeholder="Choisir une cuisine">
                     {CUISINE_CATEGORIES.map((cuisine) => (
-                      <SelectItem key={cuisine} value={cuisine}>
+                      <option key={cuisine} value={cuisine}>
                         {cuisine}
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </NativeSelect>
               </div>
             </div>
 
@@ -641,21 +630,14 @@ const AddRecipeDialog = ({ open, onOpenChange, onRecipeAdded, initialDraft, allo
                       onChange={(e) => updateIngredient(index, 'quantity', parseFloat(e.target.value) || 0)}
                       className="w-20"
                     />
-                    <Select 
-                      value={ingredient.unit} 
-                      onValueChange={(value) => updateIngredient(index, 'unit', value)}
-                    >
-                      <SelectTrigger className="w-20">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
+                    <NativeSelect value={ingredient.unit} 
+                      onValueChange={(value) => updateIngredient(index, 'unit', value)} className="w-20">
                         {UNITS.map((unit) => (
-                          <SelectItem key={unit} value={unit}>
+                          <option key={unit} value={unit}>
                             {unit}
-                          </SelectItem>
+                          </option>
                         ))}
-                      </SelectContent>
-                    </Select>
+                      </NativeSelect>
                     <Button
                       variant="ghost"
                       size="sm"

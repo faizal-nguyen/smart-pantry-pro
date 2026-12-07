@@ -10,13 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { NativeSelect } from '@/components/ui/native-select';
 import { ShoppingItem } from "@/hooks/useShoppingList";
 import { useInventory } from "@/hooks/useInventory";
 import { Autocomplete, AutocompleteSuggestion } from "@/components/ui/Autocomplete";
@@ -182,21 +176,14 @@ const EditShoppingItemDialog = ({
 
             <div className="grid gap-2">
               <Label htmlFor="category">Catégorie</Label>
-              <Select 
-                value={formData.category} 
-                onValueChange={(value) => setFormData({ ...formData, category: value })}
-              >
-                <SelectTrigger id="category">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
+              <NativeSelect value={formData.category} 
+                onValueChange={(value) => setFormData({ ...formData, category: value })} id="category">
                   {CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>
+                    <option key={category} value={category}>
                       {category}
-                    </SelectItem>
+                    </option>
                   ))}
-                </SelectContent>
-              </Select>
+                </NativeSelect>
             </div>
 
             {/* V11-05 E6 (D8): the shared aisles; none chosen, the list deduces it from the category. A native

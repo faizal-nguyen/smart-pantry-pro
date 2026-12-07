@@ -628,7 +628,15 @@
     max-width: none;
     max-height: calc(var(--routine-viewport-height, 100dvh) - 1rem - env(safe-area-inset-top, 0px));
     --tw-translate-x: 0;
-    --tw-translate-y: -100%;
+    /* `--sheet-offset`: how far a drag has moved the sheet below its large position (sheetGesture.ts). */
+    --tw-translate-y: calc(-100% + var(--sheet-offset, 0px));
+    /* A column rather than a grid, so the grabber can stay at the top while the sheet scrolls. */
+    display: flex;
+    flex-direction: column;
+    padding-top: 3rem;
+    /* `duration-200` would animate every change with the default `transition-property: all`: the
+       sheet follows the finger at once, and only `[data-settling]` animates its return. */
+    transition-property: none;
     border-width: 1px 0 0;
     border-radius: 1rem 1rem 0 0;
     /* Clear of the notch in landscape; on a tablet in portrait, the form keeps a readable width. */
@@ -644,9 +652,27 @@
     --tw-enter-scale: 1; --tw-exit-scale: 1;
   }
   [role="dialog"][data-presentation="sheet"] .routine-dialog-footer { bottom: calc(-1 * max(1.5rem, env(safe-area-inset-bottom, 0px))); }
+  /* Adapt 2026-12-07: iOS sheet. A grabber, a round close button, a lighter dimming; an expandable
+     sheet opens at its medium detent (half the visible height) and grows to its large one. */
+  [role="dialog"][data-presentation="sheet"][data-detent="medium"] { max-height: calc(var(--routine-viewport-height, 100dvh) * .5); }
+  [role="dialog"][data-presentation="sheet"][data-dragging] { will-change: transform; }
+  [role="dialog"][data-presentation="sheet"][data-settling] { transition: transform .45s cubic-bezier(.32, .72, 0, 1); }
+  [role="dialog"][data-presentation="sheet"] > .sheet-grabber {
+    /* Sticky offsets count from inside the sheet's padding: -3rem brings the grabber to its top edge. */
+    display: flex; justify-content: center; flex: none; position: sticky; top: -3rem; z-index: 2;
+    height: 24px; margin: -3rem 0 calc(3rem - 24px - 1rem); padding-top: 6px; touch-action: none; cursor: grab;
+  }
+  [role="dialog"][data-presentation="sheet"] > .sheet-grabber::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: oklch(var(--foreground) / .2); }
+  [role="dialog"][data-presentation="sheet"] [data-sheet-handle] { touch-action: none; -webkit-user-select: none; user-select: none; }
+  [role="dialog"][data-presentation="sheet"] > .dialog-close { top: 6px; right: max(6px, env(safe-area-inset-right, 0px)); opacity: 1; background-color: transparent; color: oklch(var(--muted-foreground)); }
+  [role="dialog"][data-presentation="sheet"] > .dialog-close::before { content: ""; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: oklch(var(--foreground) / .08); }
+  [role="dialog"][data-presentation="sheet"] > .dialog-close > svg { position: relative; width: 14px; height: 14px; stroke-width: 2.75; }
+  [data-sheet-overlay][data-state] { background-color: rgb(0 0 0 / .32); }
 }
+.sheet-grabber { display: none; }
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) {
   [role="dialog"][data-presentation="sheet"][data-state] { animation: none; }
+  [role="dialog"][data-presentation="sheet"][data-settling] { transition: none; }
 }
 
 /* Two executable culinary layouts, shared data and interactions. */
@@ -677,7 +703,26 @@
 @layer components {
   .kitchen-brand { display:inline-flex; align-items:center; gap:.65rem; font-family:Georgia,'Times New Roman',serif; font-size:1.6rem; font-weight:700; letter-spacing:-.055em; white-space:nowrap; }
   .kitchen-header { @apply sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md; padding-top:env(safe-area-inset-top,0px); }
-  .kitchen-bottom-nav { padding-bottom:env(safe-area-inset-bottom,0px); }
+  .kitchen-scroll-edge { display:block; height:1px; margin-bottom:-1px; }
+  .kitchen-header-title { display:none; }
+  [role="menuitem"].kitchen-menu-item { justify-content:space-between; gap:12px; }
+  [role="menuitem"].kitchen-menu-item > svg { flex:none; width:16px; height:16px; }
+  /* Adapt 2026-12-07: iOS tab bar. 49 pt of tabs over the home indicator, bar material behind,
+     the current tab marked by the tint alone; counts as badges on the symbol. */
+  .kitchen-bottom-nav { position:fixed; inset-inline:0; bottom:0; z-index:40; padding-bottom:env(safe-area-inset-bottom,0px); background:oklch(var(--background) / .84); border-top:.5px solid oklch(var(--foreground) / .16); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); }
+  @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) { .kitchen-bottom-nav { background:oklch(var(--background)); } }
+  .kitchen-tab-list { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding-inline:max(4px,env(safe-area-inset-left,0px)) max(4px,env(safe-area-inset-right,0px)); }
+  .kitchen-tab { @apply text-muted-foreground; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-height:49px; padding:5px 2px 3px; font-size:11px; font-weight:500; line-height:1.15; -webkit-tap-highlight-color:transparent; outline:none; }
+  .kitchen-tab[aria-current="page"] { @apply text-primary; }
+  .kitchen-tab-icon { position:relative; display:grid; place-items:center; width:30px; height:28px; border-radius:8px; transition:opacity var(--duration-fast,150ms) ease-out; }
+  .kitchen-tab-icon > svg { width:25px; height:25px; }
+  .kitchen-tab:active .kitchen-tab-icon { opacity:.55; }
+  .kitchen-tab:focus-visible .kitchen-tab-icon { @apply ring-2 ring-ring; }
+  .kitchen-tab-label { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .kitchen-tab-badge { @apply bg-primary text-primary-foreground; position:absolute; top:-2px; left:calc(50% + 5px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; box-shadow:0 0 0 1.5px oklch(var(--background)); font-size:12px; font-weight:600; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
+  @media (prefers-reduced-motion:reduce) { .kitchen-tab-icon { transition:none; } }
+  /* Under 360 px, « Aujourd’hui » needs the 10 pt of the system tab bar to stay whole. */
+  @media (max-width:359px) { .kitchen-tab { font-size:10px; } }
   .kitchen-header-inner { @apply mx-auto flex w-full items-center justify-between gap-3; max-width:1280px; padding:4px 16px; }
   .kitchen-desktop-nav { display:none; }
   .kitchen-nav-link { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors hover:bg-secondary; }
@@ -799,6 +844,34 @@
   }
   .kitchen-skip-link { @apply sr-only; }
   .kitchen-skip-link:focus { @apply not-sr-only fixed left-4 top-4 z-50 rounded-md bg-primary px-4 py-3 text-primary-foreground; }
+  /* Adapt 2026-12-07: iOS navigation bar on the phone. No logo (the brand lives on the app icon); the
+     page's h1 is a large title, shown inline in the bar once it has gone under it. The bar is clear
+     at the top of the page and takes its material as soon as content passes under it. */
+  @media (max-width:899px) {
+    .kitchen-header { background-color:transparent; border-bottom-color:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; transition:background-color .2s ease-out, border-color .2s ease-out; }
+    .kitchen-header[data-scrolled="true"] { background-color:oklch(var(--background) / .84); border-bottom-color:oklch(var(--foreground) / .16); -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px); }
+    .kitchen-header-inner { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; min-height:44px; padding:0 max(6px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px)); }
+    .kitchen-header .kitchen-header-brand { display:none; }
+    .kitchen-header-title { display:block; grid-column:2; max-width:min(60vw,280px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:17px; font-weight:600; line-height:44px; letter-spacing:-.01em; opacity:0; transform:translateY(6px); transition:opacity .2s ease-out, transform .3s cubic-bezier(.32,.72,0,1); }
+    .kitchen-header[data-collapsed="true"] .kitchen-header-title { opacity:1; transform:none; }
+    .kitchen-header-actions { grid-column:3; justify-self:end; }
+    .kitchen-header .kitchen-header-help { @apply text-primary; font-size:17px; }
+    .kitchen-today-heading .culinary-title, .kitchen-page-heading .culinary-title { font-size:2.125rem; line-height:1.2; }
+    .kitchen-today { padding-top:2px; }
+    /* iOS pull-down menu: it grows from its button, lines of 44 pt separated by hairlines, groups by a band. */
+    [role="menu"].kitchen-menu { width:min(250px,calc(100vw - 24px)); padding:0; border:0; border-radius:13px; background-color:oklch(var(--popover) / .88); -webkit-backdrop-filter:saturate(180%) blur(30px); backdrop-filter:saturate(180%) blur(30px); box-shadow:0 12px 40px rgb(0 0 0 / .16), 0 0 0 .5px oklch(var(--foreground) / .1); transform-origin:var(--radix-dropdown-menu-content-transform-origin); --tw-enter-scale:.82; --tw-enter-translate-y:0; animation-duration:.28s; animation-timing-function:cubic-bezier(.32,.72,0,1); }
+    [role="menu"].kitchen-menu > .kitchen-menu-title { padding:10px 16px 7px; font-size:13px; font-weight:400; line-height:18px; color:oklch(var(--muted-foreground)); }
+    [role="menuitem"].kitchen-menu-item { min-height:44px; padding:11px 16px; border-radius:0; font-size:17px; line-height:22px; letter-spacing:-.01em; }
+    [role="menuitem"].kitchen-menu-item + [role="menuitem"], .kitchen-menu-title + [role="menuitem"] { border-top:.5px solid oklch(var(--foreground) / .12); }
+    [role="menuitem"].kitchen-menu-item:focus, [role="menuitem"].kitchen-menu-item[data-highlighted] { background-color:oklch(var(--foreground) / .08); color:inherit; }
+    [role="menuitem"].kitchen-menu-item > svg { width:20px; height:20px; }
+    [role="menu"].kitchen-menu > [role="separator"] { height:8px; margin:0; background-color:oklch(var(--foreground) / .07); }
+  }
+  @media (max-width:899px) and (prefers-reduced-motion:reduce) {
+    .kitchen-header, .kitchen-header-title { transition:none; }
+    .kitchen-header-title { transform:none; }
+    [role="menu"].kitchen-menu { animation:none; }
+  }
   @media (min-width:900px) {
     .kitchen-header-inner { padding:4px 28px; gap:20px; }
     .kitchen-desktop-nav { display:flex; align-items:center; gap:4px; }
