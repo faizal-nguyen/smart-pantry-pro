@@ -78,17 +78,21 @@
 
     /* ---- Semantic states ----------------------------------------- */
     /* Green is allowed only here : success + freshness — never brand. */
-    --success: 58% 0.115 150;
+    /* Colorize 2026-12-08: state colours are read as text on paper (« Date dépassée », « Tout est dans
+       ton stock. »), so in light they sit at 4.5:1 or more on the page and on muted surfaces; the green
+       is the kitchen's herb green. Warning keeps its saffron fill; its text form is `--warning-ink`. */
+    --success: 46% 0.090 140;
     --success-foreground: 99% 0.004 80;
 
     /* Info aliased to accent-ai so the IA color is the single info hue. */
-    --info: 62% 0.150 255;
+    --info: 52% 0.135 255;
     --info-foreground: 99% 0.004 80;
 
     --warning: 74% 0.140 78;
     --warning-foreground: 22% 0.025 50;
+    --warning-ink: 51% 0.110 72;
 
-    --destructive: 58% 0.190 25;
+    --destructive: 53% 0.185 26;
     --destructive-foreground: 99% 0.004 80;
 
     /* Radius system — PRP-237 §7 : 8px default, 12px for media,
@@ -183,7 +187,7 @@
     --ring: 74% 0.145 55;
 
     /* ---- Semantic states ----------------------------------------- */
-    --success: 72% 0.105 150;
+    --success: 76% 0.100 145;
     --success-foreground: 16% 0.012 80;
 
     --info: 72% 0.130 255;
@@ -191,6 +195,7 @@
 
     --warning: 82% 0.125 78;
     --warning-foreground: 16% 0.012 80;
+    --warning-ink: 82% 0.125 78;
 
     --destructive: 70% 0.165 25;
     --destructive-foreground: 16% 0.012 80;
@@ -847,8 +852,7 @@
   .culinary-recipe-copy a:hover { @apply text-primary; }
   .culinary-recipe-meta { @apply text-muted-foreground; font-size:calc(var(--type-base) - 2px); line-height:1.4; }
   .culinary-recipe-availability { font-size:calc(var(--type-base) - 2px); line-height:1.4; }
-  .culinary-recipe-availability[data-available="true"] { color:oklch(40% .075 135); }
-  .dark .culinary-recipe-availability[data-available="true"] { color:oklch(80% .09 135); }
+  .culinary-recipe-availability[data-available="true"] { color:oklch(var(--success)); }
   .culinary-recipe-warning { font-size:calc(var(--type-base) - 3.2px); line-height:1.4; }
   .culinary-recipe-nutrition { @apply text-muted-foreground; font-size:calc(var(--type-base) - 4px); line-height:1.35; }
   .culinary-featured-list > .culinary-recipe-card { display:flex; flex-direction:column; padding:0; border:0; margin:0; }
@@ -864,6 +868,10 @@
   .culinary-ideas-dialog .culinary-recipe-grid { @apply md:grid-cols-2; }
   /* Polish 2026-12-07: on the phone, the same grouped list as « Les prochains jours », its title above it. */
   .kitchen-use-soon { display:flex; flex-direction:column; gap:8px; }
+  /* Colorize 2026-12-08: the date says how urgent it is, and its colour repeats it: past in red, today or
+     tomorrow in saffron ink, later in the text colour. */
+  .kitchen-stock-due[data-urgency="expired"] { color:oklch(var(--destructive)); }
+  .kitchen-stock-due[data-urgency="imminent"] { color:oklch(var(--warning-ink)); }
   .kitchen-use-soon .kitchen-section-title { font-size:calc(var(--type-base) + 1.6px); }
   .kitchen-stock-strip { @apply rounded-xl border bg-card; display:grid; flex:1; min-width:0; overflow:hidden; }
   .kitchen-stock-item { display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 16px 8px 12px; border-bottom:1px solid oklch(var(--border)); font-size:calc(var(--type-base) - 2px); line-height:1.4; transition:background-color var(--duration-fast,150ms) ease-out; }

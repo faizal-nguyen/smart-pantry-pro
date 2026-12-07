@@ -64,7 +64,8 @@ export default {
 				},
 				warning: {
 					DEFAULT: 'oklch(var(--warning) / <alpha-value>)',
-					foreground: 'oklch(var(--warning-foreground) / <alpha-value>)'
+					foreground: 'oklch(var(--warning-foreground) / <alpha-value>)',
+					ink: 'oklch(var(--warning-ink) / <alpha-value>)'
 				},
 				info: {
 					DEFAULT: 'oklch(var(--info) / <alpha-value>)',

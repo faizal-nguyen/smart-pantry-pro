@@ -195,7 +195,7 @@ function RecipeDetailContent({ id }: { id?: string }) {
         {recipe.cuisine_category && <Badge variant="secondary">{recipe.cuisine_category}</Badge>}
         <span className="flex items-center gap-1"><Clock className="w-4 h-4" aria-hidden="true" />{minutes == null ? 'Durée à vérifier' : minutes + ' min'}</span>
         {!recipe.servings && <span className="flex items-center gap-1"><Users className="w-4 h-4" aria-hidden="true" />Portions de base à vérifier</span>}
-        {recipe.difficulty != null && <span className="flex gap-1" aria-label={'Difficulté ' + recipe.difficulty + '/5'}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={'w-4 h-4 ' + (index < recipe.difficulty! ? 'fill-warning text-warning' : '')} aria-hidden="true" />)}</span>}
+        {recipe.difficulty != null && <span className="flex gap-1" aria-label={'Difficulté ' + recipe.difficulty + '/5'}>{Array.from({ length: 5 }, (_, index) => <Star key={index} className={'w-4 h-4 ' + (index < recipe.difficulty! ? 'fill-warning-ink text-warning-ink' : '')} aria-hidden="true" />)}</span>}
       </div>
     </header>
     <div className="mb-4 space-y-3"><RecipePendingChoice/>{reference&&<RecipeLibraryActions recipe={reference} name={recipe.name} detail/>}</div>
