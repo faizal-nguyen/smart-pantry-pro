@@ -25,21 +25,10 @@
  */
 
 /**
- * Pipeline:
- *   1. NFD-decompose (`é` → `e` + combining acute)
- *   2. Strip combining marks (`\p{Diacritic}`)
- *   3. Lowercase
- *   4. Trim + collapse interior whitespace runs
+ * NFD, diacritics stripped, lowercase, trimmed, whitespace collapsed. Moved to
+ * `packages/shared/src/policy-text.ts` by V11-03 E2 (the recipe facets need it there).
  */
-export function normalizePolicyText(input: string): string {
-  if (!input) return '';
-  return input
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, ' ');
-}
+export { normalizePolicyText } from '@smart/shared';
 
 // Per-vowel/consonant classes covering the diacritic forms we see in
 // French + transliterated culinary terms. Lowercase only — the resulting

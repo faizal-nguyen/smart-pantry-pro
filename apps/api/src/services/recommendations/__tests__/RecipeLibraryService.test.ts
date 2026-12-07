@@ -110,6 +110,16 @@ describe('RecipeLibraryService', () => {
     const asked = selects.flatMap(([table, columns]) => selectedColumns(table, columns));
     expect(asked.length).toBeGreaterThan(20);
     expect(asked.filter(([table, column]) => !SCHEMA[table]?.includes(column))).toEqual([]);
+    // E2 facets: meal type and difficulty of recipes, difficulty of the catalogue (also read for saved copies).
+    for (const column of [['recipes', 'meal_type'], ['recipes', 'difficulty'], ['recipes_catalog', 'difficulty']]) expect(asked).toContainEqual(column);
+  });
+
+  it('filters by a catalogue difficulty through a saved copy, with no query added', async () => {
+    const { client, calls } = database({ ...largeLibrary(), user_recipes: [saved(1, catalogRow(1, { difficulty: 5 }))] });
+    const result = await read(client, { difficulty: 'hard' });
+    expect(result.items.map(item => item.reference.id)).toEqual([uuid(7, 1)]);
+    expect(result.hidden_unknown?.count).toBe(1452);
+    expect(calls).toHaveLength(6);
   });
 
   it('reads every accessible recipe past the 1000-row response limit, without silent truncation', async () => {

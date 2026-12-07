@@ -162,6 +162,12 @@ describe('extractRecipeFacets — dietary flags (§9.4)', () => {
     const f = extractRecipeFacets([ing('boeuf haché')], FIXED);
     expect(f.dietary_flags).not.toContain('vegetarien');
   });
+
+  it('reads the œ ligature and typographic apostrophes (V11-03 E2)', () => {
+    const f = extractRecipeFacets([ing('Bœuf bourguignon'), ing('Jaune d’œuf')], FIXED);
+    expect(f.protein_families).toEqual(['boeuf', 'oeuf']);
+    expect(f.dietary_flags).not.toContain('vegetarien');
+  });
 });
 
 describe('extractRecipeFacets — purity + output shape', () => {
