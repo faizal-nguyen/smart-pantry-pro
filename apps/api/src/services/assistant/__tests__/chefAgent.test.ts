@@ -63,6 +63,10 @@ describe('chefAgent — chefSystemPrompt', () => {
     expect(prompt).toMatch(/[Zz]éro alcool/);
   });
 
+  it('names a library match that needs several purchases instead of denying it (iPhone 2026-12-07, ramen)', () => {
+    expect(prompt).toMatch(/recent_suggestions, rempli seulement quand cookable_now et almost_cookable sont vides, liste des recettes de sa bibliothèque[\s\S]*Ne dis jamais qu'aucune recette n'existe quand recent_suggestions en contient une/);
+  });
+
   it("prioritises BDD recipes over invented ones", () => {
     expect(prompt).toMatch(/BDD d'abord/);
     expect(prompt).toMatch(/`name` exact/);

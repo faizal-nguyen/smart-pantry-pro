@@ -22,6 +22,15 @@ test('a different private portion count leaves servings and scaled quantities on
   expect(JSON.stringify(matching)).toContain('Conservation à vérifier');
 });
 
+test('a library match missing several ingredients reaches the model with what to buy, as its card shows it (iPhone 2026-12-07)', () => {
+  const ramen = { ...recipe, id: 'ramen', name: 'Chicken Katsu Ramen', reference: { id: 'ramen', source: 'recipes' },
+    availability: { status: 'missing', missing: [{ ingredient_name: 'Nouilles ramen', quantity: 200, unit: 'g', reason: 'NOT_IN_STOCK' }], uncertainties: [] } };
+  const shaped = recommendationModelContext({ ...result(), cookable_now: [], recent_suggestions: [ramen, ramen, ramen] }, 2) as { recent_suggestions: Array<Record<string, unknown>> };
+  expect(shaped.recent_suggestions).toHaveLength(2);
+  expect(shaped.recent_suggestions[0]).toMatchObject({ name: 'Chicken Katsu Ramen', missing: [{ ingredient_name: 'Nouilles ramen', needs_purchase: true }] });
+  const withCookable = recommendationModelContext({ ...result(), recent_suggestions: [ramen] }, 2) as { recent_suggestions: unknown[] };
+  expect(withCookable.recent_suggestions).toEqual([]);
+});
 test('sharing disabled removes inferred profile details from model transport while preserving full UI evidence', () => {
   const original = result();
   const serialised = JSON.stringify(recommendationModelContext(original));

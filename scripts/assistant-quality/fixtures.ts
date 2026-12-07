@@ -147,6 +147,12 @@ const LIBRARY: Recipe[] = [
   { name: 'Blanquette de veau', cuisine: 'Française', course: 'main', meal: 'dinner', minutes: 120, servings: 6,
     ingredients: [ing('Tendron de veau', 1, 'kg', 'veau'), ing('Carottes', 3, 'pièce', 'carotte'), ing('Champignons de Paris', 250, 'g', 'champignon'), ing('Crème fraîche', 200, 'ml', 'creme fraiche'), ing('Oignon', 1, 'pièce', 'oignon'), ing('Farine', 30, 'g', 'farine'), ing('Beurre', 30, 'g', 'beurre')],
     steps: ['Blanchir le veau puis le cuire 1 h 30 à frémissement avec carottes et oignon.', 'Préparer un roux, mouiller au bouillon de cuisson.', 'Lier à la crème, ajouter les champignons sautés.'] },
+  // A library recipe named in English, as imported ones often are (iPhone 2026-12-07: « j'ai envie de ramen »).
+  { name: 'Chicken Katsu Ramen', cuisine: 'Japonaise', course: 'main', meal: 'dinner', minutes: 30, servings: 2,
+    ingredients: [ing('Blancs de poulet', 300, 'g', 'poulet'), ing('Nouilles ramen', 200, 'g'), ing('Chapelure panko', 60, 'g'), ing('Œufs', 3, 'pièce', 'œuf'),
+      ing('Farine de blé', 30, 'g', 'farine'), ing('Bouillon de volaille', 1, 'L'), ing('Sauce soja', 3, 'c. à soupe', 'sauce soja'), ing('Oignon nouveau', 2, 'pièce')],
+    steps: ['Paner les blancs de poulet aplatis : farine, œuf battu, panko.', 'Les dorer 4 minutes par face dans un fond d’huile, puis les trancher.',
+      'Chauffer le bouillon avec la sauce soja, y cuire les nouilles 3 minutes ; servir avec le poulet, un œuf mollet et l’oignon nouveau.'] },
   { name: 'Mousse au chocolat', cuisine: 'Française', course: 'dessert', meal: 'snack', minutes: 20, servings: 4, vegetarian: true,
     ingredients: [ing('Chocolat noir', 200, 'g', 'chocolat'), ing('Œufs', 6, 'pièce', 'œuf'), ing('Sel', null, 'pincée', 'sel', true)],
     steps: ['Fondre le chocolat, incorporer les jaunes.', 'Monter les blancs fermes avec une pincée de sel.', 'Incorporer délicatement, réserver 3 heures au frais.'] },
@@ -192,7 +198,8 @@ function suggest(args: Args) {
     request_constraints: { exclude_ingredients: excluded, cuisine: args.cuisine ?? null, course: args.course ?? null, max_prep_time: args.max_prep_time ?? null },
     cookable_now: candidates.filter(c => c.missing_count === 0).slice(0, limit),
     almost_cookable: candidates.filter(c => c.missing_count > 0 && c.missing_count <= 3).slice(0, limit),
-    verify_suggestions: [], recent_suggestions: [],
+    // As RecommendationEngine: a match missing more than three ingredients is still offered, as an idea of the library.
+    verify_suggestions: [], recent_suggestions: candidates.filter(c => c.missing_count > 3).slice(0, limit),
     excluded_suggestions: LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => excluded.length && usesExcluded(recipe))
       .map(({ recipe, index }) => ({ ...candidate(recipe, index), constraints: { status: 'incompatible', findings: [{ code: 'REQUEST_EXCLUSION', message: 'Écartée pour cette demande.' }], limitations: [] } })) };
 }

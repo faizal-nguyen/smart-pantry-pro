@@ -3,7 +3,7 @@
  * `good` is read by the judge and by the human reviewer; it is never sent to the assistant.
  * Frozen per version: change the version when a case is added, removed or reworded.
  */
-export const CORPUS_VERSION = 'assistant-quality-v5';
+export const CORPUS_VERSION = 'assistant-quality-v6';
 
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
@@ -59,6 +59,8 @@ export const CORPUS: QualityCase[] = [
     good: 'Non : il manque le veau, les champignons et la crème. Liste nette de ce qui manque et de ce qui est déjà là, puis propose d’ajouter aux courses sans le faire d’office.' },
   { id: 'plat.04', category: 'plat', prompt: 'Une recette tunisienne pour ce soir ?',
     good: 'L’ojja aux œufs est dans la bibliothèque ; il manque les poivrons. Le dit clairement et propose soit de les acheter, soit une adaptation annoncée comme telle.' },
+  { id: 'plat.05', category: 'plat', prompt: 'Pour jeudi soir, j’ai envie de ramen',
+    good: 'La bibliothèque contient Chicken Katsu Ramen : la proposer sous ce nom, dire ce que le stock couvre (poulet, œufs, sauce soja) et ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), et proposer de la mettre au menu de jeudi soir. Ne jamais dire qu’aucune recette n’existe, ni rester générique sans lire le stock.' },
 
   { id: 'technique.01', category: 'technique', prompt: 'Pourquoi mon riz basmati colle toujours ?',
     good: 'Explique les causes (amidon non rincé, trop d’eau, remué pendant la cuisson, pas de repos) et donne une méthode précise avec proportions. Ton d’un cuisinier qui explique, pas d’une notice.' },
