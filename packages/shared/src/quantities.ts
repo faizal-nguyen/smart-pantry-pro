@@ -1,3 +1,5 @@
+import { boundedMemo } from './memo.js';
+
 export type QuantityDimension = 'mass' | 'volume' | 'count';
 
 const UNITS: Record<string, { unit: string; dimension: QuantityDimension; factor: number }> = {};
@@ -16,8 +18,14 @@ register('c. a soupe', 'volume', 15, ['c.a.s', 'c.a.s.', 'cuillere a soupe', 'cu
 register('c. a cafe', 'volume', 5, ['c.a.c', 'c.a.c.', 'cuillere a cafe', 'cuilleres a cafe', 'tsp', 'teaspoon', 'teaspoons']);
 register('piece', 'count', 1, ['pieces', 'unite', 'unites', 'unit', 'units', 'pcs', 'pc', 'u']);
 
+// Names repeat across ingredient × lot pairs: both helpers are cached (V11-03 E0, section 3.3).
+// Longer text, such as a recipe step, is computed without being kept.
+const NAME_CACHE = { size: 10_000, maxKeyLength: 200 } as const;
+const normalizeRaw = (value: string): string =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const normalizedName = boundedMemo(normalizeRaw, NAME_CACHE.size, { maxKeyLength: NAME_CACHE.maxKeyLength });
 export function normalizeIngredientName(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return normalizedName(value);
 }
 
 // A complement after the shared words names another product: "lait de coco" is not "lait".
@@ -31,10 +39,16 @@ const TAP_WATER_WORDS = new Set(['chaude', 'froide', 'tiede', 'bouillante', 'gla
 const PLAIN_LETTERS: Record<string, string> = { 'œ': 'oe', 'æ': 'ae', 'đ': 'd', 'ð': 'd', 'ø': 'o', 'ł': 'l', 'ß': 'ss' };
 
 /** Accent-, case-, punctuation- and plural-insensitive words of a product or ingredient name. */
-export function ingredientNameTokens(value: string): string[] {
-  return normalizeIngredientName(value).replace(/[œæđðøłß]/g, letter => PLAIN_LETTERS[letter])
+const nameTokens = boundedMemo(
+  (value: string): readonly string[] => normalizeRaw(value).replace(/[œæđðøłß]/g, letter => PLAIN_LETTERS[letter])
     .split(/[^a-z0-9]+/).filter(Boolean)
-    .map(token => token.length > 3 && /[sx]$/.test(token) ? token.slice(0, -1) : token);
+    .map(token => token.length > 3 && /[sx]$/.test(token) ? token.slice(0, -1) : token),
+  NAME_CACHE.size,
+  { maxKeyLength: NAME_CACHE.maxKeyLength },
+);
+export function ingredientNameTokens(value: string): string[] {
+  // A copy, so that no caller can alter the cached words.
+  return [...nameTokens(value)];
 }
 
 /**

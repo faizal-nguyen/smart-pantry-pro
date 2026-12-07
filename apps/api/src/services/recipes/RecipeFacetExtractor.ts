@@ -22,6 +22,7 @@
  *
  * No I/O. Pure data transform → trivial to unit-test (AC §9.4).
  */
+import { boundedMemo } from '@smart/shared';
 import { normalizePolicyText } from '../recipeQuality/normalizePolicyText.js';
 
 // ---------- Types -----------------------------------------------------------
@@ -269,16 +270,21 @@ export function extractRecipeFacets(
  * harmless in a French culinary corpus, and the cut taxonomy is small
  * enough to audit by hand if a token ever needs to opt out.
  */
-function containsToken(normalizedText: string, normalizedToken: string): boolean {
-  if (!normalizedText || !normalizedToken) return false;
+// Rule tokens are fixed: each pattern is compiled once (V11-03 E0, section 3.3).
+// No `g` flag, so a shared RegExp keeps no state between tests.
+const tokenPattern = boundedMemo((normalizedToken: string): RegExp | null => {
   const t = normalizePolicyText(normalizedToken);
   const words = t.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return false;
+  if (words.length === 0) return null;
   const escapedWords = words.map((w) => {
     const e = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return `${e}[sx]?`;
   });
   const pattern = escapedWords.join('\\s+');
-  const rgx = new RegExp(`(^|[^a-z0-9])${pattern}([^a-z0-9]|$)`);
-  return rgx.test(normalizedText);
+  return new RegExp(`(^|[^a-z0-9])${pattern}([^a-z0-9]|$)`);
+}, 1_000);
+
+function containsToken(normalizedText: string, normalizedToken: string): boolean {
+  if (!normalizedText || !normalizedToken) return false;
+  return tokenPattern(normalizedToken)?.test(normalizedText) ?? false;
 }

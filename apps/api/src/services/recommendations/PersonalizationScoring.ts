@@ -1,4 +1,4 @@
-import { allocateRecipeStock,convertQuantity,ingredientMatchRank,normalizeIngredientName,qualifyLots,type ConstraintEvaluation,type NutritionEstimate,type NutritionProfileSettings,type QualifiedLot } from '@smart/shared';
+import { allocateRecipeStock,boundedMemo,convertQuantity,ingredientMatchRank,normalizeIngredientName,qualifyLots,type ConstraintEvaluation,type NutritionEstimate,type NutritionProfileSettings,type QualifiedLot } from '@smart/shared';
 import { RecipePolicySanitizer } from '../recipeQuality/RecipePolicySanitizer.js';
 import type { RecipeWithIngredients } from './types.js';
 import {NUTRIENTS,nutritionFromRecipeSnapshot,SourcedRecipeNutritionSchema,conservationReviewRequired,type NutrientKey} from '@smart/shared';
@@ -10,7 +10,8 @@ export interface IngredientProduct {
 }
 // V11-01 E1: lot qualification is shared with the week's shopping (packages/shared/src/lot-qualification.ts).
 export { qualifyLots, type QualifiedLot } from '@smart/shared';
-const norm = (text:string) => normalizeIngredientName(text).replace(/œ/g,'oe').replace(/[_-]/g,' ');
+// Profile terms and aliases are compared again for every ingredient: their normal form is cached (V11-03 E0).
+const norm = boundedMemo((text:string) => normalizeIngredientName(text).replace(/œ/g,'oe').replace(/[_-]/g,' '),10_000,{maxKeyLength:200});
 const contains = (text:string,term:string) => (` ${norm(text)} `).includes(` ${norm(term)} `);
 // Ingredient identities stay separate from allergen families: excluding butter
 // does not silently turn into excluding every dairy ingredient.
