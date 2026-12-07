@@ -1,7 +1,7 @@
 /**
  * PRP-235 PR6 + fix(a11y) — AppearanceSection.
  *
- * 1) Theme toggle light/dark via `useTheme` (V1, livré en PR1)
+ * 1) Theme: the device's setting, light or dark, in an iOS segmented control (colorize 2026-12-07)
  * 2) Carte « Préférences système détectées » read-only via
  *    `useAccessibility` — possible maintenant que le hook a été
  *    re-formaté (auparavant cassé avec `\n` littéraux à L68+).
@@ -14,14 +14,13 @@
  * fausse promesse (pas d'override possible depuis l'app).
  */
 import React from 'react';
-import { Accessibility, Moon, Palette, Sun } from 'lucide-react';
+import { Accessibility, Palette } from 'lucide-react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { useTheme } from '@/hooks/useTheme';
+import { useTheme, type ThemePreference } from '@/hooks/useTheme';
 import { useAccessibility } from '@/hooks/useAccessibility';
 import { toast } from 'sonner';
 
@@ -45,16 +44,16 @@ function OsPreferenceRow({ label, detected, description }: OsPreferenceRowProps)
   );
 }
 
+const THEME_OPTIONS = [{ value:'system', label:'Système' }, { value:'light', label:'Clair' }, { value:'dark', label:'Sombre' }] as const;
+const THEME_CHOSEN: Record<ThemePreference, string> = { system:'Le thème suit ton appareil.', light:'Thème clair activé.', dark:'Thème sombre activé.' };
+
 export default function AppearanceSection() {
-  const { theme, setTheme } = useTheme();
+  const { preference, setTheme } = useTheme();
   const { settings } = useAccessibility();
 
-  const handleToggle = () => {
-    const next = theme === 'light' ? 'dark' : 'light';
+  const choose = (next: ThemePreference) => {
     setTheme(next);
-    toast('Thème modifié', {
-      description: `Mode ${next === 'dark' ? 'sombre' : 'clair'} activé.`,
-    });
+    toast('Thème modifié', { description: THEME_CHOSEN[next] });
   };
 
   return (
@@ -70,27 +69,8 @@ export default function AppearanceSection() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {theme === 'light' ? (
-                <Sun className="h-5 w-5 text-yellow-500" aria-hidden="true" />
-              ) : (
-                <Moon className="h-5 w-5 text-blue-500" aria-hidden="true" />
-              )}
-              <div>
-                <Label htmlFor="settings-theme-toggle">Mode sombre</Label>
-                <p className="text-sm text-muted-foreground">
-                  {theme === 'light' ? 'Désactivé' : 'Activé'}
-                </p>
-              </div>
-            </div>
-            <Switch
-              id="settings-theme-toggle"
-              checked={theme === 'dark'}
-              onCheckedChange={handleToggle}
-              aria-label="Activer le mode sombre"
-            />
-          </div>
+          <SegmentedControl<ThemePreference> legend="Thème" options={THEME_OPTIONS} value={preference} onValueChange={choose} />
+          <p className="mt-2 text-sm text-muted-foreground">« Système » suit le réglage clair ou sombre de ton appareil.</p>
         </CardContent>
       </Card>
 
