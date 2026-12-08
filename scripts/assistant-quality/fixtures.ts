@@ -96,7 +96,8 @@ const WEEK_SHOPPING = [{ name: 'Œufs (boîte de 6)', quantity: 1, unit: 'boîte
 export type Household = 'quotidien' | 'semaine';
 let household: Household = 'quotidien';
 /** Cases run one after the other: each selects its household before the agent is called. */
-export function selectHousehold(name: Household): void { household = name; }
+let planned = false;
+export function selectHousehold(name: Household, options: { menu?: boolean } = {}): void { household = name; planned = options.menu === true; }
 const stock = () => household === 'semaine' ? WEEK_STOCK : STOCK;
 
 export const inventoryItems = () => stock().map((row, index) => ({
@@ -239,6 +240,21 @@ function weekProposal(args: Record<string, unknown>) {
       meals: slots.flatMap((slot, index) => library[index] ? [{ ...slot, name: library[index].recipe, recipe: { id: uuid('66666666', index + 1), source: 'recipes' }, servings: 2 }] : []) }] };
 }
 
+/** The everyday household's menu, for the cases that ask for one: days from today, meal, library index. */
+const DAILY_MENU: Array<{ offset: number; meal_type: string; recipe: number }> = [
+  { offset: 0, meal_type: 'dinner', recipe: 1 }, // ce soir : curry de pois chiches aux épinards
+  { offset: 2, meal_type: 'dinner', recipe: 2 }, // après-demain soir : poulet rôti au citron et courgettes
+  { offset: 4, meal_type: 'lunch', recipe: 4 }, // dans quatre jours, midi : spaghetti aux tomates cerises
+];
+function mealPlan() {
+  return { entries: DAILY_MENU.map((meal, index) => {
+    const date = new Date(Date.now() + meal.offset * 86_400_000);
+    const weekday = (date.getUTCDay() + 6) % 7;
+    return { id: uuid('88888888', index + 1), week_start_date: day(meal.offset - weekday), day_of_week: weekday, meal_type: meal.meal_type,
+      recipe_id: uuid('22222222', meal.recipe + 1), recipe_name: LIBRARY[meal.recipe].name, servings: 2 };
+  }) };
+}
+
 export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_inventory') {
     const all = inventoryItems();
@@ -258,7 +274,7 @@ export function toolResult(tool: string, args: Args): unknown {
     const items = (household === 'semaine' ? WEEK_SHOPPING : DAILY_SHOPPING).map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
     return { items: typeof args.purchased === 'boolean' ? items.filter(item => item.is_purchased === args.purchased) : items };
   }
-  if (tool === 'read_meal_plan') return { week_start: day(0), meals: [] };
+  if (tool === 'read_meal_plan') return planned ? mealPlan() : { week_start: day(0), meals: [] };
   if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
   if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };
   if (tool === 'search_web_recipes') return { status: 'empty', sources: [] };

@@ -21,12 +21,16 @@ export interface CaseRun {
   id: string; category: string; prompt: string; history: QualityCase['history']; good: string;
   /** A « Le plus du chef » line is expected (corpus `expectsTeaching`). */
   teaches: boolean;
-  message: string; tools: ToolTrace[]; pending: string[]; latency_ms: number;
+  /** What the person expects of writes (corpus `autonomy`); null when the case says nothing. */
+  autonomy: 'propose' | 'act' | null;
+  message: string; tools: ToolTrace[]; pending: string[];
+  /** Writes the agent ran without a confirmation (low-risk tools), in call order. */
+  executed: string[]; latency_ms: number;
   model_calls: number; llm_usd: number | null; error: string | null;
 }
 
 export async function runCase(test: QualityCase, config: AssistantModelConfig, provider: AICompletionClient): Promise<CaseRun> {
-  selectHousehold(test.household ?? 'quotidien');
+  selectHousehold(test.household ?? 'quotidien', { menu: test.menu });
   const tools: ToolTrace[] = [];
   const registry = new ToolRegistry();
   const handlers = new ToolHandlerRegistry();
@@ -58,16 +62,17 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
   const service = new VoiceAgentService(provider, { transcribe: async () => { throw new Error('VOICE_NOT_IN_BENCH'); } } as never, registry, handlers, writer,
     new ConfirmationTokenSigner('fictitious-quality-bench-secret-'.repeat(3)), { modelConfig: config, memoryService: memory, contextBuilder });
   const ctx = { userId: USER, userClient: {}, adminClient: {}, productResolver: {} } as unknown as ToolExecutionContext;
-  const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good, teaches: expectsTeaching(test) };
+  const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good, teaches: expectsTeaching(test), autonomy: test.autonomy ?? null };
   const started = Date.now();
+  const executed = () => tools.map(trace => trace.tool).filter(tool => tool !== 'ask_clarification' && registry.get(tool).defaultRiskTier !== 'read');
   try {
     const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),
       ...(test.history?.length ? { conversationId: CONVERSATION } : {}) }, ctx);
-    return { ...base, message: response.message, tools, pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
+    return { ...base, message: response.message, tools, executed: executed(), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
       latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
       llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
   } catch (error) {
-    return { ...base, message: '', tools, pending: [], latency_ms: Date.now() - started, model_calls: 0, llm_usd: null,
+    return { ...base, message: '', tools, executed: executed(), pending: [], latency_ms: Date.now() - started, model_calls: 0, llm_usd: null,
       error: error instanceof Error ? error.message.slice(0, 120) : 'unknown' };
   }
 }

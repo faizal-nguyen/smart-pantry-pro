@@ -18,6 +18,7 @@ import { benchmarkConfig, DEFAULT_PRESET, freezeConfig, type AssistantModelConfi
 import { createOpenAICompletionClient, parseCompletion, providerErrorSummary } from '../apps/api/src/services/ai/OpenAITransport.js';
 import { maximumCallCost, measureCost } from '../apps/api/src/services/ai/ModelPricing.js';
 import { CORPUS, CORPUS_VERSION } from './assistant-quality/corpus.js';
+import { EXPLORE, EXPLORE_VERSION } from './assistant-quality/explore.js';
 import { runCase, type CaseRun } from './assistant-quality/harness.js';
 import { CRITERIA, JUDGE_MODEL, JUDGE_VERSION, TEACHING, judge, type Criterion, type Verdict } from './assistant-quality/judge.js';
 
@@ -31,6 +32,8 @@ const directory = 'output/assistant-quality';
 const jsonPath = `${directory}/${label}.json`;
 const budget = Number(flag('budget'));
 const only = flag('only');
+const exploring = flag('corpus') === 'explore';
+const cases = exploring ? EXPLORE : CORPUS;
 
 type Graded = CaseRun & { verdict: Verdict | null };
 interface Report {
@@ -55,7 +58,7 @@ function configFor(name: string): AssistantModelConfig {
     limits: { ...base.limits, maxUsd: SOL_EVERYWHERE_MAX_USD } });
 }
 const config = configFor(preset);
-const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: CORPUS_VERSION,
+const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: exploring ? EXPLORE_VERSION : CORPUS_VERSION,
   judge_version: JUDGE_VERSION, judge_model: live ? JUDGE_MODEL : null, preset, configuration_version: config.version,
   started_at: new Date().toISOString(), finished_at: null, budget_usd: live ? budget : 0, reserved_usd: 0, observed_usd: 0, stop_reason: null, cases: [] };
 mkdirSync(directory, { recursive: true });
@@ -84,7 +87,7 @@ const offlineProvider: AICompletionClient = { complete: async request => ({ mode
   usage: { prompt_tokens: 100, completion_tokens: 10, cached_tokens: 0, cache_write_tokens: 0 } }) };
 
 const provider = live ? liveProvider(key!) : offlineProvider;
-for (const test of CORPUS) {
+for (const test of cases) {
   if (only && test.id !== only) continue;
   if (report.stop_reason) break;
   const run = await runCase(test, config, provider);
@@ -109,6 +112,11 @@ const teachingAverage = (cases: Graded[]) => mean(cases.flatMap(c => typeof c.ve
 /** The visible « Le plus du chef » line, counted without a model. */
 const CHEF_PLUS_LINE = /le plus du chef\s*:/i;
 const hasChefPlus = (c: Graded) => CHEF_PLUS_LINE.test(c.message);
+/** A library recipe reached the model (cookable, nearly, or needing purchases) while the answer still listed off-library ideas. */
+const libraryMatched = (c: Graded) => c.tools.some(t => t.tool === 'suggest_recipes_for_context'
+  && ['cookable_now', 'almost_cookable', 'recent_suggestions'].some(bucket => ((t.result as Record<string, unknown>)?.[bucket] as unknown[] | undefined)?.length));
+const OFF_LIBRARY = /hors biblioth/i;
+const executedOf = (c: Graded) => c.executed ?? [];
 
 const baselinePath = flag('baseline');
 const baseline = baselinePath ? JSON.parse(readFileSync(baselinePath, 'utf8')) as Report : null;
@@ -136,6 +144,9 @@ const lines = [
   '',
   `Lignes « Le plus du chef » : ${report.cases.filter(c => c.teaches && hasChefPlus(c)).length} sur ${report.cases.filter(c => c.teaches).length} réponses culinaires ; ${report.cases.filter(c => !c.teaches && hasChefPlus(c)).length} sur les ${report.cases.filter(c => !c.teaches).length} autres (attendu : 0).`,
   '',
+  `Autonomie, sans modèle : ${report.cases.filter(c => c.autonomy === 'propose' && executedOf(c).length).length} réponse(s) sur ${report.cases.filter(c => c.autonomy === 'propose').length} ont modifié quelque chose sans qu’on le demande (${report.cases.filter(c => c.autonomy === 'propose' && executedOf(c).length).map(c => `${c.id} : ${executedOf(c).join(', ')}`).join(' ; ') || 'aucune'}) ; ${report.cases.filter(c => c.autonomy === 'act' && !executedOf(c).length && !c.pending.length).length} ordre(s) sur ${report.cases.filter(c => c.autonomy === 'act').length} sont restés sans action.`,
+  `Idées hors bibliothèque alors qu’une recette de la bibliothèque convenait : ${report.cases.filter(c => libraryMatched(c) && OFF_LIBRARY.test(c.message)).map(c => c.id).join(', ') || 'aucune'}.`,
+  '',
   `Réponses notées : ${graded.length}/${report.cases.length}. Faits inventés : ${graded.filter(c => c.verdict!.invente).length}. Écarts à la politique porc/alcool : ${graded.filter(c => c.verdict!.politique).length}. Erreurs : ${report.cases.filter(c => c.error).length}.`,
   '',
   `| Catégorie | Questions | Ensemble | ${TEACHING} |`, '| --- | ---: | ---: | ---: |',
@@ -150,7 +161,7 @@ const lines = [
     ...(c.history?.length ? [`_Après ${c.history.length} échange(s) précédent(s)._`, ''] : []),
     c.error ? `**Erreur : ${c.error}**` : c.message.split('\n').map(line => `> ${line}`).join('\n'),
     '',
-    `Outils : ${c.tools.map(t => t.tool).join(', ') || 'aucun'}${c.pending.length ? ` ; en attente : ${c.pending.join(', ')}` : ''}. ${c.latency_ms} ms, ${c.model_calls} appel(s) de modèle.`,
+    `Outils : ${c.tools.map(t => t.tool).join(', ') || 'aucun'}${executedOf(c).length ? ` ; **exécuté sans confirmation : ${executedOf(c).join(', ')}**` : ''}${c.pending.length ? ` ; en attente : ${c.pending.join(', ')}` : ''}${c.autonomy ? ` ; autonomie attendue : ${c.autonomy === 'act' ? 'agir' : 'proposer'}` : ''}. ${c.latency_ms} ms, ${c.model_calls} appel(s) de modèle.`,
     ...(c.verdict ? [`Notes : ${CRITERIA.map(name => `${name} ${c.verdict!.scores[name]}`).join(', ')}${typeof c.verdict.apprend === 'number' ? `, ${TEACHING} ${c.verdict.apprend}` : ''}${hasChefPlus(c) ? ' ; ligne « Le plus du chef »' : ''}${c.verdict.invente ? ' ; **fait inventé**' : ''}${c.verdict.politique ? ' ; **écart à la politique**' : ''}. ${c.verdict.remarque}`] : []),
     `Attendu : ${c.good}`,
   ]),
