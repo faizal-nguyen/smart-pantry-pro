@@ -1250,12 +1250,10 @@ export class VoiceAgentService {
     // (« quel poids de pâtes », « j'ai un air fryer… ») keeps its answer, with the notice after it (blind spots, 2026-12-08).
     const memoryAsked = executed.some(a => MEMORY_TOOLS.has(a.tool)) || EXPLICIT_MEMORY.test(memoryText(transcript));
     const memoryOnly = memoryAsked && memoryResults.length > 0 && executed.every(a => MEMORY_TOOLS.has(a.tool)) && pending.length === 0;
+    // Otherwise the reply stays as written: the app shows memory_results in their own box under it, with the link to
+    // confirm (AssistantMemoryNotice). Copied into the reply, « Proposition enregistrée » read as an invented action
+    // under a cooking answer (blind spots 2026-12-08, memoire.02).
     if (memoryOnly) message = memoryResults.map(memoryResultNotice).filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' ');
-    else if (!pending.length && message) {
-      const notices = memoryResults.filter(r => r.status === 'awaiting_confirmation' || r.status === 'saved').map(memoryResultNotice)
-        .filter((v,i,a) => !!v && a.indexOf(v) === i);
-      if (notices.length) message = `${message}\n\n${notices.join(' ')}`;
-    }
     if (pending.length) message = synthesizeMessage(executed,pending);
     // iPhone 2026-11-07: « j'ai cuisiné byriani » prepared cook_recipe on all 5 biryani.
     const knownRecipes = new Map([...recipeNames(executed), ...resolvedRecipeNames]);

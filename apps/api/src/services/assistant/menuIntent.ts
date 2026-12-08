@@ -81,5 +81,5 @@ export function menuProposal(tool: string, args: Record<string, unknown>, recipe
  * « Le dahl est au menu de samedi soir » after an order to plan it: a claim of the result. Checked only on a turn that
  * asked for a menu change and wrote none (blind spots 2026-12-08, portions.01); « est déjà prévu au menu » is a read.
  */
-export const MENU_STATE_CLAIM = /(?<![\p{L}])(?:est|sont)\s+(?:maintenant\s+|bien\s+|désormais\s+)?(?:au|dans (?:le|ton))\s+menu(?![\p{L}])/iu;
+export const MENU_STATE_CLAIM = /(?<![\p{L}])(?:est|sont)\s+(?:maintenant\s+|bien\s+|désormais\s+)?(?:au|dans (?:le|ton))\s+menu(?![\p{L}])|(?<![\p{L}])je\s+(?:te\s+)?(?:le\s+|la\s+|les\s+)?(?:mets|place|planifie|programme|ajoute|inscris)(?![\p{L}])[^.?!\n]{0,80}(?<![\p{L}])menu(?![\p{L}])[^.?!\n]*(?=[.!\n]|$)/iu;
 export const MENU_CHANGE_CLAIM = /(?<![\p{L}])(?:mis|ajouté|planifié|programmé|placé|déplacé|décalé|inscrit)e?s?(?![\p{L}])[^.!?]{0,40}(?<![\p{L}])menu(?![\p{L}])|(?<![\p{L}])(?:j['’]ai|je t['’]ai|je l['’]ai)\s+(?:mis|ajouté|planifié|programmé|placé|déplacé|décalé)/iu;

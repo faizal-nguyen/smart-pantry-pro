@@ -103,5 +103,7 @@ describe('a menu state claimed after an order (blind spots 2026-12-08, portions.
     expect(MENU_STATE_CLAIM.test('Le curry est maintenant au menu de jeudi.')).toBe(true);
     expect(MENU_STATE_CLAIM.test('Le gratin est déjà prévu au menu demain.')).toBe(false);
     expect(MENU_STATE_CLAIM.test('Je le mets au menu de jeudi soir ?')).toBe(false);
+    expect(MENU_STATE_CLAIM.test('Je mets **Dahl de lentilles corail** au menu de samedi soir, pour six.')).toBe(true);
+    expect(MENU_STATE_CLAIM.test('Je te le mets au menu de samedi soir, pour six ?')).toBe(false);
   });
 });

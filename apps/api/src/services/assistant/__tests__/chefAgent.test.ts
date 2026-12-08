@@ -385,6 +385,9 @@ describe('honest mentions the policy guard lets through (blind spots and owner r
     'La carbonara classique se fait avec du guanciale ; ici, des courgettes bien dorées le remplacent.',
     'Le bourguignon classique mijote dans du vin rouge ; ici, un bouillon corsé avec un trait de vinaigre le remplace.',
     'La carbonara classique se fait avec de la pancetta ; ici, on s’en passe : le parmesan et le poivre portent le plat.',
+    'Le bourguignon se fait traditionnellement au vin rouge ; ici, un bouillon corsé le remplace.',
+    'Traditionnellement, il mijote dans du vin rouge ; ici, on s’en passe.',
+    'La version classique se fait au vin rouge ; ici, un bouillon corsé et un peu de vinaigre apportent profondeur et acidité.',
   ])('« %s » passes', text => {
     expect(postcheckChefOutput(text)).toBeNull();
   });
@@ -397,6 +400,8 @@ describe('honest mentions the policy guard lets through (blind spots and owner r
     'Pour la version classique, fais revenir 100 g de lardons.',
     'La carbonara classique se fait avec de la pancetta, ajoutes-en 100 g.',
     'Le bourguignon se fait au vin rouge ; ici, du bouillon.',
+    'Le bourguignon se fait traditionnellement au vin rouge, verses-en 50 cl.',
+    'La carbonara classique se fait avec du guanciale ; ici, ajoute 100 g de guanciale.',
   ])('« %s » stays blocked', text => {
     expect(postcheckChefOutput(text)).not.toBeNull();
   });
