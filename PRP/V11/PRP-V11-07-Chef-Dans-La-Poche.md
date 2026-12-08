@@ -172,6 +172,24 @@ Décisions du propriétaire du 8 décembre 2026 :
 
 Mesures dans la synthèse de l'audit : ensemble inchangé au bruit près (série exploratoire 4,43 et 4,46, non-régression 4,30 et 4,23) ; les quatre cas visés passent.
 
+### 6.5 Réalisé : vingt angles morts (8 décembre 2026)
+
+Décisions du propriétaire du 8 décembre 2026, toutes des règles de prompt :
+- **Plats classiques avec porc ou alcool :** le chef dit en une phrase que la version classique en contient et ce qui le remplace ici (« la carbonara classique se fait avec du guanciale ; ici, des courgettes le remplacent »). Le contrôle porc et alcool laisse passer cette référence, et le guanciale rejoint ses règles.
+- **Repas d'invités :** un seul menu avec un parti pris, les quantités pour le nombre annoncé, puis les courses ; un repas d'invités ne passe plus par le plan de semaine.
+- **Correction d'une quantité :** « non, plutôt 3 » vise le nouveau total.
+- **Langue :** le chef écrit toute la réponse dans la langue de la personne.
+- **Plan de six repas ou plus :** une recette de la bibliothèque tient en trois lignes, et les étapes restent pour les idées hors bibliothèque.
+
+Côté serveur :
+- la mémoire ne remplace plus une réponse, et l'allergie d'une invitée ne va pas au profil ;
+- les ordres polis (« tu peux mettre … au menu ») sont exécutés ;
+- un dessert ne lance plus de plan de semaine ;
+- la dernière réponse est gardée jusqu'à 2 000 caractères ;
+- une affirmation sans écriture ne retire que sa phrase.
+
+Mesures : la série « trous » (20 cas) passe de 2,99 à 4,04 et 3,85 ; la non-régression reste dans le bruit (4,21 et 4,16 contre 4,30 et 4,23). Détails, cas restants et rapports dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

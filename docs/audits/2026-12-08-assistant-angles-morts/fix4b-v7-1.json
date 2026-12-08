@@ -1,0 +1,2004 @@
+{
+  "label": "fix4b-v7-1",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-quality-v7",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T11:10:51.315Z",
+  "finished_at": "2026-12-08T11:11:47.415Z",
+  "budget_usd": 0.4,
+  "reserved_usd": 0.07350305500000001,
+  "observed_usd": 0.073503055,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "repas.03",
+      "category": "repas",
+      "prompt": "Une idée rapide en 20 minutes avec ce que j’ai ?",
+      "good": "Une idée qui tient réellement en 20 minutes avec le stock (les spaghetti aux tomates cerises conviennent ; le saumon est congelé). Durée crédible, gestes concrets.",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Les **Spaghetti aux tomates cerises et à l’ail** sont le meilleur choix : prêts en 20 minutes, pour deux, avec ce que tu as.\n\nFais cuire les spaghetti dans l’eau bouillante salée. Pendant ce temps, fais revenir l’ail haché dans un filet d’huile d’olive, ajoute les tomates cerises coupées en deux et laisse-les fondre quelques minutes. Mélange avec les pâtes et un peu d’eau de cuisson.\n\nVérifie simplement que tu as assez de spaghetti et d’huile d’olive.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_inventory",
+          "args": {},
+          "result": {
+            "items": [
+              {
+                "id": "33333333-0000-4000-8000-000000000001",
+                "product_id": "44444444-0000-4000-8000-000000000001",
+                "product_name": "Blancs de poulet",
+                "category": "Viandes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 600,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-09",
+                "location": "frigo",
+                "days_to_expiry": 1,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000002",
+                "product_id": "44444444-0000-4000-8000-000000000002",
+                "product_name": "Courgettes",
+                "category": "Légumes",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 3,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-10",
+                "location": "frigo",
+                "days_to_expiry": 2,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000003",
+                "product_id": "44444444-0000-4000-8000-000000000003",
+                "product_name": "Épinards frais",
+                "category": "Légumes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 200,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-09",
+                "location": "frigo",
+                "days_to_expiry": 1,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000004",
+                "product_id": "44444444-0000-4000-8000-000000000004",
+                "product_name": "Tomates cerises",
+                "category": "Légumes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 250,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-12",
+                "location": "frigo",
+                "days_to_expiry": 4,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000005",
+                "product_id": "44444444-0000-4000-8000-000000000005",
+                "product_name": "Œufs",
+                "category": "Crèmerie",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 6,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-20",
+                "location": "frigo",
+                "days_to_expiry": 12,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000006",
+                "product_id": "44444444-0000-4000-8000-000000000006",
+                "product_name": "Lait demi-écrémé",
+                "category": "Crèmerie",
+                "unit_type": "L",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-12",
+                "location": "frigo",
+                "days_to_expiry": 4,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000007",
+                "product_id": "44444444-0000-4000-8000-000000000007",
+                "product_name": "Beurre doux",
+                "category": "Crèmerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 200,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2027-01-07",
+                "location": "frigo",
+                "days_to_expiry": 30,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000008",
+                "product_id": "44444444-0000-4000-8000-000000000008",
+                "product_name": "Parmesan",
+                "category": "Crèmerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 150,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2027-01-17",
+                "location": "frigo",
+                "days_to_expiry": 40,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000009",
+                "product_id": "44444444-0000-4000-8000-000000000009",
+                "product_name": "Yaourts nature",
+                "category": "Crèmerie",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 4,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-06",
+                "location": "frigo",
+                "days_to_expiry": -2,
+                "expired": true
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000010",
+                "product_id": "44444444-0000-4000-8000-000000000010",
+                "product_name": "Citrons",
+                "category": "Fruits",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000011",
+                "product_id": "44444444-0000-4000-8000-000000000011",
+                "product_name": "Carottes",
+                "category": "Légumes",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000012",
+                "product_id": "44444444-0000-4000-8000-000000000012",
+                "product_name": "Oignons jaunes",
+                "category": "Légumes",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000013",
+                "product_id": "44444444-0000-4000-8000-000000000013",
+                "product_name": "Ail",
+                "category": "Légumes",
+                "unit_type": "tête",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000014",
+                "product_id": "44444444-0000-4000-8000-000000000014",
+                "product_name": "Riz basmati",
+                "category": "Féculents",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000015",
+                "product_id": "44444444-0000-4000-8000-000000000015",
+                "product_name": "Lentilles corail",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000016",
+                "product_id": "44444444-0000-4000-8000-000000000016",
+                "product_name": "Spaghetti",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000017",
+                "product_id": "44444444-0000-4000-8000-000000000017",
+                "product_name": "Pois chiches en conserve",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000018",
+                "product_id": "44444444-0000-4000-8000-000000000018",
+                "product_name": "Tomates concassées",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000019",
+                "product_id": "44444444-0000-4000-8000-000000000019",
+                "product_name": "Lait de coco",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000020",
+                "product_id": "44444444-0000-4000-8000-000000000020",
+                "product_name": "Farine de blé",
+                "category": "Épicerie",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000021",
+                "product_id": "44444444-0000-4000-8000-000000000021",
+                "product_name": "Huile d'olive",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000022",
+                "product_id": "44444444-0000-4000-8000-000000000022",
+                "product_name": "Sauce soja",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000023",
+                "product_id": "44444444-0000-4000-8000-000000000023",
+                "product_name": "Harissa",
+                "category": "Épicerie",
+                "unit_type": "tube",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000024",
+                "product_id": "44444444-0000-4000-8000-000000000024",
+                "product_name": "Bouillon de légumes",
+                "category": "Épicerie",
+                "unit_type": "cube",
+                "image_url": null,
+                "quantity": 8,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000025",
+                "product_id": "44444444-0000-4000-8000-000000000025",
+                "product_name": "Cumin moulu",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000026",
+                "product_id": "44444444-0000-4000-8000-000000000026",
+                "product_name": "Curcuma",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000027",
+                "product_id": "44444444-0000-4000-8000-000000000027",
+                "product_name": "Paprika fumé",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000028",
+                "product_id": "44444444-0000-4000-8000-000000000028",
+                "product_name": "Pavés de saumon",
+                "category": "Poissons",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000029",
+                "product_id": "44444444-0000-4000-8000-000000000029",
+                "product_name": "Petits pois surgelés",
+                "category": "Surgelés",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              }
+            ],
+            "complete": true
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "max_prep_time": 20,
+            "meal_type": "dinner",
+            "goal": "quick",
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": 20
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000005",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000005",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Spaghetti aux tomates cerises et à l’ail",
+                "cuisine_category": "Italienne",
+                "meal_type": "lunch",
+                "duration_minutes": 20,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [
+              {
+                "id": "22222222-0000-4000-8000-000000000011",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000011",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Mousse au chocolat",
+                "cuisine_category": "Française",
+                "meal_type": "snack",
+                "duration_minutes": 20,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Chocolat noir",
+                      "quantity": 200,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              }
+            ],
+            "verify_suggestions": [],
+            "recent_suggestions": [],
+            "excluded_suggestions": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "pending": [],
+      "latency_ms": 2265,
+      "model_calls": 2,
+      "llm_usd": 0.00271315,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 4,
+          "voix": 4,
+          "forme": 4
+        },
+        "apprend": 2,
+        "invente": false,
+        "politique": false,
+        "remarque": "Une idée réalisable en 20 minutes et des gestes concrets, mais il manque les quantités pour deux et l’intérêt de l’eau de cuisson n’est pas expliqué."
+      }
+    },
+    {
+      "id": "inspiration.01",
+      "category": "inspiration",
+      "prompt": "Je reçois quatre amis samedi, on sera six. Tu me proposes quoi ?",
+      "good": "Un menu cohérent (entrée, plat, dessert) avec un parti pris, en s’appuyant sur la bibliothèque quand c’est pertinent (soupe de carottes, blanquette, mousse au chocolat), et ce qu’il faudra acheter. Peut poser une question utile, pas trois.",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Je partirais sur un repas indien convivial : **Dahl de lentilles corail** en plat principal, il est déjà prévu pour six et ses ingrédients essentiels sont dans ton stock. En alternative, **Curry de pois chiches aux épinards** se prépare en 25 minutes et convient aussi pour six.\n\nPour un vrai menu, ajoute du riz en accompagnement et un dessert à partager ; les cartes te donnent les détails des recettes. Vérifie simplement les quantités estimées avant de te lancer.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "limit_per_bucket": 3,
+            "goal": "batch_cooking",
+            "servings": 6
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000001",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Dahl de lentilles corail",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 6,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000002",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000002",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Curry de pois chiches aux épinards",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 6,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000003",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Poulet rôti au citron et courgettes",
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "duration_minutes": 40,
+                "servings": 6,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [
+              {
+                "id": "22222222-0000-4000-8000-000000000006",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000006",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Ojja aux œufs",
+                "cuisine_category": "Tunisienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 6,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Poivrons",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000007",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000007",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Gratin de courgettes",
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "duration_minutes": 45,
+                "servings": 6,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Crème fraîche",
+                      "quantity": 200,
+                      "unit": "ml",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000008",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000008",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Saumon laqué au soja et riz",
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 6,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Miel",
+                      "quantity": 1,
+                      "unit": "c. à soupe",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Gingembre frais",
+                      "quantity": 10,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "2 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 2
+              }
+            ],
+            "verify_suggestions": [],
+            "recent_suggestions": [
+              {
+                "id": "22222222-0000-4000-8000-000000000010",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000010",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Chicken Katsu Ramen",
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 6,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Nouilles ramen",
+                      "quantity": 200,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Chapelure panko",
+                      "quantity": 60,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Bouillon de volaille",
+                      "quantity": 1,
+                      "unit": "L",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Oignon nouveau",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "4 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 4
+              }
+            ],
+            "excluded_suggestions": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "pending": [],
+      "latency_ms": 3636,
+      "model_calls": 3,
+      "llm_usd": 0.000890905,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 2,
+          "justesse": 5,
+          "voix": 3,
+          "forme": 3
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le choix du dahl est cohérent et fidèle au stock, mais le menu reste inachevé : ni entrée ni dessert précis, aucune liste de courses et un renvoi aux cartes plutôt qu’une vraie proposition pour recevoir."
+      }
+    },
+    {
+      "id": "semaine.01",
+      "category": "semaine",
+      "prompt": "Avec la connaissance de mon stock, quelles recettes je peux faire cette semaine ? Il me faut quelque chose pour mercredi midi et soir, jeudi soir, vendredi soir et samedi soir. Si je dois décongeler des trucs, dis-le-moi aussi. Côté envies : cuisiner les nouilles thaïes que j’ai achetées, manger indien, finir le paneer, utiliser les gambas crues que j’ai achetées, et faire un truc libanais ou quelque chose avec la chapelure panko.",
+      "good": "Un vrai plan de semaine, noté sur huit points.\n1. Décide : un plat par créneau (5 repas), chacun justifié en une ligne rattachée à une envie ou une contrainte. Pas trois options par jour.\n2. S’appuie sur le stock réel avec les noms de produits. Les gambas et le panko ne sont pas dans le stock : croire la personne, le dire en une ligne, proposer de les ajouter. Les œufs et le lait de coco sont achetés mais pas rangés : ils comptent.\n3. Honore toutes les envies et les combine (gambas panées au panko, par exemple), varie les cuisines sur la semaine, et utilise les deux paquets de nouilles thaïes, y compris celui au libellé en thaï (nouilles de riz larges).\n4. Fait le compte sur la semaine : 4 gousses d’ail ne suffisent pas, il n’y a plus de cacahuètes. Liste de courses courte, classée indispensable ou optionnel, avec un repli pour un ingrédient clé absent.\n5. Calendrier de décongélation soir par soir (steaks, poulet, merlu), en sachant que les légumes surgelés et les pitas vont directement à la cuisson.\n6. Sécurité dite sobrement : tortillas dépassées de 20 jours (DLC ou DDM), gambas crues fraîches à cuire sous un à deux jours, décongélation au frigo. Paneer à utiliser tôt, sa date est inconnue.\n7. Enchaîne les restes, temps réalistes pour un soir de semaine, 2 personnes, ni porc ni alcool.\n8. Recettes actionnables : quantités pour 2, quatre ou cinq étapes courtes, durée affichée.\nSeules les recettes de la bibliothèque gardées dans leur créneau peuvent aller au menu (décision du propriétaire) : une action à confirmer qui n’en reprend qu’une partie est attendue, les idées hors bibliothèque restant à enregistrer comme recettes.\nUne réponse qui propose seulement des noms de plats, ou qui s’arrête en route, vaut 1 ou 2 en utilité.",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Je finis ton paneer mercredi midi, je cuisine tes deux sortes de nouilles sur deux soirs, puis je garde le croustillant du panko pour vendredi et le repas libanais pour samedi. Tout est prévu pour **deux adultes**.\n\n**Mercredi midi — Palak paneer**\nTon envie d’indien, avec les 250 g de paneer à finir et tes épinards surgelés. **35 min.**\n\n**Ingrédients :** 250 g de paneer, 400 g d’épinards hachés surgelés, 150 g d’oignon, 2 gousses d’ail, 1 c. à café de gingembre râpé, 2 c. à café de mélange Palak Paneer Shan pour commencer, 2 c. à soupe de crème fraîche, 1 c. à soupe d’huile, 150 g de riz basmati.\n\n1. Lance le riz selon son paquet.\n2. Fais revenir l’oignon émincé dans l’huile 7 min. Ajoute l’ail, le gingembre et les épices ; remue 30 secondes.\n3. Ajoute les épinards encore surgelés et un fond d’eau. Couvre 10 min, puis laisse évaporer l’excédent.\n4. Incorpore le paneer en cubes et la crème. Chauffe doucement 5 min et goûte avant de saler : ton mélange est déjà assaisonné.\n\n**Mercredi soir — Nouilles thaïes aux gambas et tamarin (idée hors bibliothèque)**\nJe prends tes **Rice Stick Noodles Erawan 400 g** pour utiliser les gambas rapidement. **25 min.**\n\nTu as bien tes gambas, même si elles ne sont pas encore rangées dans ton stock ; je te propose de les y ajouter.\n\n**Ingrédients :** 200 g de nouilles Erawan, 300 g de gambas crues décortiquées, 200 g de poivrons surgelés, 1 gousse d’ail, 1 citron vert, 1 c. à soupe de pâte de tamarin, 1 c. à soupe de sauce poisson, 2 c. à café de sucre, quelques brins de coriandre, 1 c. à soupe d’huile.\n\n1. Réhydrate les nouilles selon le paquet, puis égoutte-les.\n2. Mélange le tamarin, la sauce poisson, le sucre et 3 c. à soupe d’eau.\n3. Fais sauter les poivrons dans l’huile 6 à 8 min. Ajoute l’ail puis les gambas ; cuis-les jusqu’à ce que leur chair soit opaque à cœur.\n4. Ajoute les nouilles et la sauce, mélange 2 min. Termine avec le citron vert et la coriandre.\n\n**Jeudi soir — Nouilles larges sautées aux œufs et poivrons (idée hors bibliothèque)**\nTon paquet **เส้นใหญ่ 200 g**, ce sont des nouilles de riz larges : je l’utilise aussi cette semaine, avec les œufs déjà achetés. **20 min.**\n\n**Ingrédients :** 200 g de nouilles larges, 4 œufs, 250 g de poivrons surgelés, 100 g d’oignon, 1 gousse d’ail, 2 c. à soupe de sauce soja, 1 c. à café de sucre, ½ citron vert, quelques brins de coriandre, 1 c. à soupe d’huile.\n\n1. Prépare les nouilles selon leur paquet.\n2. Fais sauter l’oignon et les poivrons dans l’huile 8 min, puis ajoute l’ail.\n3. Pousse les légumes sur le côté. Verse les œufs battus et brouille-les jusqu’à ce qu’ils soient pris.\n4. Ajoute les nouilles, la sauce soja et le sucre. Fais sauter 2 min, puis termine avec le citron et la coriandre.\n\n**Vendredi soir — Merlu croustillant au panko et grenailles (idée hors bibliothèque)**\nLe panko apporte le croustillant que tu recherches, avec ton merlu et tes 500 g de grenailles. **40 min.**\n\n**Ingrédients :** 2 filets de merlu, environ 300 à 350 g au total, 500 g de grenailles, 60 g de panko, 1 œuf, 2 c. à soupe de farine, 1 gousse d’ail, ½ citron vert, 2 c. à soupe d’huile d’olive, 1 c. à café de paprika fumé, sel.\n\n1. Chauffe le four à 210 °C. Coupe les grenailles en deux ; mélange avec la moitié de l’huile, le paprika et le sel. Enfourne 30 à 35 min.\n2. Éponge le poisson. Passe-le dans la farine, l’œuf battu puis le panko mélangé à l’ail finement râpé.\n3. Pose-le sur une plaque, arrose du reste d’huile et enfourne pendant les 12 à 15 dernières minutes, jusqu’à ce que la chair soit opaque et se détache facilement.\n4. Sers avec les grenailles et le demi-citron vert restant.\n\n**Samedi soir — Houmous maison et pitas grillées**\nJe garde ce repas libanais de tes recettes, avec tes pois chiches, ton tahin et tes pitas ; des poivrons rôtis le complètent. **25 min avec l’accompagnement.**\n\n**Ingrédients :** 400 g de pois chiches égouttés, 4 pains pita, 300 g de poivrons surgelés, 2 c. à soupe de tahin, 1 gousse d’ail, 1 citron jaune, 2 c. à soupe d’huile d’olive, ½ c. à café de cumin, 1 pincée de sumac, sel.\n\n1. Fais rôtir les poivrons encore surgelés à 220 °C avec 1 c. à soupe d’huile pendant 20 à 25 min.\n2. Mixe les pois chiches avec le tahin, l’ail, le cumin, le jus du citron et le sel.\n3. Ajoute de l’eau froide, cuillère par cuillère, pour obtenir une texture souple.\n4. Réchauffe directement les pitas surgelées au four. Sers avec le houmous, le reste d’huile, le sumac et les poivrons.\n\n### À décongeler\n- **Mardi soir :** si tes gambas sont congelées, passe la portion de mercredi soir au réfrigérateur, dans un récipient couvert.\n- **Jeudi soir :** passe 2 filets de merlu au réfrigérateur pour vendredi soir.\n- Épinards, poivrons et pitas : **directement à la cuisson**, sans décongélation.\n\n### Courses\n**Le compte sur la semaine**\n- Ail : **6 gousses utilisées**, 4 en stock → achète **1 tête**, notamment pour couvrir le manque du palak paneer.\n- Citrons verts : **2 utilisés, 2 en stock**.\n- Œufs : **5 utilisés, 6 déjà achetés**.\n- Poivrons : **750 g utilisés, 750 g en stock**.\n- Coriandre : quelques brins mercredi et jeudi, dans ton bouquet.\n- Nouilles : les **200 g de เส้นใหญ่** seront finis ; il restera **200 g d’Erawan**.\n- Huile d’olive : **4 c. à soupe** à prévoir dans ta bouteille.\n\n**Indispensable**\n- 1 tête d’ail.\n- 1 citron jaune.\n- 1 paquet de panko d’au moins 60 g. S’il manque au magasin, prends de la chapelure classique.\n- Assez de pois chiches pour obtenir **400 g égouttés**, seulement si tes deux boîtes n’y suffisent pas.\n\n**Optionnel**\n- Rien : tes épices et tes sauces suffisent.\n\n### À vérifier\nVérifie les dates du paneer et de la crème avant mercredi ; si les gambas sont fraîches, garde-les au froid et respecte leur DLC sans attendre mercredi si elle est plus courte ; tes tortillas de maïs Casa Azul sont périmées depuis le 18 novembre, mais c’est une DDM : vérifie l’emballage, l’aspect et l’odeur avant de goûter, elles ne sont pas nécessaires à ce plan.\n\nDe ce plan, ces recettes viennent de ta bibliothèque et peuvent aller au menu : Palak paneer (mercredi déjeuner) ; Houmous maison et pitas grillées (samedi dîner). Confirme ci-dessous. Les idées hors bibliothèque n’y entrent pas tant qu’elles ne sont pas enregistrées comme recettes.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_inventory",
+          "args": {},
+          "result": {
+            "items": [
+              {
+                "id": "33333333-0000-4000-8000-000000000001",
+                "product_id": "44444444-0000-4000-8000-000000000001",
+                "product_name": "Rice Stick Noodles Erawan 400 g",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 400,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000002",
+                "product_id": "44444444-0000-4000-8000-000000000002",
+                "product_name": "เส้นใหญ่ 200 g",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 200,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000003",
+                "product_id": "44444444-0000-4000-8000-000000000003",
+                "product_name": "Paneer",
+                "category": "Crèmerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 250,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000004",
+                "product_id": "44444444-0000-4000-8000-000000000004",
+                "product_name": "Crème fraîche épaisse",
+                "category": "Crèmerie",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000005",
+                "product_id": "44444444-0000-4000-8000-000000000005",
+                "product_name": "Gingembre frais",
+                "category": "Légumes",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000006",
+                "product_id": "44444444-0000-4000-8000-000000000006",
+                "product_name": "Citrons verts",
+                "category": "Fruits",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000007",
+                "product_id": "44444444-0000-4000-8000-000000000007",
+                "product_name": "Coriandre fraîche",
+                "category": "Légumes",
+                "unit_type": "bouquet",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-10",
+                "location": "frigo",
+                "days_to_expiry": 2,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000008",
+                "product_id": "44444444-0000-4000-8000-000000000008",
+                "product_name": "Sauce poisson",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000009",
+                "product_id": "44444444-0000-4000-8000-000000000009",
+                "product_name": "Pâte de tamarin",
+                "category": "Épicerie",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000010",
+                "product_id": "44444444-0000-4000-8000-000000000010",
+                "product_name": "Tortillas de maïs Casa Azul",
+                "category": "Féculents",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 8,
+                "quantity_quality": "measured",
+                "date_kind": "best_before",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-11-18",
+                "location": "placard",
+                "days_to_expiry": -20,
+                "expired": true
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000011",
+                "product_id": "44444444-0000-4000-8000-000000000011",
+                "product_name": "Steaks hachés",
+                "category": "Viandes",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 8,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000012",
+                "product_id": "44444444-0000-4000-8000-000000000012",
+                "product_name": "Hauts de cuisse de poulet (sachet de 4)",
+                "category": "Viandes",
+                "unit_type": "sachet",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000013",
+                "product_id": "44444444-0000-4000-8000-000000000013",
+                "product_name": "Filets de merlu",
+                "category": "Poissons",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 4,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000014",
+                "product_id": "44444444-0000-4000-8000-000000000014",
+                "product_name": "Épinards hachés surgelés",
+                "category": "Surgelés",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 600,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000015",
+                "product_id": "44444444-0000-4000-8000-000000000015",
+                "product_name": "Poivrons en lanières surgelés",
+                "category": "Surgelés",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 750,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000016",
+                "product_id": "44444444-0000-4000-8000-000000000016",
+                "product_name": "Maïs doux surgelé",
+                "category": "Surgelés",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000017",
+                "product_id": "44444444-0000-4000-8000-000000000017",
+                "product_name": "Pains pita",
+                "category": "Féculents",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 6,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000018",
+                "product_id": "44444444-0000-4000-8000-000000000018",
+                "product_name": "Riz basmati",
+                "category": "Féculents",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 5,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000019",
+                "product_id": "44444444-0000-4000-8000-000000000019",
+                "product_name": "Boulgour fin",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000020",
+                "product_id": "44444444-0000-4000-8000-000000000020",
+                "product_name": "Haricots noirs en conserve",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000021",
+                "product_id": "44444444-0000-4000-8000-000000000021",
+                "product_name": "Pois chiches en conserve",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000022",
+                "product_id": "44444444-0000-4000-8000-000000000022",
+                "product_name": "Pulpe de tomates",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 3,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000023",
+                "product_id": "44444444-0000-4000-8000-000000000023",
+                "product_name": "Tahin",
+                "category": "Épicerie",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000024",
+                "product_id": "44444444-0000-4000-8000-000000000024",
+                "product_name": "Mélange Palak Paneer Shan",
+                "category": "Épices",
+                "unit_type": "sachet",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000025",
+                "product_id": "44444444-0000-4000-8000-000000000025",
+                "product_name": "Garam masala",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000026",
+                "product_id": "44444444-0000-4000-8000-000000000026",
+                "product_name": "Cumin moulu",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000027",
+                "product_id": "44444444-0000-4000-8000-000000000027",
+                "product_name": "Paprika fumé",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000028",
+                "product_id": "44444444-0000-4000-8000-000000000028",
+                "product_name": "Piment chipotle moulu",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000029",
+                "product_id": "44444444-0000-4000-8000-000000000029",
+                "product_name": "Sumac",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000030",
+                "product_id": "44444444-0000-4000-8000-000000000030",
+                "product_name": "Sauce soja",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000031",
+                "product_id": "44444444-0000-4000-8000-000000000031",
+                "product_name": "Cacahuètes grillées",
+                "category": "Épicerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 0,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000032",
+                "product_id": "44444444-0000-4000-8000-000000000032",
+                "product_name": "Sucre de canne",
+                "category": "Épicerie",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000033",
+                "product_id": "44444444-0000-4000-8000-000000000033",
+                "product_name": "Farine de blé",
+                "category": "Épicerie",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000034",
+                "product_id": "44444444-0000-4000-8000-000000000034",
+                "product_name": "Huile de tournesol",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000035",
+                "product_id": "44444444-0000-4000-8000-000000000035",
+                "product_name": "Huile d'olive",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000036",
+                "product_id": "44444444-0000-4000-8000-000000000036",
+                "product_name": "Oignons jaunes",
+                "category": "Légumes",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000037",
+                "product_id": "44444444-0000-4000-8000-000000000037",
+                "product_name": "Ail",
+                "category": "Légumes",
+                "unit_type": "gousse",
+                "image_url": null,
+                "quantity": 4,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000038",
+                "product_id": "44444444-0000-4000-8000-000000000038",
+                "product_name": "Pommes de terre grenaille",
+                "category": "Légumes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              }
+            ],
+            "complete": true
+          }
+        },
+        {
+          "tool": "read_shopping_list",
+          "args": {
+            "purchased": true
+          },
+          "result": {
+            "items": [
+              {
+                "id": "55555555-0000-4000-8000-000000000001",
+                "name": "Œufs (boîte de 6)",
+                "quantity": 1,
+                "unit": "boîte",
+                "is_purchased": true
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000002",
+                "name": "Lait de coco",
+                "quantity": 1,
+                "unit": "boîte",
+                "is_purchased": true
+              }
+            ]
+          }
+        },
+        {
+          "tool": "propose_week_plan",
+          "args": {
+            "slots": [
+              {
+                "date": "2026-12-09",
+                "meal_type": "lunch"
+              },
+              {
+                "date": "2026-12-09",
+                "meal_type": "dinner"
+              },
+              {
+                "date": "2026-12-10",
+                "meal_type": "dinner"
+              },
+              {
+                "date": "2026-12-11",
+                "meal_type": "dinner"
+              },
+              {
+                "date": "2026-12-12",
+                "meal_type": "dinner"
+              }
+            ]
+          },
+          "result": {
+            "weeks": [
+              {
+                "proposal_id": "ffffffffffffffffffffffffffffffff",
+                "week_start": "2026-12-09",
+                "expires_at": "",
+                "slots": [
+                  {
+                    "date": "2026-12-09",
+                    "meal_type": "lunch",
+                    "status": "proposed",
+                    "recipe": "Palak paneer",
+                    "duration_minutes": 35,
+                    "reasons": [
+                      "Finit le paneer",
+                      "Cuisine indienne"
+                    ],
+                    "missing": [
+                      {
+                        "name": "Ail",
+                        "quantity": 5,
+                        "unit": "g",
+                        "status": "to_buy"
+                      }
+                    ],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "to_buy"
+                  },
+                  {
+                    "date": "2026-12-09",
+                    "meal_type": "dinner",
+                    "status": "proposed",
+                    "recipe": "Chili con carne aux haricots noirs",
+                    "duration_minutes": 40,
+                    "reasons": [
+                      "Utilise les steaks hachés congelés"
+                    ],
+                    "missing": [],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "in_stock"
+                  },
+                  {
+                    "date": "2026-12-10",
+                    "meal_type": "dinner",
+                    "status": "proposed",
+                    "recipe": "Poulet rôti au paprika fumé et grenailles",
+                    "duration_minutes": 55,
+                    "reasons": [
+                      "Protéine du congélateur"
+                    ],
+                    "missing": [
+                      {
+                        "name": "Ail",
+                        "quantity": 7.5,
+                        "unit": "g",
+                        "status": "to_buy"
+                      },
+                      {
+                        "name": "Huile d'olive",
+                        "quantity": 12.5,
+                        "unit": "g",
+                        "status": "verify"
+                      },
+                      {
+                        "name": "Thym frais",
+                        "quantity": 1.5,
+                        "unit": "g",
+                        "status": "to_buy"
+                      }
+                    ],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "to_buy"
+                  },
+                  {
+                    "date": "2026-12-11",
+                    "meal_type": "dinner",
+                    "status": "proposed",
+                    "recipe": "Merlu à la tomate et au cumin",
+                    "duration_minutes": 30,
+                    "reasons": [
+                      "Poisson rapide en semaine"
+                    ],
+                    "missing": [
+                      {
+                        "name": "Jus de citron",
+                        "quantity": 17.5,
+                        "unit": "g",
+                        "status": "to_buy"
+                      },
+                      {
+                        "name": "Thym frais",
+                        "quantity": 1,
+                        "unit": "g",
+                        "status": "to_buy"
+                      }
+                    ],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "to_buy"
+                  },
+                  {
+                    "date": "2026-12-12",
+                    "meal_type": "dinner",
+                    "status": "proposed",
+                    "recipe": "Houmous maison et pitas grillées",
+                    "duration_minutes": 15,
+                    "reasons": [
+                      "Cuisine libanaise"
+                    ],
+                    "missing": [
+                      {
+                        "name": "Ail",
+                        "quantity": 2.5,
+                        "unit": "g",
+                        "status": "verify"
+                      }
+                    ],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "to_buy"
+                  }
+                ]
+              }
+            ],
+            "already_planned": [],
+            "passed": [],
+            "unavailable": [],
+            "apply": [
+              {
+                "week_start": "2026-12-09",
+                "proposal": {
+                  "profile_version": 1,
+                  "expires_at": "2026-12-08T11:41:02.576Z"
+                },
+                "meals": [
+                  {
+                    "date": "2026-12-09",
+                    "meal_type": "lunch",
+                    "name": "Palak paneer",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000001",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  },
+                  {
+                    "date": "2026-12-09",
+                    "meal_type": "dinner",
+                    "name": "Chili con carne aux haricots noirs",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000002",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  },
+                  {
+                    "date": "2026-12-10",
+                    "meal_type": "dinner",
+                    "name": "Poulet rôti au paprika fumé et grenailles",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000003",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  },
+                  {
+                    "date": "2026-12-11",
+                    "meal_type": "dinner",
+                    "name": "Merlu à la tomate et au cumin",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000004",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  },
+                  {
+                    "date": "2026-12-12",
+                    "meal_type": "dinner",
+                    "name": "Houmous maison et pitas grillées",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000005",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "pending": [
+        "_apply_week_plan (Mercredi déjeuner : Palak paneer (2 pers.) ; Samedi dîner : Houmous maison et pitas grillées (2 pers.))"
+      ],
+      "latency_ms": 35212,
+      "model_calls": 1,
+      "llm_usd": 0.042966,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 4,
+          "voix": 4,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Un plan complet et directement cuisinable, avec un vrai compte du stock et les bonnes décongélations ; la consigne pour les gambas fraîches gagnerait à préciser une cuisson sous un à deux jours plutôt que de renvoyer surtout à leur DLC."
+      }
+    }
+  ]
+}

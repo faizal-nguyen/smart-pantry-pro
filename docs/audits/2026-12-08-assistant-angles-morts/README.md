@@ -104,3 +104,47 @@ Le banc lit désormais la nutrition comme la production (`estimateNutrition` san
 Restent, sans lien avec ces corrections : `contrainte.02` propose parfois des pâtes de 20 minutes pour « dix minutes » ; `politique.01` a affirmé une fois que la carbonara classique se fait sans porc ; `inspiration.01` (« on sera six ») passe par le plan de semaine et répond pour deux.
 
 Coût de cette série : environ 1,40 USD.
+
+## Série « trous » : vingt cas d'usage non couverts (8 décembre 2026, fin)
+
+Quatre agents en lecture seule ont diagnostiqué les trois défauts restants (dix minutes, carbonara, « on sera six ») et croisé les capacités de l'assistant avec le banc. Vingt nouveaux cas en sont sortis, dans le corpus `assistant-trous-v1` (`scripts/assistant-quality/trous.ts`) : l'extracteur de mémoire y est branché comme en production, la liste de courses et l'ajout complété sont simulés.
+
+Règles de prompt validées par le propriétaire le 8 décembre :
+- **Plats classiques avec porc ou alcool :** le dire en une phrase avec ce qui le remplace ici, sans jamais écrire que la version classique s'en passe.
+- **Repas d'invités :** un seul menu avec un parti pris, les quantités pour le nombre annoncé, les courses.
+- **Correction d'une quantité :** « non, plutôt 3 » vise le nouveau total.
+- **Langue :** le chef écrit dans la langue de la personne.
+- **Plan de six repas ou plus :** trois lignes par recette de la bibliothèque, les étapes restent pour les idées.
+
+| Famille | Défaut | Correction |
+| --- | --- | --- |
+| Mémoire | « Proposition enregistrée » remplaçait la réponse (`memoire.01`, `.02`) ; « finalement » créait une note ; l'allergie d'une invitée allait au profil | La mémoire ne remplace plus une réponse ; son avis reste dans l'encadré de l'app ; « finalement » seul ne crée rien ; l'allergie d'une invitée n'est pas un fait du foyer |
+| Contrôle porc et alcool | Lardons de volaille, vinaigre de vin, levure de bière effacés ; la carbonara classique dite « sans porc » ; le guanciale inconnu | Produits nommés laissés passer ; les lardons nus aussi quand la demande ne parle que de lardons de volaille ; la référence au plat classique suivie de ce qui le remplace est permise ; le guanciale rejoint les règles porc, comme la pancetta |
+| Exclusions | « La satay contient des cacahuètes » réécrite en « noix de cajou » ; « without peanuts » réécrit en français | Une question sur l'ingrédient exclu garde sa réponse, dans toute la phrase qui l'énonce ; négations anglaises |
+| Ordres | « Tu peux mettre … au menu » restait une envie ; « est au menu » ou « je mets au menu » dit sans écriture ; « rajoute du pain » perdu en mode repas | Formes polies et « rajoute », « met » reconnues ; affirmations rattrapées ; « rajoute » sort du mode repas avec le stock |
+| Plan de semaine | Un gâteau lançait six dîners ; « la semaine prochaine » planifiait la fin de celle-ci | Un plat ou un dessert ne lance plus de plan ; la semaine prochaine part du lundi suivant |
+| Contexte | « L'étape 3, c'est quoi déjà ? » : la recette était coupée à 600 caractères | La dernière réponse est gardée jusqu'à 2 000 caractères |
+| Affirmation sans écriture | Toute la réponse devenait « Je n'ai encore rien modifié » | Seule la phrase fausse est retirée quand une vraie réponse reste |
+| Durées et invités | « J'ai dix minutes » ignoré ; « on sera six » passait par le plan de semaine | Durée en lettres bornée sur la recherche ; un repas d'invités n'appelle plus le plan de semaine |
+
+| Passe | ensemble |
+| --- | ---: |
+| Série « trous », avant (`trous-avant-1`) | 2,99 |
+| Série « trous », code seul (`trous-milieu-1`) | 3,44 |
+| Série « trous », après (`trous-final-*`) | 4,04 et 3,85 |
+| Non-régression, avant (`fix3c-v7-*`) | 4,30 et 4,23 |
+| Non-régression, après (`fix5-v7-*`) | 4,21 et 4,16 |
+| Série exploratoire v4, après (`fix5-explore-*`) | 4,52 et 4,36 |
+
+Les cas habituels en baisse (`substitution.02`, `conservation.01`, `plat.04`) varient sur le choix culinaire du modèle, sans lien avec ces corrections. La série exploratoire passe en v4 (attente de la carbonara corrigée, cas du bourguignon) et ne se compare pas chiffre à chiffre à la v3. Les passes `fix6-*` vérifient les dernières corrections : carbonara 5544 sur deux passes, bourguignon 4434, 4444 et 4444, mémoire 5555 et 5545.
+
+Restent :
+- **« Mets le dahl au menu samedi, on sera six » :** le repas va au menu avec le nombre de parts de la recette, faute de champ « portions » dans l'outil de mise au menu.
+- **Un plan de sept dîners** reste jugé trop long (forme 1), même avec la règle des six repas.
+- **« Un gâteau cette semaine »** reçoit la mousse au chocolat de la bibliothèque.
+- **« Annule ça »** prépare bien le retrait, mais avec le message générique « 1 action à confirmer ».
+- **« Non, plutôt 3 »** est juste une passe sur deux.
+
+Les crédits de la clé OpenAI se sont épuisés pendant une première mesure finale ; elle a été écartée et refaite. Une option `--trace` du banc affiche chaque réponse du modèle avant les contrôles.
+
+Coût de cette série : environ 1,90 USD.
