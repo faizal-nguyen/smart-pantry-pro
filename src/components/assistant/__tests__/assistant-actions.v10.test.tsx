@@ -88,6 +88,14 @@ describe('pending and executed actions of a reply', () => {
     expect(screen.getByText('• 200 g Riz basmati')).toBeInTheDocument();
     expect(screen.getByText(/• Lait\s+• Pain/)).toBeInTheDocument();
   });
+  test('a corrected quantity shows the row and its new total, never its JSON (blind spots 2026-12-08, corrige.01)', () => {
+    const ROW = '55555555-5555-4555-8555-555555555551';
+    const set = { ...executed, tool: 'set_shopping_item_quantity', args: { shopping_item_id: ROW, quantity: 3 }, labels: { [ROW]: 'Courgettes' } };
+    render(<AssistantActionsPanel onResultPatched={jest.fn()} result={reply({ actions_executed: [set], actions_pending: [] })} />);
+    expect(screen.getByText('Corriger la quantité dans la liste de courses')).toBeInTheDocument();
+    expect(screen.getByText('Courgettes : 3')).toBeInTheDocument();
+    expect(screen.queryByText(/shopping_item_id/)).not.toBeInTheDocument();
+  });
   test('reads are not listed as changes; tools have French names; quantities use a decimal comma', () => {
     const LOT = '44444444-4444-4444-8444-444444444444';
     const read = { ...executed, action_id: 'r1', tool: 'read_inventory', args: { search: 'riz' }, reversible: false, risk_tier: 'read' as const };

@@ -46,6 +46,7 @@ const TOOL_LABELS: Record<string, string> = {
   mark_shopping_items_bought: 'Cocher dans la liste de courses',
   unmark_shopping_items_bought: 'Décocher dans la liste de courses',
   remove_shopping_items: 'Retirer de la liste de courses',
+  set_shopping_item_quantity: 'Corriger la quantité dans la liste de courses',
   clear_shopping_list: 'Vider la liste de courses',
   cook_recipe: 'Cuisiner une recette',
   add_recipe_to_meal_plan: 'Ajouter au menu',
@@ -90,6 +91,10 @@ function previewArgs(args: Record<string, unknown>, labels: Record<string, strin
   if (Array.isArray(args.shopping_item_ids)) {
     const ids = args.shopping_item_ids as string[];
     return ids.every(id => labels[id]) ? ids.map(id => `• ${labels[id]}`).join('\n') : `${ids.length} article(s)`;
+  }
+  if (typeof args.shopping_item_id === 'string' && typeof args.quantity === 'number') {
+    const unit = typeof args.unit === 'string' ? ` ${args.unit}` : '';
+    return `${labels[args.shopping_item_id] ?? 'Article'} : ${formatNumber(args.quantity)}${unit}`;
   }
   if (typeof args.inventory_id === 'string' && labels[args.inventory_id]) return labels[args.inventory_id];
   if (typeof args.recipe_id === 'string') {

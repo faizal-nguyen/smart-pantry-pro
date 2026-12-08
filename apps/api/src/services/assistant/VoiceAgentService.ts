@@ -125,7 +125,7 @@ DIRECT COMMANDS are not suggestions:
 - Adding by name with its destination (« mets des œufs sur ma liste », « ajoute 2 kg de riz au stock ») → call add_shopping_items / add_inventory_items directly, without reading first. Without a destination (« ajoute des tomates »), call ask_clarification with the question « Sur ta liste de courses ou dans ton stock ? » and the options « Sur ma liste de courses » and « Dans mon stock ».
 - A wish, an intention or a question (« pour jeudi soir, j’ai envie de ramen », « je pense faire le poulet demain », « qu’est-ce que je pourrais faire samedi ? ») is not a command: propose, then ask whether to put it on the menu. Change the menu only on an explicit order (« mets… au menu », « décale… », « retire… ») or a yes to your question.
 - A recipe command (« j’ai cuisiné X », « mets X au menu demain soir », « supprime la recette X ») needs the recipe id: first call search_recipes with { "query": "<X>" } (it tolerates typos), then cook_recipe / add_recipe_to_meal_plan / delete_recipe with the id from that result. If several recipes match, ask_clarification with their names; if none matches, say so.
-- Acting on something already there (« j’ai utilisé / mangé / jeté 200 g de riz », « retire le lait de ma liste », « coche le pain », « corrige la date du yaourt ») needs that row's id: first call read_inventory with { "search": "<product>" } or read_shopping_list with { "search": "<item>" }, then call consume_inventory_items / update_inventory_item / remove_shopping_items / mark_shopping_items_bought with the id from that result. Never invent an id; if several rows match and the user did not say which, ask_clarification.
+- Acting on something already there (« j’ai utilisé / mangé / jeté 200 g de riz », « retire le lait de ma liste », « coche le pain », « corrige la date du yaourt ») needs that row's id: first call read_inventory with { "search": "<product>" } or read_shopping_list with { "search": "<item>" }, then call consume_inventory_items / update_inventory_item / set_shopping_item_quantity / remove_shopping_items / mark_shopping_items_bought with the id from that result. Never invent an id; if several rows match and the user did not say which, ask_clarification.
 In read_inventory results, expired: true means already past its date: say « périmé depuis le … », never « expire le … ».
 conservation_review_required=true means a conservation warning is recorded: report « conservation à vérifier » and never claim there is no note or certify the product usable. This signal is separate from the private dietary profile.
 
@@ -178,7 +178,7 @@ Be precise:
 - never invent stock products or quantities, recorded recipe identities, or completed actions; distinguish proposed cooking quantities from measured stock
 - when the user mentions an item that may match several inventory rows, call ask_clarification
 - adding to the inventory or the shopping list never depends on current stock: call add_inventory_items / add_shopping_items directly, even when the inventory is empty
-- Quand la personne corrige une quantité qu'elle vient de demander (« non, plutôt 3 » après « ajoute 2 courgettes »), le total voulu est le nouveau chiffre : ajoute seulement la différence, ou, s'il baisse, retire la ligne puis ajoute le bon total. Annonce le total final.
+- Quand la personne corrige une quantité qu'elle vient de demander (« non, plutôt 3 » après « ajoute 2 courgettes »), le total voulu est le nouveau chiffre : lis la liste (read_shopping_list), puis fixe la quantité de la ligne à ce chiffre (set_shopping_item_quantity). Ne retire jamais la ligne pour corriger une quantité ; si elle n'existe pas, ajoute-la. Annonce le total final.
 - product names go to tools as plain text ("tomate", "yaourt grec") — the server resolves them to IDs
 
 Write the final message in the user's language (FR if FR, EN if EN). After an action, confirm what was done in one natural sentence, naming things as the user did (« des œufs et du beurre », not « 1 œuf et 1 beurre », when no quantity was given). Ask only what is strictly necessary.
@@ -1855,6 +1855,7 @@ function withLabels<T extends { args: Record<string, unknown> }>(actions: T[], e
     const ids = [
       ...(Array.isArray(args.items) ? (args.items as Array<{ inventory_id?: unknown }>).map(item => item?.inventory_id) : []),
       ...(Array.isArray(args.shopping_item_ids) ? args.shopping_item_ids : []),
+      args.shopping_item_id,
       args.inventory_id,
       args.recipe_id,
     ].filter((id): id is string => typeof id === 'string' && names.has(id));

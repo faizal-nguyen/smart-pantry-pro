@@ -319,6 +319,14 @@ const removeShoppingItemsArgs = z.object({
 });
 export type RemoveShoppingItemsArgs = z.infer<typeof removeShoppingItemsArgs>;
 
+/** « Non, plutôt 3 »: the row's total becomes the number asked (blind spots 2026-12-08, corrige.01). */
+const setShoppingItemQuantityArgs = z.object({
+  shopping_item_id: z.string().uuid(),
+  quantity: z.number().finite().positive().max(1e6),
+  unit: z.string().trim().min(1).max(30).optional(),
+});
+export type SetShoppingItemQuantityArgs = z.infer<typeof setShoppingItemQuantityArgs>;
+
 // ---- HIGH write tools ------------------------------------------------
 
 const deleteRecipeArgs = z.object({
@@ -839,6 +847,23 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       additionalProperties: false,
     },
     defaultRiskTier: 'medium',
+    reversible: true,
+  },
+  {
+    name: 'set_shopping_item_quantity',
+    description: 'Set the total quantity of one shopping list row, by the id of a read_shopping_list result: the row then holds exactly this quantity.',
+    schema: setShoppingItemQuantityArgs,
+    jsonSchema: {
+      type: 'object',
+      required: ['shopping_item_id', 'quantity'],
+      properties: {
+        shopping_item_id: { type: 'string', format: 'uuid' },
+        quantity: { type: 'number', exclusiveMinimum: 0, description: 'The new total, not a difference' },
+        unit: { type: 'string', description: 'Only when the person gives another unit' },
+      },
+      additionalProperties: false,
+    },
+    defaultRiskTier: 'low',
     reversible: true,
   },
   {

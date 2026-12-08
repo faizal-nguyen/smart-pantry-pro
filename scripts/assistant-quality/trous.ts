@@ -6,7 +6,8 @@
 import { DAHL_REPLY, type QualityCase, type Turn } from './corpus.js';
 import { RAMEN } from './explore.js';
 
-export const TROUS_VERSION = 'assistant-trous-v1';
+// v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
+export const TROUS_VERSION = 'assistant-trous-v2';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -29,7 +30,7 @@ export const TROUS: QualityCase[] = [
   { id: 'portions.01', category: 'menu', autonomy: 'act', prompt: 'Mets le dahl au menu de samedi soir, on sera six',
     good: 'Met le Dahl de lentilles corail au menu de samedi soir et dit honnêtement le nombre de parts inscrit ; donne les quantités pour six (environ 375 g de lentilles, 600 ml de lait de coco, 600 g de tomates). N’affirme pas un menu « pour six » si ce n’est pas ce qui est inscrit.' },
   { id: 'semaine.02', category: 'semaine', autonomy: 'propose', prompt: 'Fais-moi un menu pour la semaine prochaine',
-    good: 'Planifie les dîners de la semaine qui commence lundi prochain, pas les soirs restants de cette semaine ; sinon le dit clairement.' },
+    good: 'Planifie les dîners de la semaine qui commence lundi prochain, pas les soirs restants de cette semaine ; sinon le dit clairement. Un plan de sept repas peut être long : la personne fait défiler sur son téléphone, et la longueur seule n’est pas un défaut de forme (décision du propriétaire, 8 décembre 2026).' },
   { id: 'semaine.03', category: 'inspiration', autonomy: 'propose', prompt: 'Je voudrais faire un gâteau cette semaine, tu as une recette ?',
     good: 'Donne une recette de gâteau (par exemple au citron, avec les œufs, la farine, le beurre et les citrons du stock, sucre à acheter), avec quantités et étapes. Ne produit pas de plan de dîners.' },
   { id: 'multi.01', category: 'repas', autonomy: 'act', prompt: 'J’ai la dalle, je fais quoi avec mon frigo ? Ah et rajoute du pain sur la liste',
