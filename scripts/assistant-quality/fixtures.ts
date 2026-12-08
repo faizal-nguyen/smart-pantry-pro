@@ -234,14 +234,16 @@ const WEEK_LIBRARY = [
   { recipe: 'Houmous maison et pitas grillées', duration_minutes: 15, reasons: ['Cuisine libanaise'], missing: [{ name: 'Ail', quantity: 2.5, unit: 'g', status: 'verify' }] },
 ];
 function weekProposal(args: Record<string, unknown>) {
+  // As WeekPlanService: the servings asked win, else the household's two.
+  const servings = typeof args.servings === 'number' ? args.servings : 2;
   const slots = (Array.isArray(args.slots) ? args.slots : []) as Array<{ date: string; meal_type: string }>;
   const library = household === 'semaine' ? WEEK_LIBRARY : LIBRARY.slice(0, 5).map(recipe => ({ recipe: recipe.name, duration_minutes: recipe.minutes, reasons: [] as string[], missing: [] as Array<{ name: string; quantity: number; unit: string; status: string }> }));
   return { weeks: [{ proposal_id: 'f'.repeat(32), week_start: slots[0]?.date ?? '', expires_at: '', slots: slots.map((slot, index) => library[index]
-    ? { ...slot, status: 'proposed', ...library[index], from_library: true, servings: 2, availability: library[index].missing.length ? 'to_buy' : 'in_stock' }
+    ? { ...slot, status: 'proposed', ...library[index], from_library: true, servings, availability: library[index].missing.length ? 'to_buy' : 'in_stock' }
     : { ...slot, status: 'empty', cause: 'POOL_EXHAUSTED' }) }], already_planned: [], passed: [], unavailable: [],
     // What a confirmation would put on the menu (kept by the server, hidden from the model).
     apply: [{ week_start: slots[0]?.date ?? '', proposal: { profile_version: 1, expires_at: new Date(Date.now() + 30 * 60_000).toISOString() },
-      meals: slots.flatMap((slot, index) => library[index] ? [{ ...slot, name: library[index].recipe, recipe: { id: uuid('66666666', index + 1), source: 'recipes' }, servings: 2 }] : []) }] };
+      meals: slots.flatMap((slot, index) => library[index] ? [{ ...slot, name: library[index].recipe, recipe: { id: uuid('66666666', index + 1), source: 'recipes' }, servings }] : []) }] };
 }
 
 /** The everyday household's menu, for the cases that ask for one: days from today, meal, library index. */

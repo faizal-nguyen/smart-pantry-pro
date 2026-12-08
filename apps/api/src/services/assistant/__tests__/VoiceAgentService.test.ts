@@ -2191,3 +2191,31 @@ describe('« sans achat » next to an ingredient the stock lacks is rewritten on
     expect((await response).message).toBe(CLAIM);
   });
 });
+
+describe('« J’ai dix minutes » is a meal with the stock, bounded by that time (angles morts 2026-12-08, contrainte.02)', () => {
+  it('the library lookup gets 10 minutes whatever the model passed, and the recent recipes are not offered', async () => {
+    const requests: AICompletionRequest[] = [];
+    const ai: AICompletionClient = { complete: async request => {
+      requests.push(request);
+      return requests.length === 1
+        ? { content: '', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 },
+          tool_calls: [{ id: 'l', name: 'suggest_recipes_for_context', arguments: JSON.stringify({ goal: 'quick', max_prep_time: 25 }) }] }
+        : { content: 'Des œufs brouillés, une seule poêle, 8 minutes.', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 } };
+    } };
+    const recipes = jest.fn(async () => ({ result: { pipeline_version: 3, profile_version: 1, cookable_now: [], almost_cookable: [],
+      recent_suggestions: [], verify_suggestions: [], excluded_suggestions: [] } }));
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('luna'), handlers: {
+      read_inventory: { execute: async () => ({ result: { complete: true, items: [{ product_name: 'Œufs', quantity: 6, expired: false }] } }) },
+      suggest_recipes_for_context: { execute: recipes },
+      read_recent_recipes: { execute: jest.fn(async () => ({ result: { recipes: [] } })) },
+    } });
+
+    const response = await service.handleRequest({ userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text',
+      text: 'J’ai dix minutes et pas envie de faire de vaisselle' }, makeCtx());
+
+    expect(response.actions_executed.map(action => action.tool)).toEqual(['read_inventory', 'suggest_recipes_for_context']);
+    expect(recipes).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ max_prep_time: 10 }));
+    expect(requests[0].tools?.map(tool => tool.function.name)).not.toContain('read_recent_recipes');
+    expect(JSON.stringify(requests[requests.length - 1].messages)).toContain('Maximum 10 min au total');
+  });
+});

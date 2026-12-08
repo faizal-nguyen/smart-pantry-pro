@@ -23,6 +23,8 @@ import {
   isStockMealRequest,
   isPantryRecipeRequest,
   stockMealTimeLimit,
+  withTimeLimit,
+  isGuestMeal,
   postcheckChefOutput,
   type AssistantStreamEvent,
 } from '../chefAgent';
@@ -311,5 +313,65 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
     expect(prompt).toContain("jusqu'à 2 idées, seulement si aucune recette du résultat ne répond à la demande");
     expect(prompt).toContain('un ingrédient à utiliser et non un plat dont on a envie');
     expect(prompt).toContain('4. Idées hors BDD, seulement si les règles ci-dessus en prévoient');
+  });
+});
+
+describe('a time given in words bounds the meal (angles morts 2026-12-08, contrainte.02)', () => {
+  it.each([
+    ['J’ai dix minutes et pas envie de faire de vaisselle', 10],
+    ['J’ai un quart d’heure pour manger', 15],
+    ['On a une demi-heure', 30],
+    ['J’ai vingt-cinq minutes', 25],
+    ['Trois quarts d’heure', 45],
+    ['Une idée rapide en 20 minutes avec ce que j’ai ?', 20],
+    ['10min', 10],
+    ['0 minute', null],
+    ['Une idée pour ce soir ?', null],
+  ])('« %s » gives %s', (text, minutes) => {
+    expect(stockMealTimeLimit(text)).toBe(minutes);
+  });
+
+  it.each([
+    'J’ai dix minutes et pas envie de faire de vaisselle',
+    'J’ai un quart d’heure pour manger',
+    'Il me reste seulement 15 minutes',
+  ])('« %s » asks for a meal with the stock and the library', text => {
+    expect(isPantryRecipeRequest(text)).toBe(true);
+  });
+
+  it.each([
+    'Il y a 10 minutes j’ai mis le riz',
+    'J’ai 10 minutes, ajoute du lait à ma liste',
+    'Les pâtes cuisent en dix minutes ?',
+  ])('« %s » is not such a request', text => {
+    expect(isPantryRecipeRequest(text)).toBe(false);
+  });
+
+  it('the stock prompt carries the limit, and the library lookup never searches beyond it', () => {
+    expect(chefSystemPrompt(false, stockMealTimeLimit('J’ai dix minutes'), true)).toContain('Maximum 10 min au total');
+    expect(withTimeLimit({ goal: 'quick' }, 10)).toEqual({ goal: 'quick', max_prep_time: 10 });
+    expect(withTimeLimit({ max_prep_time: 25 }, 10)).toEqual({ max_prep_time: 10 });
+    expect(withTimeLimit({ max_prep_time: 5 }, 10)).toEqual({ max_prep_time: 5 });
+  });
+});
+
+describe('a meal for guests (angles morts 2026-12-08, inspiration.01)', () => {
+  it.each([
+    'Je reçois quatre amis samedi, on sera six. Tu me proposes quoi ?',
+    'On sera 8 vendredi soir',
+    'Un dîner pour six personnes',
+    'Des amis viennent dimanche midi',
+    'J’ai des invités ce soir',
+  ])('« %s » is a guest meal', text => {
+    expect(isGuestMeal(text)).toBe(true);
+  });
+
+  it.each([
+    'Qu’est-ce que je pourrais faire samedi midi ?',
+    'Une recette pour deux personnes',
+    'On sera deux ce soir',
+    'Ajoute du lait',
+  ])('« %s » is not', text => {
+    expect(isGuestMeal(text)).toBe(false);
   });
 });

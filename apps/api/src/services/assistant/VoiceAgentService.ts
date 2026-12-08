@@ -77,6 +77,8 @@ import {
   isStockMealRequest,
   isPantryRecipeRequest,
   stockMealTimeLimit,
+  withTimeLimit,
+  isGuestMeal,
   emptyRecipeDiscovery,
   chefSystemPrompt,
   CHEF_ROUND2_INSTRUCTION,
@@ -661,10 +663,14 @@ export class VoiceAgentService {
       !RECIPE_ACTION.test(transcript) && !answersRecipeQuestion(sessionTurns, recentMessagesText) &&
       isPantryRecipeRequest(transcript, previousUserMessage);
     const mealStock = stockMealMode || pantryRecipes;
+    // A guest meal is a menu to compose (starter, main, dessert, for the number announced), not a slot to fill: the
+    // week proposal gives one main dish and skips the chef prompt (inspiration.01, 2026-12-08). « Samedi midi » alone
+    // keeps it, with its offer to plan the dish. The server's own week-plan calls still run: dispatch checks the scope.
+    const modelTools = isGuestMeal(transcript) ? scopedTools.filter(tool => tool.function.name !== 'propose_week_plan') : scopedTools;
     const tools = pantryRecipes
-      ? scopedTools.filter(tool => ['read_inventory', 'suggest_recipes_for_context'].includes(tool.function.name) &&
+      ? modelTools.filter(tool => ['read_inventory', 'suggest_recipes_for_context'].includes(tool.function.name) &&
           this.handlerRegistry.has(tool.function.name))
-      : scopedTools;
+      : modelTools;
     const mealTimeLimit = mealStock ? stockMealTimeLimit(transcript) : null;
     let ai1: AICompletionResponse;
     // A tapped choice already names its tool and recipe: the loop below prepares it as if
@@ -826,6 +832,11 @@ export class VoiceAgentService {
           continue;
         }
         throw err;
+      }
+
+      // The time the person gave bounds the library lookup, whatever the model passed (contrainte.02).
+      if (pantryLibraryLookup && mealTimeLimit && parsedArgs && typeof parsedArgs === 'object') {
+        parsedArgs = withTimeLimit(parsedArgs as Record<string, unknown>, mealTimeLimit);
       }
 
       if (MENU_WRITE_TOOLS.has(tc.name) && !menuAsked && tc.id !== CHOICE_CALL_ID) {

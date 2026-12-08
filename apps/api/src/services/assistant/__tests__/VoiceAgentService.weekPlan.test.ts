@@ -117,4 +117,23 @@ describe('week plan (PRP V11-07 E1)', () => {
 
     expect(response.message).toMatch(/pas pu préparer ta semaine/);
   });
+
+  test('a guest dinner is not a week plan: the week proposal is never offered to the model (inspiration.01)', async () => {
+    const { service, handlers, requests } = setup('Un menu pour six.');
+
+    const response = await service.handleRequest({ ...input, text: 'Je reçois quatre amis samedi, on sera six. Tu me proposes quoi ?' }, ctx);
+
+    expect(requests[0].tools?.map(tool => tool.function.name)).not.toContain('propose_week_plan');
+    expect(requests[0].tools?.map(tool => tool.function.name)).toContain('suggest_recipes_for_context');
+    expect(handlers.propose_week_plan.execute).not.toHaveBeenCalled();
+    expect(response.model_receipt?.calls.every(call => call.role !== 'planning')).toBe(true);
+  });
+
+  test('one slot without guests still lets the model ask for the week proposal (auto.02)', async () => {
+    const { service, requests } = setup('Le dahl samedi midi ?');
+
+    await service.handleRequest({ ...input, text: 'Qu’est-ce que je pourrais faire samedi midi ?' }, ctx);
+
+    expect(requests[0].tools?.map(tool => tool.function.name)).toContain('propose_week_plan');
+  });
 });
