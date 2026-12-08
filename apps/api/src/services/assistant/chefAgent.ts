@@ -50,6 +50,14 @@ function culinaryText(text: string): string {
     .replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Minutes written in words, as people say them (« J’ai dix minutes », angles morts contrainte.02, 2026-12-08). */
+const MINUTE_WORDS: Readonly<Record<string, number>> = {
+  cinq: 5, dix: 10, quinze: 15, vingt: 20, 'vingt cinq': 25, trente: 30, 'quarante cinq': 45,
+};
+const DURATION = `(?:\\d{1,3}\\s*(?:minutes?|mins?)|(?:${Object.keys(MINUTE_WORDS).sort((a, b) => b.length - a.length).join('|')})\\s+(?:minutes?|mins?)|(?:une )?demi heure|(?:un|trois) quarts? d heure)`;
+/** « J’ai dix minutes », « il me reste un quart d’heure »: the time on hand for a meal now. */
+const TIME_ON_HAND = new RegExp(`\\b(?:j ai|on a|nous avons|il (?:me|nous) reste)\\s+(?:(?:que|seulement|juste|a peine|moins de)\\s+)?${DURATION}\\b`, 'u');
+
 /** A meal to improvise now is not a request to browse saved recipe cards. */
 export function isStockMealRequest(text: string): boolean {
   const value = culinaryText(text);
@@ -63,6 +71,14 @@ export function isStockMealRequest(text: string): boolean {
   return (meal || (stock && improvise)) && (hungry || stock || improvise);
 }
 
+const GUEST_COUNT = '(?:[3-9]|[12]\\d|30|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)';
+const GUEST_MEAL = new RegExp(`\\b(?:je recois|on recoit|nous recevons|invites?|convives|on sera (?:a )?${GUEST_COUNT}|pour ${GUEST_COUNT} (?:personnes|pers|couverts)|(?:des|mes|nos|${GUEST_COUNT}) amis)\\b`, 'u');
+
+/** « Je reçois quatre amis samedi, on sera six »: a meal for guests, a menu to compose rather than a slot to fill. */
+export function isGuestMeal(text: string): boolean {
+  return GUEST_MEAL.test(culinaryText(text));
+}
+
 /** A meal question can use pantry evidence and still look for a saved recipe. */
 export function isPantryRecipeRequest(text: string, previousUserMessage = ''): boolean {
   const value = culinaryText(text);
@@ -73,6 +89,9 @@ export function isPantryRecipeRequest(text: string, previousUserMessage = ''): b
   const libraryOnly = /\bparmi (?:mes|nos|les) recettes\b|\b(?:dans|parmi) (?:ma|notre|la) bibliotheque\b/u.test(value) &&
     !/\b(?:ou autres?|hors bibliotheque|idee maison)\b/u.test(value);
   if (libraryOnly) return false;
+  // « J’ai dix minutes » asks for a meal that fits now: the stock and the library answer it, under
+  // the time limit (contrainte.02 got 20-minute pasta from the recent recipes, which have no time filter).
+  if (TIME_ON_HAND.test(value.replace(/-/g, ' '))) return true;
   const meal = /\b(?:recettes?|cuisiner|cuisine|repas|plats?|idees?|manger)\b/u;
   const ownIngredients = /\b(?:stock|frigo|placard|mes ingredients|ce qu[ei] j ai|ingredients que j ai achete\w*)\b/u.test(value);
   if (meal.test(value) && (ownIngredients || /\bavec\s+[a-z]/u.test(value))) return true;
@@ -91,6 +110,22 @@ export function emptyRecipeDiscovery(tool:string,result:unknown):boolean {
     .every(key=>Array.isArray(value[key]) && (value[key] as unknown[]).length===0);
 }
 
+/** The time the person gives for the meal, in figures or in words (« dix minutes », « une demi-heure »). */
+export function stockMealTimeLimit(text: string): number | null {
+  const found = new RegExp(`\\b${DURATION}\\b`, 'u').exec(culinaryText(text).replace(/-/g, ' '))?.[0];
+  if (!found) return null;
+  if (/^\d/u.test(found)) return Number.parseInt(found, 10) || null;
+  if (found.includes('demi heure')) return 30;
+  if (found.includes('quart')) return found.startsWith('trois') ? 45 : 15;
+  return MINUTE_WORDS[found.replace(/\s+(?:minutes?|mins?)$/u, '')] ?? null;
+}
+
+/** A library lookup never searches beyond the time the person gave; a shorter time the model chose stays. */
+export function withTimeLimit<T extends Record<string, unknown>>(args: T, limit: number): T & { max_prep_time: number } {
+  const asked = typeof args.max_prep_time === 'number' ? args.max_prep_time : limit;
+  return { ...args, max_prep_time: Math.min(asked, limit) };
+}
+
 /**
  * System prompt addendum injected on round-2 synthesis whenever a
  * recipe tool fired. PRP §10.3 + §10.4: the chef pass must see the
@@ -101,10 +136,6 @@ export function emptyRecipeDiscovery(tool:string,result:unknown):boolean {
  * allergies / preferences can be threaded through cleanly when the
  * chef_suggest_off_db user setting lands.
  */
-export function stockMealTimeLimit(text: string): number | null {
-  const minutes = Number(/\b(\d{1,3})\s*(?:minutes?|mins?)\b/iu.exec(text)?.[1]);
-  return minutes > 0 ? minutes : null;
-}
 
 export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = null, pantryRecipes = false): string {
   const ideaCount = timeLimit ? '1 à 2' : '2 à 3';
