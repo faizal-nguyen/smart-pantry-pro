@@ -36,6 +36,11 @@ export function askedDishKind(text: string | undefined): DishKind | null {
   return KINDS.find(kind => kind.asked.test(words)) ?? null;
 }
 
+/** The kind a recipe lookup keeps: none for a main or a starter, where « une tarte » may be named in passing. */
+export function dishKindFor(requestText: string | undefined, course: unknown): DishKind | null {
+  return course === 'main' || course === 'starter' ? null : askedDishKind(requestText);
+}
+
 interface NamedRecipe {
   name?: unknown;
   tags?: unknown;

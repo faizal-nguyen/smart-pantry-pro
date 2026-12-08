@@ -5,6 +5,7 @@
  */
 import { estimateNutrition } from '../../apps/api/src/services/recommendations/PersonalizationScoring.js';
 import { classifyMemoryFact } from '../../packages/shared/src/assistant-memory.js';
+import { dishKindFor, onlyDishKind } from '../../apps/api/src/services/assistant/dishKind.js';
 export const USER = '11111111-1111-4111-8111-111111111111';
 export const CONVERSATION = '66666666-6666-4666-8666-666666666666';
 
@@ -217,7 +218,9 @@ function suggest(args: Args) {
   const servings = typeof args.servings === 'number' ? args.servings : undefined;
   const candidates = kept.map(({ recipe, index }) => candidate(recipe, index, servings));
   const limit = typeof args.limit_per_bucket === 'number' ? args.limit_per_bucket : 6;
-  return { pipeline_version: 3, profile_version: 1,
+  // As SuggestRecipesForContextHandler: a dessert lookup keeps only the kind of dish asked (semaine.03).
+  const kind = dishKindFor(requestText, args.course);
+  const result = { pipeline_version: 3, profile_version: 1,
     request_constraints: { exclude_ingredients: excluded, cuisine: args.cuisine ?? null, course: args.course ?? null, max_prep_time: args.max_prep_time ?? null },
     cookable_now: candidates.filter(c => c.missing_count === 0).slice(0, limit),
     almost_cookable: candidates.filter(c => c.missing_count > 0 && c.missing_count <= 3).slice(0, limit),
@@ -225,6 +228,7 @@ function suggest(args: Args) {
     verify_suggestions: [], recent_suggestions: candidates.filter(c => c.missing_count > 3).slice(0, limit),
     excluded_suggestions: LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => excluded.length && usesExcluded(recipe))
       .map(({ recipe, index }) => ({ ...candidate(recipe, index), constraints: { status: 'incompatible', findings: [{ code: 'REQUEST_EXCLUSION', message: 'Écartée pour cette demande.' }], limitations: [] } })) };
+  return kind ? onlyDishKind(result, kind) : result;
 }
 
 function readRecipe(args: Args) {

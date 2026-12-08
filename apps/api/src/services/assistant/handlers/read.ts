@@ -3,7 +3,7 @@ import {ReadRecipeHandler} from './recipeDetail.js';
 import {ReadFoodGuidanceHandler} from './foodGuidance.js';
 import {SearchWebRecipesHandler} from './webRecipes.js';
 import {ProposeWeekPlanHandler} from './weekPlan.js';
-import {askedDishKind,onlyDishKind} from '../dishKind.js';
+import {dishKindFor,onlyDishKind} from '../dishKind.js';
 /**
  * PRP-221 J5a — Read tool handlers.
  *
@@ -653,7 +653,7 @@ export class SuggestRecipesForContextHandler
     );
 
     // « Un gâteau » is not answered by a mousse: only a dessert lookup keeps the kind asked (semaine.03).
-    const kind = args.course === 'main' || args.course === 'starter' ? null : askedDishKind(ctx.requestText);
+    const kind = dishKindFor(ctx.requestText, args.course);
     return { result: kind ? onlyDishKind(result, kind) : result };
   }
 }
