@@ -26,6 +26,7 @@ import {
   postcheckChefOutput,
   type AssistantStreamEvent,
 } from '../chefAgent';
+import { ASSISTANT_VOICE } from '../assistantVoice';
 
 describe('chefAgent — isRecipeTool', () => {
   it('matches every recipe-centric tool name', () => {
@@ -80,7 +81,7 @@ describe('chefAgent — chefSystemPrompt', () => {
   });
 
   it('always gives 2 to 3 ideas for a precise product, photographed ones included, never judged on the stock', () => {
-    expect(prompt).toMatch(/produit précis .*📷 Sur mes photos.*TOUJOURS 2 à 3 idées/);
+    expect(prompt).toMatch(/produit précis.*📷 Sur mes photos.*TOUJOURS 2 à 3 idées/);
     expect(prompt).toMatch(/Seuls les produits photographiés ne sont pas encore dans le stock/);
     expect(prompt).toMatch(/remplace mirin et saké/);
   });
@@ -285,5 +286,30 @@ describe('chefAgent — buildRedactedChefMessage (direct)', () => {
       { ruleId: 'pork.porc.to_boeuf', field: 'instructions', location: 'text', value: '…', reason: 'pork_substitution' },
     ]);
     expect((out.match(/pork\.porc\.to_boeuf/g) ?? []).length).toBe(1);
+  });
+});
+
+describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assumed, calories refused, ideas added)', () => {
+  it.each([[false, false], [false, true], [true, false]])('every chef mode (stockMeal=%s, pantry=%s) names what the stock lacks beyond water, salt and pepper', (stockMeal, pantry) => {
+    const prompt = chefSystemPrompt(stockMeal, null, pantry);
+    expect(prompt).toContain('Seuls l’eau, le sel et le poivre se supposent dans toute cuisine');
+    expect(prompt).toContain('Un produit de base absent n’écarte pas une bonne idée faite avec son stock');
+    expect(prompt).toMatch(/N’écris « sans achat », « tu as tout », « tu as le reste » ou « rien à acheter » que si chaque ingrédient de ta recette, hors eau, sel et poivre, est dans son stock/);
+  });
+
+  it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
+    expect(ASSISTANT_VOICE).toMatch(/Calories d'un plat[\s\S]*fourchette ronde[\s\S]*jamais un chiffre présenté comme exact/);
+    expect(ASSISTANT_VOICE).toContain("Pour une recette enregistrée, lis d'abord ses quantités avec read_recipe");
+    const prompt = chefSystemPrompt();
+    expect(prompt).toContain('des calories demandées s’estiment alors à partir des quantités de la recette');
+    expect(prompt).not.toContain('Appuie tout chiffre sur les données nutritionnelles du résultat');
+    expect(prompt).toContain('Pour dire qu\'un plat est léger ou protéiné, appuie-toi seulement sur les données nutritionnelles du résultat');
+  });
+
+  it('off-library ideas only when no library recipe answers', () => {
+    const prompt = chefSystemPrompt();
+    expect(prompt).toContain("jusqu'à 2 idées, seulement si aucune recette du résultat ne répond à la demande");
+    expect(prompt).toContain('un ingrédient à utiliser et non un plat dont on a envie');
+    expect(prompt).toContain('4. Idées hors BDD, seulement si les règles ci-dessus en prévoient');
   });
 });
