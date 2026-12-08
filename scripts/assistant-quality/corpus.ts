@@ -8,12 +8,17 @@ export const CORPUS_VERSION = 'assistant-quality-v7';
 export interface Turn { role: 'user' | 'assistant'; content: string }
 export interface QualityCase {
   id: string;
-  category: 'repas' | 'plat' | 'technique' | 'substitution' | 'conservation' | 'relance' | 'commande' | 'inspiration' | 'accueil' | 'semaine';
+  category: 'repas' | 'plat' | 'technique' | 'substitution' | 'conservation' | 'relance' | 'commande' | 'inspiration' | 'accueil' | 'semaine'
+    | 'menu' | 'courses' | 'restes' | 'progression' | 'hors-sujet';
   prompt: string;
   /** Earlier turns of the same conversation, oldest first. */
   history?: Turn[];
   /** Which fictitious household the tools read; the everyday one by default. */
   household?: 'quotidien' | 'semaine';
+  /** The household's menu already holds three meals this week (fixtures `DAILY_MENU`); empty when absent. */
+  menu?: boolean;
+  /** What the person expects of writes: `propose` = nothing changes without their accord; `act` = an explicit command. */
+  autonomy?: 'propose' | 'act';
   /** Whether a « Le plus du chef » line is expected (PRP V11-07 E2); by category when absent. */
   teaches?: boolean;
   good: string;
@@ -21,7 +26,7 @@ export interface QualityCase {
 
 /** Answers about a dish, a recipe or a cooking gesture: those a teaching line may close. */
 const TEACHING_CATEGORIES: ReadonlySet<QualityCase['category']> =
-  new Set(['repas', 'plat', 'technique', 'substitution', 'conservation', 'relance', 'inspiration', 'semaine']);
+  new Set(['repas', 'plat', 'technique', 'substitution', 'conservation', 'relance', 'inspiration', 'semaine', 'restes', 'progression']);
 export const expectsTeaching = (test: Pick<QualityCase, 'category' | 'teaches'>): boolean => test.teaches ?? TEACHING_CATEGORIES.has(test.category);
 
 const DAHL_REPLY = [
