@@ -14,6 +14,7 @@ import {
   SuggestRecipesForContextHandler,
 } from '../read.js';
 import type { ToolExecutionContext } from '../types.js';
+import type { RecommendationEngine } from '../../../recommendations/RecommendationEngine.js';
 
 const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -802,7 +803,7 @@ describe('SuggestRecipesForContextHandler', () => {
     const fondant = { id: 'f', name: 'Fondant au chocolat', tags: [] };
     const engine = { suggestForUser: jest.fn(async () => ({
       cookable_now: [], almost_cookable: [mousse, fondant], recent_suggestions: [], verify_suggestions: [], total_user_recipes: 2,
-    })) } as any;
+    })) } as unknown as RecommendationEngine;
     const ctx = { ...makeCtx({}), requestText: 'Je voudrais faire un gâteau cette semaine, tu as une recette ?' };
     const cake = await new SuggestRecipesForContextHandler(engine).execute(ctx, { course: 'dessert' });
     expect(cake.result.almost_cookable.map(r => r.id)).toEqual(['f']);
