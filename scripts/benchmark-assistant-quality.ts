@@ -19,6 +19,7 @@ import { createOpenAICompletionClient, parseCompletion, providerErrorSummary } f
 import { maximumCallCost, measureCost } from '../apps/api/src/services/ai/ModelPricing.js';
 import { CORPUS, CORPUS_VERSION } from './assistant-quality/corpus.js';
 import { EXPLORE, EXPLORE_VERSION } from './assistant-quality/explore.js';
+import { TROUS, TROUS_VERSION } from './assistant-quality/trous.js';
 import { runCase, type CaseRun } from './assistant-quality/harness.js';
 import { CRITERIA, JUDGE_MODEL, JUDGE_VERSION, TEACHING, judge, type Criterion, type Verdict } from './assistant-quality/judge.js';
 
@@ -32,8 +33,10 @@ const directory = 'output/assistant-quality';
 const jsonPath = `${directory}/${label}.json`;
 const budget = Number(flag('budget'));
 const only = flag('only')?.split(',').map(id => id.trim()).filter(Boolean);
-const exploring = flag('corpus') === 'explore';
-const cases = exploring ? EXPLORE : CORPUS;
+const corpusName = flag('corpus');
+const exploring = corpusName === 'explore';
+const holes = corpusName === 'trous';
+const cases = holes ? TROUS : exploring ? EXPLORE : CORPUS;
 
 type Graded = CaseRun & { verdict: Verdict | null };
 interface Report {
@@ -58,7 +61,7 @@ function configFor(name: string): AssistantModelConfig {
     limits: { ...base.limits, maxUsd: SOL_EVERYWHERE_MAX_USD } });
 }
 const config = configFor(preset);
-const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: exploring ? EXPLORE_VERSION : CORPUS_VERSION,
+const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: holes ? TROUS_VERSION : exploring ? EXPLORE_VERSION : CORPUS_VERSION,
   judge_version: JUDGE_VERSION, judge_model: live ? JUDGE_MODEL : null, preset, configuration_version: config.version,
   started_at: new Date().toISOString(), finished_at: null, budget_usd: live ? budget : 0, reserved_usd: 0, observed_usd: 0, stop_reason: null, cases: [] };
 mkdirSync(directory, { recursive: true });
@@ -74,6 +77,8 @@ function liveProvider(apiKey: string): AICompletionClient {
     const result = transport === 'responses' ? await sdk.responses.create(params as never, options) : await sdk.chat.completions.create(params as never, options);
     let parsed;
     try { parsed = parseCompletion(result, transport); } catch (error) { parsed = (error as { measured?: ReturnType<typeof parseCompletion> }).measured; }
+    // --trace prints each provider answer, to see what a guard rewrote (blind spots 2026-12-08).
+    if (process.argv.includes('--trace')) process.stdout.write(`[trace] ${String((parsed as { content?: unknown } | undefined)?.content ?? '').slice(0, 600).replace(/\n/g, ' ')}\n`);
     const cost = parsed ? measureCost(parsed) : null;
     // An unknown cost keeps its full reservation, so the budget stays an upper bound.
     if (cost?.usd != null) { report.observed_usd += cost.usd; report.reserved_usd -= Math.max(0, reserve - cost.usd); }

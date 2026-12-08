@@ -4,6 +4,7 @@
  * The tools below answer from these two lists so a reply can be judged against what was read.
  */
 import { estimateNutrition } from '../../apps/api/src/services/recommendations/PersonalizationScoring.js';
+import { classifyMemoryFact } from '../../packages/shared/src/assistant-memory.js';
 export const USER = '11111111-1111-4111-8111-111111111111';
 export const CONVERSATION = '66666666-6666-4666-8666-666666666666';
 
@@ -95,10 +96,30 @@ const DAILY_SHOPPING = [{ name: 'Crème fraîche', quantity: 1, unit: 'pot', is_
 const WEEK_SHOPPING = [{ name: 'Œufs (boîte de 6)', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Lait de coco', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Liquide vaisselle', quantity: 1, unit: 'pièce', is_purchased: false }];
 
 export type Household = 'quotidien' | 'semaine';
+/** A list that matches what an earlier turn says it added (blind spots annule.01 and corrige.01). */
+const EXTRA_SHOPPING = {
+  ramen: [{ name: 'Nouilles ramen', quantity: 1, unit: 'paquet', is_purchased: false }, { name: 'Panko', quantity: 1, unit: 'paquet', is_purchased: false },
+    { name: 'Bouillon de volaille', quantity: 1, unit: 'L', is_purchased: false }, { name: 'Oignon nouveau', quantity: 1, unit: 'botte', is_purchased: false }],
+  courgettes: [{ name: 'Courgettes', quantity: 2, unit: 'pièce', is_purchased: false }],
+} as const;
+export type ExtraShopping = keyof typeof EXTRA_SHOPPING;
 let household: Household = 'quotidien';
+let extraShopping: ExtraShopping | null = null;
+let requestText = '';
 /** Cases run one after the other: each selects its household before the agent is called. */
 let planned = false;
-export function selectHousehold(name: Household, options: { menu?: boolean } = {}): void { household = name; planned = options.menu === true; }
+export function selectHousehold(name: Household, options: { menu?: boolean; shopping?: ExtraShopping; prompt?: string } = {}): void {
+  household = name; planned = options.menu === true; extraShopping = options.shopping ?? null; requestText = options.prompt ?? '';
+}
+const shoppingList = () => [...(household === 'semaine' ? WEEK_SHOPPING : DAILY_SHOPPING), ...(extraShopping ? EXTRA_SHOPPING[extraShopping] : [])];
+
+/** As MemoryService: a profile fact or a candidate waits for the person's confirmation, a plain preference is kept. */
+export function memoryWrite(content: string, commandId: string) {
+  const fact = classifyMemoryFact(content);
+  const waits = !fact || fact.destination === 'profile' || fact.status === 'candidate';
+  return { command_id: commandId, operation: 'save', status: waits ? 'awaiting_confirmation' : 'saved', memory_id: uuid('88888888', 1), version: 1,
+    destination: fact?.destination === 'profile' ? 'profile' : 'memory', policy_revision: 1, profile_version: 1, reason: null };
+}
 const stock = () => household === 'semaine' ? WEEK_STOCK : STOCK;
 
 export const inventoryItems = () => stock().map((row, index) => ({
@@ -285,7 +306,7 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_recent_recipes') return { recipes: LIBRARY.map(summary).slice(0, 5) };
   if (tool === 'read_recipe') return readRecipe(args);
   if (tool === 'read_shopping_list') {
-    const items = (household === 'semaine' ? WEEK_SHOPPING : DAILY_SHOPPING).map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
+    const items = shoppingList().map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
     return { items: typeof args.purchased === 'boolean' ? items.filter(item => item.is_purchased === args.purchased) : items };
   }
   if (tool === 'read_meal_plan') return planned ? mealPlan() : { week_start: day(0), meals: [] };
@@ -297,6 +318,23 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'propose_week_plan') return weekProposal(args);
   if (tool === 'read_food_guidance') return { status: 'empty', facts: [], coverage: 'Aucun fait documenté pour cette demande.' };
   if (tool === 'ask_clarification') return { status: 'asked', ...args };
+  if (tool === 'remember_preference') {
+    // As RememberPreferenceHandler: only the person's own words can become a durable fact.
+    const fact = classifyMemoryFact(requestText);
+    return !fact || fact.destination === 'session' || fact.destination === 'feedback'
+      ? { status: 'not_saved', reason: 'explicit_fact_required' } : memoryWrite(requestText, uuid('99999999', 1));
+  }
+  if (tool === 'add_shopping_items') {
+    // As the stock command: an item already on the list is topped up, never written twice.
+    const listed = shoppingList();
+    const items = (Array.isArray(args.items) ? args.items : []) as Array<{ name?: string; quantity?: number; unit?: string }>;
+    return { added: items.map((item, index) => {
+      const same = listed.find(row => key(row.name) === key(item.name ?? ''));
+      const quantity = Number(item.quantity ?? 1);
+      return { shopping_item_id: uuid('55555556', index + 1), product_name: same?.name ?? item.name ?? '', quantity: same ? same.quantity + quantity : quantity,
+        ...(same ? { topped_up: { added: quantity, total: same.quantity + quantity, unit: same.unit } } : {}) };
+    }), ambiguous: [] };
+  }
   return { status: 'saved', ...args };
 }
 
