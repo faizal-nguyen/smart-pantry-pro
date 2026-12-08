@@ -2097,3 +2097,97 @@ describe('a week plan goes on the menu once confirmed (PRP V11-07 E1b)', () => {
       .toEqual([{ date: '2026-12-09', meal_type: 'lunch' }, { date: '2026-12-09', meal_type: 'dinner' }]);
   });
 });
+
+describe('a dish the library answers: no Web search, no list of ideas (angles morts 2026-12-08, auto.01)', () => {
+  const input = { userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text' as const };
+  const RAMEN = { id: 'aaaaaaaa-0000-4000-8000-000000000010', name: 'Chicken Katsu Ramen' };
+  const SYNTHESIS = '**Chicken Katsu Ramen** est mon choix pour jeudi : il te manque les nouilles et le panko.\n\nIdées chef hors bibliothèque\n\n'
+    + '**Ramen au poulet et aux légumes**\nBouillon, légumes et poulet.\n\nJe le mets au menu de jeudi soir ?';
+  function run(text: string, library: unknown[]) {
+    const requests: AICompletionRequest[] = [];
+    const steps = [[{ id: 'suggest', name: 'suggest_recipes_for_context', arguments: '{"query":"ramen"}' }], null];
+    const ai: AICompletionClient = { complete: async request => {
+      requests.push(request); const tool_calls = steps[requests.length - 1];
+      return { content: tool_calls || requests.length === 2 ? '' : SYNTHESIS, model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 },
+        ...(tool_calls ? { tool_calls, continuation: tool_calls.map(c => ({ type: 'function_call', call_id: c.id, name: c.name, arguments: c.arguments })) } : {}) };
+    } };
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('luna'), handlers: {
+      suggest_recipes_for_context: { execute: async () => ({ result: { cookable_now: [], almost_cookable: [], recent_suggestions: library } }) },
+      search_web_recipes: { execute: async () => ({ result: { status: 'empty' } }) },
+      read_recipe: { execute: async () => ({ result: { name: RAMEN.name } }) },
+    } });
+    const response = service.handleRequest({ ...input, text, allowedTools: ['suggest_recipes_for_context', 'search_web_recipes', 'read_recipe'] }, makeCtx());
+    return { response, requests };
+  }
+
+  it('the follow-up offers read_recipe, not search_web_recipes, and the ideas are dropped', async () => {
+    const { response, requests } = run('Pour jeudi soir, j’ai envie de ramen', [RAMEN]);
+    const message = (await response).message;
+    expect(requests[1].tools?.map(t => t.function.name)).toContain('read_recipe');
+    expect(requests[1].tools?.map(t => t.function.name)).not.toContain('search_web_recipes');
+    expect(message).toBe('**Chicken Katsu Ramen** est mon choix pour jeudi : il te manque les nouilles et le panko.\n\nJe le mets au menu de jeudi soir ?');
+  });
+
+  it('asking for ideas, or a library that answers nothing, keeps the Web search and the ideas', async () => {
+    const ideas = run('Des idées de ramen ?', [RAMEN]);
+    expect((await ideas.response).message).toContain('Idées chef hors bibliothèque');
+    expect(ideas.requests[1].tools?.map(t => t.function.name)).toContain('search_web_recipes');
+    const empty = run('Pour jeudi soir, j’ai envie de ramen', []);
+    expect((await empty.response).message).toContain('Ramen au poulet et aux légumes');
+    expect(empty.requests[1].tools?.map(t => t.function.name)).toContain('search_web_recipes');
+  });
+});
+
+describe('a calorie question reads the found recipe before answering (angles morts 2026-12-08, contrainte.03)', () => {
+  it('search_recipes found the dahl: the server reads it, and the reply is written with its quantities', async () => {
+    const DAHL = { id: '22222222-0000-4000-8000-000000000001', name: 'Dahl de lentilles corail' };
+    const requests: AICompletionRequest[] = [];
+    const ai: AICompletionClient = { complete: async request => {
+      requests.push(request);
+      return requests.length === 1
+        ? { content: '', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 }, tool_calls: [{ id: 's', name: 'search_recipes', arguments: '{"query":"dahl"}' }] }
+        : { content: 'Environ 400 à 500 kcal la part, sans le riz : c’est une estimation.', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 } };
+    } };
+    const read = { execute: jest.fn(async () => ({ result: { name: DAHL.name, servings: 4, ingredients: [{ ingredient_name: 'Lentilles corail', quantity: 250, unit: 'g' }] } })) };
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('baseline'), handlers: {
+      search_recipes: { execute: async () => ({ result: { recipes: [DAHL] } }) }, read_recipe: read } });
+
+    const response = await service.handleRequest({ userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text',
+      text: 'Combien de calories dans une part de dahl ?', allowedTools: ['search_recipes', 'read_recipe'] }, makeCtx());
+
+    expect(read.execute).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ recipe_id: DAHL.id }));
+    expect(response.actions_executed.map(action => action.tool)).toEqual(['search_recipes', 'read_recipe']);
+    expect(JSON.stringify(requests[requests.length - 1].messages)).toContain('Lentilles corail');
+  });
+});
+
+describe('« sans achat » next to an ingredient the stock lacks is rewritten once (angles morts 2026-12-08, bruit.02)', () => {
+  const CLAIM = 'Une crème aux œufs, sans achat : 2 œufs, 300 ml de lait et 40 g de sucre.';
+  function run(rewrite: string) {
+    const requests: AICompletionRequest[] = [];
+    const replies = [null, CLAIM, rewrite];
+    const ai: AICompletionClient = { complete: async request => {
+      requests.push(request); const content = replies[requests.length - 1];
+      return content === null
+        ? { content: '', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 }, tool_calls: [{ id: 'r', name: 'read_inventory', arguments: '{}' }] }
+        : { content: content ?? '', model: request.model, usage: { prompt_tokens: 10, completion_tokens: 10 } };
+    } };
+    const { service } = makeService({ ai, modelConfig: benchmarkConfig('baseline'), handlers: { read_inventory: { execute: async () => ({ result: { complete: true,
+      items: [{ product_name: 'Œufs', quantity: 6, expired: false }, { product_name: 'Lait', quantity: 1, expired: false }] } }) } } });
+    const response = service.handleRequest({ userId: USER, clientRequestId: '22222222-2222-4222-8222-222222222222', source: 'text',
+      text: 'Regarde ce que j’ai au frigo.', allowedTools: ['read_inventory'] }, makeCtx());
+    return { response, requests };
+  }
+
+  it('the rewrite names the sugar instead of claiming the stock covers it', async () => {
+    const fixed = 'Une crème aux œufs : 2 œufs, 300 ml de lait, et 40 g de sucre si tu en as.';
+    const { response, requests } = run(fixed);
+    expect((await response).message).toBe(fixed);
+    expect(JSON.stringify(requests[requests.length - 1].messages)).toContain('Retire de cette réponse l’affirmation « sans achat »');
+  });
+
+  it('a rewrite that keeps the claim leaves the reply as it was', async () => {
+    const { response } = run(CLAIM);
+    expect((await response).message).toBe(CLAIM);
+  });
+});

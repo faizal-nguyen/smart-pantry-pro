@@ -92,6 +92,9 @@ import { weekPlanModelResult } from './handlers/weekPlan.js';
 import { MENU_CHANGE_CLAIM, MENU_WRITE_TOOLS, lastAssistantReply, menuChangeRequested, menuProposal, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
+import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
+import { calorieRecipeToRead } from './calorieQuestion.js';
+import { stockClaimRewriteInstruction, unsupportedStockClaims } from './stockClaimGuard.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
 const DEFAULT_CONFIRMATION_TTL_MS = 5 * 60_000;
@@ -153,7 +156,7 @@ RECIPE SUGGESTIONS — VERY IMPORTANT:
     - "rapide", "j'ai 20 minutes" → { "max_prep_time": 20, "goal": "quick" }
     - "ce soir" → { "meal_type": "dinner", "goal": "tonight" }; "ce midi" → { "meal_type": "lunch" }. A side, sauce or drink alone is not a meal.
     - "anti-gaspi", "à finir bientôt" → { "goal": "anti_waste" }
-    - "léger" → { "goal": "light" } (no health claim in your reply). For "healthy" or a balanced meal, consider vegetables, protein, sides and portions; use only supplied nutrition values, never a blanket health label or a calorie target inferred for the user.
+    - "léger" → { "goal": "light" } (no health claim in your reply). For "healthy" or a balanced meal, consider vegetables, protein, sides and portions; use only supplied nutrition values, never a blanket health label or a calorie target inferred for the user. A direct calorie question about one dish follows « Calories d'un plat »: for a saved recipe, search_recipes then read_recipe for its quantities, then an estimate said as one.
     - "protéiné" → { "goal": "high_protein" }
     - "réconfortant" → { "goal": "comfort", "craving": "comfort" }
     - "batch cooking" → { "goal": "batch_cooking" }
@@ -162,7 +165,7 @@ RECIPE SUGGESTIONS — VERY IMPORTANT:
     - "une entrée", "un plat", "un dessert" → { "course": "starter" }, { "course": "main" } or { "course": "dessert" }; do not search these generic course words as dish titles.
     - "végétarien", "sans viande" → { "dietary_flag": "vegetarien" }
     - "sans crème", "pas de champignons" → { "exclude_ingredients": ["crème"] } (this request only). After a list of suggestions, a follow-up like « Et sans crème ? » refines that search: call the tool again with the earlier ingredient and context args plus the new exclusion. After one dish already detailed in the conversation, it is a substitution question instead (see above).
-- The library is a starting point, not a requirement. An empty search does not mean no meal is possible. Read read_inventory and search_web_recipes for real recipe links using the requested dish or ingredient only. If Web lookup is unavailable, offer up to 2 useful culinary ideas under the exact heading « Idées chef hors bibliothèque », clearly labelled as proposals, never as saved or stock-verified recipes. Do not invent a recipe URL or require an import before helping.
+- The library is a starting point, not a requirement. An empty search does not mean no meal is possible. Read read_inventory and search_web_recipes for real recipe links using the requested dish or ingredient only. When no library recipe answers the request and Web lookup is unavailable or empty, offer up to 2 useful culinary ideas under the exact heading « Idées chef hors bibliothèque », clearly labelled as proposals, never as saved or stock-verified recipes. Do not invent a recipe URL or require an import before helping.
 - For « je veux faire une soupe aux oignons, qu’est-ce qui manque ? », call suggest_recipes_for_context with { "query": "soupe aux oignons" }. If this search returns no recipe, read_inventory. If absent from the library, propose a clearly labelled version, distinguish ingredients present, absent from the stock read, and quantities/conservation to verify. A generic ingredient list without a stock comparison does not answer the question. Do not add anything without being asked.
 - Never invent persisted recipe IDs or stock evidence. A culinary proposal may use your cooking knowledge, but must respect the explicit dietary constraints, zero pork and zero alcohol. Do not certify sufficiency or safety from presence alone, unknown quantities, expired lots, or notes saying conservation must be checked. If constraints or stock cannot be checked, say so rather than claim compatibility.
 - When you propose recipes, reference them by their exact \`name\` (e.g. « Pâtes carbonara »). The UI surfaces clickable cards from the tool result: say what makes your pick right tonight rather than pasting its ingredient list.
@@ -457,6 +460,24 @@ export class VoiceAgentService {
       return text && !excludedMentions(text, terms).length ? text : exclusionFallback(found);
     } catch {
       return exclusionFallback(found);
+    }
+  }
+
+  /** « Sans achat » next to an ingredient the stock lacks is rewritten once; a failed rewrite keeps the reply (angles morts 2026-12-08). */
+  private async withoutStockClaims(message: string, executed: readonly ExecutedActionDescriptor[], invocation: ModelInvocation,
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
+    const claims = unsupportedStockClaims(message, executed);
+    if (!claims.length) return message;
+    console.warn('[assistant.stock_claim_guard] rewriting', { claims: claims.length });
+    try {
+      const rewrite = await this.callLLMSafe(invocation, 'dialogue', [
+        { role: 'system', content: 'Tu réécris une réponse de l’assistant culinaire pour qu’elle dise juste ce que le stock couvre, en français, au tutoiement.' },
+        { role: 'user', content: `${stockClaimRewriteInstruction(claims)}\n\nRéponse à réécrire :\n${message}` },
+      ], [], guard, 'stock_claim_rewrite');
+      const text = rewrite.content?.trim() ?? '';
+      return text && !unsupportedStockClaims(text, executed).length ? text : message;
+    } catch {
+      return message;
     }
   }
 
@@ -965,6 +986,16 @@ export class VoiceAgentService {
         toolCalls.push({ id:'recipe-fallback-stock',name:'read_inventory',arguments:'{}' });
         continue;
       }
+      // A calorie question about a found recipe needs its quantities: read it through the same
+      // scoped, logged executor rather than let the reply ask for the recipe (angles morts 2026-12-08).
+      const calorieRecipe=i===toolCalls.length-1 && !chosen && !toolIssue && !pending.length && !unverified.length &&
+        executed.length>0 && executed.every(action=>action.risk_tier==='read') && toolCalls.length<this.maxToolCalls &&
+        !toolCalls.some(call=>call.name==='read_recipe') && tools.some(tool=>tool.function.name==='read_recipe') && this.handlerRegistry.has('read_recipe')
+        ? calorieRecipeToRead(transcript,executed) : null;
+      if (calorieRecipe) {
+        toolCalls.push({ id:'calorie-recipe-read',name:'read_recipe',arguments:JSON.stringify(calorieRecipe) });
+        continue;
+      }
       // Permit one bounded follow-up after reads, so read → write ("ajoute…"
       // after read_inventory) and inventory → recommendation finish in one
       // turn. Chat Completions gets the receipts as text and skips the hop
@@ -995,9 +1026,13 @@ export class VoiceAgentService {
         // already ran nor another plain read, which would spend the hop the
         // requested write needs (prod log 2026-11-04: a second read_inventory
         // at 18:45, read_shopping_list at 19:50).
+        // A dish the library already answers needs read_recipe, not a Web search: an empty one brought
+        // back generic ideas and « pas de recette externe » (angles morts 2026-12-08, auto.01).
+        const libraryAnswered=executed.some(action=>action.tool==='suggest_recipes_for_context' && libraryMatchNames(action.result).length>0);
         const followupTools=tools.filter(tool=>{
           const name=tool.function.name;
           if(executed.some(action=>action.tool===name)) return false;
+          if(name==='search_web_recipes' && libraryAnswered && !asksBeyondLibrary(transcript)) return false;
           return this.toolRegistry.get(name).defaultRiskTier!=='read' || isRecipeTool(name) || name==='read_food_guidance';
         });
         try {
@@ -1148,6 +1183,13 @@ export class VoiceAgentService {
       const cardReply = replyFromRecipeCards(executed, activeResponse.content);
       if (cardReply) activeResponse = { ...activeResponse, content: cardReply };
     }
+    // A dish the library answers gets that recipe, not a list of ideas (angles morts 2026-12-08, auto.01).
+    // Requests about an ingredient to use keep their ideas, as the prompt asks.
+    const ingredientAsk = executed.some(action => action.tool === 'find_recipes_using_ingredient' || typeof action.args?.ingredient === 'string');
+    if (!mealStock && !weekPlan && !ingredientAsk && activeResponse.content && !asksBeyondLibrary(transcript)) {
+      const matched = executed.filter(action => action.tool === 'suggest_recipes_for_context').flatMap(action => libraryMatchNames(action.result));
+      if (matched.length) activeResponse = { ...activeResponse, content: withoutOffLibraryIdeas(activeResponse.content, matched) };
+    }
     const webSearches = executed.filter(action => action.tool === 'search_web_recipes');
     const webSources = webSearches.flatMap(action => checkedWebRecipeSources(action.result))
       .filter((source, index, sources) => sources.findIndex(candidate => candidate.url === source.url) === index);
@@ -1240,6 +1282,7 @@ export class VoiceAgentService {
         message = `${message} Ça remplace « ${replaced} » dans ton menu : touche « Annuler » pour le remettre.`.trim();
     }
     // A week plan is rewritten by its own role, whose output limit fits it.
+    if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
     if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : 'dialogue', providerGuard);
     let currentAfterProvider = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
     let canRecordResponse = !this.memoryService || sameMemoryPolicy(lastProviderPolicy, currentAfterProvider);
