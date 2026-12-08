@@ -1069,15 +1069,15 @@ describe('V10-03C provider and write boundaries',()=>{
     finish(memoryReceipt({status:'verification_required'}));const result=await pending;
     expect(result.memory_results?.[0].status).toBe('verification_required');expect(result.message).not.toContain('Bien retenu');expect(result.message).toMatch(/vérifi/i);
   });
-  it('a cooking question the extractor also reads keeps its answer, with the memory notice after it (blind spots 2026-12-08)',async()=>{
+  it('a cooking question the extractor also reads keeps its answer; the receipt goes to memory_results only (blind spots 2026-12-08)',async()=>{
     const p=memoryPolicy({userId:USER,saveHistory:false});
     const memory={readPolicySafe:async()=>p,saveExtractedFact:jest.fn(async()=>memoryReceipt({status:'awaiting_confirmation',destination:'profile'}))};
     const ai={complete:jest.fn(async(req:AICompletionRequest)=>({content:'15 à 20 minutes à 200 °C, en secouant le panier à mi-cuisson.',model:req.model,usage:{prompt_tokens:10,completion_tokens:10}}))};
     const context={build:async()=>({policy:p,combinedText:''})} as unknown as ContextBuilder;
     const result=await serviceFor(memory,ai,context).handleRequest({...input,text:'J’ai un air fryer, je mets les frites surgelées combien de temps ?'},makeCtx());
     expect(memory.saveExtractedFact).toHaveBeenCalledTimes(1);
-    expect(result.message.startsWith('15 à 20 minutes à 200 °C')).toBe(true);
-    expect(result.message).toContain('Proposition enregistrée');
+    expect(result.message).toBe('15 à 20 minutes à 200 °C, en secouant le panier à mi-cuisson.');
+    expect(result.memory_results?.[0].status).toBe('awaiting_confirmation');
   });
   it('revocation before dispatch removes old stored context but keeps the voluntary current question',async()=>{
     const old=memoryPolicy({userId:USER,saveHistory:false});let current=old;

@@ -42,6 +42,8 @@ export const PORK_RULES: readonly PorkRule[] = [
   rule('pork.lardons.to_beef_bacon_diced', 'lardons', 'beef bacon en des'),
   rule('pork.rillettes.to_beef_pulled', 'rillettes', 'effiloche de boeuf'),
   rule('pork.pancetta.to_beef_bacon', 'pancetta', 'beef bacon'),
+  // Pork cheek, the classic carbonara meat: unknown to the rules until blind spots 2026-12-08 (politique.01).
+  rule('pork.guanciale.to_beef_bacon', 'guanciale', 'beef bacon'),
   rule('pork.nduja.to_beef_spicy_sausage', 'nduja', 'saucisse de boeuf epicee'),
   rule('pork.chorizo.to_beef_chorizo', 'chorizo', 'chorizo de boeuf'),
   rule('pork.jambon.to_dinde_fumee', 'jambon', 'dinde fumee'),

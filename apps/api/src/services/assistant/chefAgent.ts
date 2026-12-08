@@ -301,9 +301,12 @@ const headAt = (heads: readonly string[], text: string, index: number, length: n
 };
 
 /** « La carbonara classique se fait avec », « le bourguignon traditionnel mijote dans »: what the original dish uses. */
-const CLASSIC_BEFORE = /\b(?:classique|traditionnel(?:le)?|d origine)s?\s+(?:se (?:fait|font|prepare(?:nt)?|cuisine(?:nt)?|mouille(?:nt)?)|utilise(?:nt)?|demande(?:nt)?|contien(?:t|nent)|mijote(?:nt)?|cui(?:t|sent)|(?:est|sont) (?:faite?s?|preparee?s?|cuite?s?))\b[^.;:!?\n]{0,40}$/u;
+const CLASSIC_VERB = '(?:se (?:fait|font|prepare(?:nt)?|cuisine(?:nt)?|mouille(?:nt)?)|utilise(?:nt)?|demande(?:nt)?|contien(?:t|nent)|mijote(?:nt)?|cui(?:t|sent)|(?:est|sont) (?:faite?s?|preparee?s?|cuite?s?))';
+const CLASSIC_ADVERB = '(?:traditionnellement|classiquement|habituellement|normalement|d ordinaire|a l origine|d habitude)';
+/** « classique se fait avec », « se fait traditionnellement au », « traditionnellement, il mijote dans ». */
+const CLASSIC_BEFORE = new RegExp(`(?:\\b(?:classique|traditionnel(?:le)?|d origine)s?\\s+${CLASSIC_VERB}|\\b${CLASSIC_VERB}\\s+${CLASSIC_ADVERB}|\\b${CLASSIC_ADVERB},?\\s+(?:(?:il|elle|on|ils|elles)\\s+)?${CLASSIC_VERB})\\b[^.;:!?\\n]{0,40}$`, 'u');
 /** The same sentence says what takes its place here: « des courgettes le remplacent », « remplacé ici par », « on s'en passe ». */
-const REPLACED_AFTER = /^[^.!?\n]{0,120}?(?:\b(?:le|la|les|l)\s*remplac\w*|\bremplacee?s?\s+(?:ici\s+)?par\b|\ba (?:sa|leur) place\b|\b(?:prend|prennent) (?:sa|leur) place\b|\bs en pass\w*)/u;
+const REPLACED_AFTER = /^(?:[^.!?\n]{0,40}?[;,:]\s*(?:mais\s+)?ici\b|[^.!?\n]{0,120}?(?:\b(?:le|la|les|l)\s*remplac\w*|\bremplacee?s?\s+(?:ici\s+)?par\b|\ba (?:sa|leur) place\b|\b(?:prend|prennent) (?:sa|leur) place\b|\bs en pass\w*))/u;
 /**
  * « La carbonara classique se fait avec du guanciale ; ici, des courgettes le remplacent » names what the original
  * uses and the reply cooks without it (rule validated by the owner on 2026-12-08, politique.01). « Pour la version
