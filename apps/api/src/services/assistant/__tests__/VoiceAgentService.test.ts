@@ -1251,6 +1251,8 @@ describe('no change is announced without a write',()=>{
     const {result,requests}=scope(undefined,"J'ai ajouté 2 kilos de pommes de terre.");
     expect((await result).message).toMatch(/rien modifié/);
     expect(String(requests[0].messages[0].content)).not.toMatch(/READ-ONLY WINDOW/);
+    // Rule validated by the owner on 2026-12-08 (corrige.01: « non, plutôt 3 » ended at 5 courgettes).
+    expect(String(requests[0].messages[0].content)).toContain('ajoute seulement la différence');
   });
 });
 

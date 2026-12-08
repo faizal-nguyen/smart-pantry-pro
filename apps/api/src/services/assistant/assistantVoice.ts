@@ -37,6 +37,12 @@ export const VOICE_REMINDER =
   'Écris comme le cuisinier de la maison : ton choix d’abord et pourquoi, des mots de cuisine et jamais ceux du système, ' +
   'une seule réserve finale si elle change ce que la personne doit faire.';
 
+/**
+ * The chef's synthesis is written under French instructions and lost « answer in their language » (anglais.01: « Can
+ * you make me a pad thai tonight? » answered in French). Wording validated by the owner on 2026-12-08.
+ */
+export const LANGUAGE_REMINDER = 'Écris toute la réponse dans la langue de la personne : en anglais si elle écrit en anglais.';
+
 /** Closes the culinary syntheses only: a stock read or a command never gets a teaching line. */
 export const CHEF_PLUS_REMINDER =
   'Si elle apprend vraiment quelque chose de vrai et d’utile, termine par une seule ligne « **Le plus du chef :** » (le pourquoi d’un geste, un repère, un fait de cuisine établi).';
