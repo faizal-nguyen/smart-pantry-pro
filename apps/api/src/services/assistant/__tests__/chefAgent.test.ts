@@ -25,6 +25,7 @@ import {
   stockMealTimeLimit,
   withTimeLimit,
   isGuestMeal,
+  askedServings,
   postcheckChefOutput,
   type AssistantStreamEvent,
 } from '../chefAgent';
@@ -374,6 +375,30 @@ describe('a meal for guests (angles morts 2026-12-08, inspiration.01)', () => {
     'Ajoute du lait',
   ])('« %s » is not', text => {
     expect(isGuestMeal(text)).toBe(false);
+  });
+});
+
+describe('the number of people a menu add is for (blind spots 2026-12-08, portions.01)', () => {
+  it.each([
+    ['Mets le dahl au menu samedi soir, on sera six', 6],
+    ['On sera 8 vendredi soir', 8],
+    ['Nous serons trois demain', 3],
+    ['Le gratin jeudi pour 4 personnes', 4],
+    ['Mets le curry au menu jeudi pour six.', 6],
+    ['Pour deux couverts dimanche midi', 2],
+    ['On sera à douze', 12],
+  ])('« %s » is for %d', (text, count) => {
+    expect(askedServings(text)).toBe(count);
+  });
+
+  it.each([
+    'Mets le dahl au menu samedi soir',
+    'Une recette prête en 20 minutes',
+    'Un plat pour 20 minutes de cuisson',
+    'Ajoute 6 œufs à ma liste',
+    'Je reçois quatre amis samedi',
+  ])('« %s » says no number of people', text => {
+    expect(askedServings(text)).toBeNull();
   });
 });
 

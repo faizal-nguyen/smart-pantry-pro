@@ -306,7 +306,8 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_recent_recipes') return { recipes: LIBRARY.map(summary).slice(0, 5) };
   if (tool === 'read_recipe') return readRecipe(args);
   if (tool === 'read_shopping_list') {
-    const items = shoppingList().map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
+    // As ReadShoppingListHandler: the row's product is product_name, which the pending card and its message read.
+    const items = shoppingList().map((item, index) => ({ id: uuid('55555555', index + 1), product_name: item.name, ...item }));
     return { items: typeof args.purchased === 'boolean' ? items.filter(item => item.is_purchased === args.purchased) : items };
   }
   if (tool === 'read_meal_plan') return planned ? mealPlan() : { week_start: day(0), meals: [] };

@@ -498,6 +498,34 @@ describe('AddRecipeToMealPlanHandler', () => {
     expect(StockCommandService.prototype.preview).not.toHaveBeenCalled();
     expect(StockCommandService.prototype.execute).not.toHaveBeenCalled();
   });
+  it('plans the meal for the number of people asked, with their quantities (blind spots 2026-12-08, portions.01)', async () => {
+    const recipeId = '22222222-2222-4222-8222-222222222222';
+    jest.mocked(StockCommandService.prototype.preview).mockResolvedValueOnce({
+      recipe: { id: recipeId, source: 'user_recipes', canonicalId: 'canonical', name: 'Dahl', servings: 4, version: 'v', ingredients: [
+        { ingredient_name: 'lentilles corail', quantity: 250, unit: 'g' },
+        { ingredient_name: 'lait de coco', quantity: 400, unit: 'ml' },
+        { ingredient_name: 'oignon', quantity: 1, unit: null },
+        { ingredient_name: 'sel', quantity: null, unit: null },
+      ] },
+      servings: 6, lots: [], allocations: [], missing: [],
+    });
+    const result = await new AddRecipeToMealPlanHandler().execute(makeCtx({}),{ recipe_id: recipeId, date: '2026-12-12', meal_type: 'dinner', servings: 6 });
+    expect(StockCommandService.prototype.preview).toHaveBeenCalledWith(USER, { id: recipeId, source: 'auto' }, 6);
+    expect(StockCommandService.prototype.execute).toHaveBeenCalledWith(USER,expect.objectContaining({
+      command_type: 'plan_recipe', payload: expect.objectContaining({ servings: 6 }),
+    }));
+    expect(result.result.servings).toBe(6);
+    expect(result.result.summary).toEqual([
+      'Pour 6 personnes (la fiche est pour 4).',
+      'Quantités pour 6 : lentilles corail (375 g), lait de coco (600 ml), oignon (1,5).',
+    ]);
+  });
+  it('without a number of people, keeps the recipe servings and adds no quantities', async () => {
+    const result = await new AddRecipeToMealPlanHandler().execute(makeCtx({}),{ recipe_id: '22222222-2222-4222-8222-222222222222', date: '2026-12-12', meal_type: 'dinner' });
+    expect(StockCommandService.prototype.preview).toHaveBeenCalledWith(USER, expect.anything(), undefined);
+    expect(result.result.servings).toBe(4);
+    expect(result.result.summary).toBeUndefined();
+  });
   it('surfaces a private or absent recipe without a fabricated menu entry', async () => {
     jest.mocked(StockCommandService.prototype.preview).mockRejectedValueOnce(new StockCommandError('RECIPE_NOT_FOUND',404));
     await expect(new AddRecipeToMealPlanHandler().execute(makeCtx({}),{ recipe_id: 'private', week_start: '2026-05-04', day_of_week: 0, meal_type: 'dinner' })).rejects.toMatchObject({ code: 'RECIPE_NOT_FOUND' });

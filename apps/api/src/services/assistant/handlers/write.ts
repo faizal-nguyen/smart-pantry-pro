@@ -1,5 +1,5 @@
 import { StockCommandError, StockCommandService } from '../../stock/StockCommandService.js';
-import { cookingEquivalences, describeCookPlan, findTopUpLot, planCookFromStock, productNameWithBrand, type StockCommandResult } from '@smart/shared';
+import { cookingEquivalences, describeCookPlan, findTopUpLot, planCookFromStock, productNameWithBrand, formatNumber, type StockCommandResult, type StockIngredient } from '@smart/shared';
 /**
  * PRP-221 J5b — Write handlers (LOW + MEDIUM tiers).
  *
@@ -426,6 +426,8 @@ export interface AddRecipeToMealPlanResult {
   date: string;
   day_of_week: number;
   meal_type: string;
+  /** The servings written on the menu: the number of people asked, else the recipe's. */
+  servings?: number;
   /** The meal the slot held before (the reply names it; undo gives it back). */
   replaced_recipe_name?: string;
   /** Shown under the executed action. */
@@ -444,9 +446,13 @@ export class AddRecipeToMealPlanHandler
     const date = args.date ?? new Date(Date.parse(`${args.week_start}T12:00:00Z`) + args.day_of_week! * 86400000).toISOString().slice(0, 10);
     let result = await service.getResult(ctx.userId,ctx.commandId);
     let recipeName = '';
+    let servings = args.servings;
+    let scaled: string[] = [];
     if (!result) {
-      const preview = await service.preview(ctx.userId,{ id: args.recipe_id, source: 'auto' });
+      const preview = await service.preview(ctx.userId,{ id: args.recipe_id, source: 'auto' }, args.servings);
       recipeName = preview.recipe.name;
+      servings = preview.servings;
+      scaled = args.servings ? servingsSummary(preview.recipe.ingredients, preview.recipe.servings, preview.servings) : [];
       result = await service.execute(ctx.userId,{
         command_id: ctx.commandId, command_type: 'plan_recipe', payload_version: 1,
         payload: { recipe: { id: args.recipe_id, source: preview.recipe.source }, servings: preview.servings,
@@ -454,13 +460,42 @@ export class AddRecipeToMealPlanHandler
       });
     }
     const replaced = result.replaced_entry?.recipe_name;
+    const summary = [...scaled, ...(replaced ? [`Remplace « ${replaced} » dans ton menu.`] : [])];
     return { result: {
       entry_id: result.meal_plan_entry_id!, weekly_meal_plan_id: result.meal_plan_id!,
       recipe_id: args.recipe_id, recipe_name: recipeName, date, day_of_week: (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7, meal_type: args.meal_type,
-      ...(replaced ? { replaced_recipe_name: replaced, summary: [`Remplace « ${replaced} » dans ton menu.`] } : {}),
+      ...(servings ? { servings } : {}),
+      ...(replaced ? { replaced_recipe_name: replaced } : {}),
+      ...(summary.length ? { summary } : {}),
     // undo_stock gives the slot back the meal it held, or empties it (20261108120000_menu_shopping_commands.sql).
     }, reversibleAction: { tool: '_undo_stock_command', args: { original_command_id: result.command_id } } };
   }
+}
+
+const SCALED_INGREDIENTS_SHOWN = 10;
+
+/** A scaled amount as a cook weighs it: to 5 g past 100, to the unit past 10, to the half below. */
+function cookingAmount(quantity: number): string {
+  const step = quantity >= 100 ? 5 : quantity >= 10 ? 1 : quantity >= 1 ? 0.5 : 0.25;
+  const rounded = Math.max(step, Math.round(quantity / step) * step);
+  return formatNumber(rounded, { maximumFractionDigits: 2 });
+}
+
+/**
+ * The servings a menu add was written for and, when they differ from the recipe's, its
+ * quantities for them: the reply reads them from the tool result instead of guessing.
+ */
+function servingsSummary(ingredients: readonly StockIngredient[], base: number, servings: number): string[] {
+  if (!base || servings === base) return [`Pour ${servings} personnes.`];
+  const amounts = ingredients
+    .filter(item => typeof item.quantity === 'number' && item.quantity > 0)
+    .slice(0, SCALED_INGREDIENTS_SHOWN)
+    .map(item => {
+      const amount = cookingAmount(item.quantity! * servings / base);
+      return `${item.ingredient_name} (${item.unit ? `${amount} ${item.unit}` : amount})`;
+    });
+  return [`Pour ${servings} personnes (la fiche est pour ${base}).`,
+    ...(amounts.length ? [`Quantités pour ${servings} : ${amounts.join(', ')}.`] : [])];
 }
 
 /** « J'ai cuisiné X »: the stock gives what it holds, the rest was cooked outside it. */

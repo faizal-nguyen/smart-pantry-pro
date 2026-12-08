@@ -1610,6 +1610,29 @@ describe('a command on an existing row reads its id first (prod case 2026-11-06 
     expect(response.message).toBe('1 action à confirmer : vérifie-la ci-dessous, puis touche « Confirmer ».');
     expect(response.actions_pending[0].reason).toBe('Cette action modifie ton stock : vérifie-la avant de confirmer.');
   });
+  it('« Annule ça » on the list: the pending removal names what it takes off (blind spots 2026-12-08, annule.01)',async()=>{
+    const ids=[1,2,3,4,5].map(n=>`66666666-6666-4666-8666-66666666666${n}`);
+    const names=['Nouilles ramen','Panko','Bouillon de volaille','Oignons nouveaux'];
+    const {ai}=scripted([{call:{name:'read_shopping_list',arguments:'{}'}},
+      {call:{name:'remove_shopping_items',arguments:JSON.stringify({shopping_item_ids:ids})}},
+      {content:'C’est annulé, j’ai tout retiré.'}]);
+    const remove={execute:jest.fn()};
+    const {service}=makeService({ai,modelConfig:benchmarkConfig('baseline'),handlers:{
+      read_shopping_list:{execute:async()=>({result:{items:names.map((product_name,i)=>({id:ids[i],product_name,quantity:1}))}})},
+      remove_shopping_items:remove}});
+    const response=await service.handleRequest({...input,text:'Ah non, annule ça, je ne fais plus de ramen'},makeCtx());
+    expect(remove.execute).not.toHaveBeenCalled();
+    expect(response.actions_pending).toHaveLength(1);
+    expect(response.message).toBe('Je retire de ta liste : Nouilles ramen, Panko, Bouillon de volaille et 2 autres. Touche « Confirmer » pour valider.');
+  });
+  it('a pending removal whose items were not read keeps the general message',async()=>{
+    const {ai}=scripted([{call:{name:'remove_shopping_items',arguments:JSON.stringify({shopping_item_ids:['66666666-6666-4666-8666-666666666661']})}},
+      {content:'C’est retiré.'}]);
+    const {service}=makeService({ai,modelConfig:benchmarkConfig('baseline'),handlers:{remove_shopping_items:{execute:jest.fn()}}});
+    const response=await service.handleRequest({...input,text:'Retire les nouilles de ma liste'},makeCtx());
+    expect(response.actions_pending).toHaveLength(1);
+    expect(response.message).toBe('1 action à confirmer : vérifie-la ci-dessous, puis touche « Confirmer ».');
+  });
   it('an action that could not be prepared does not blame the page',async()=>{
     const {ai}=scripted([{call:{name:'consume_inventory_items',arguments:'{"items":[{"inventory_id":"riz","quantity":200}]}'}},
       {call:{name:'consume_inventory_items',arguments:'{"items":[{"inventory_id":"riz","quantity":200}]}'}}]);
@@ -2010,6 +2033,17 @@ describe('a menu add that replaces a meal says so (audit 2026-11-07: replaced si
     const response=await planWith({entry_id:'e',recipe_name:'Dhal',replaced_recipe_name:'Curry'});
     expect(response.message).toContain('Ça remplace « Curry » dans ton menu : touche « Annuler » pour le remettre.');
     expect(response.actions_executed[0].reversible).toBe(true);
+  });
+  it('puts the meal on the menu for the number of people the person gave (blind spots 2026-12-08, portions.01)',async()=>{
+    const seen:Record<string,unknown>[]=[];
+    let n=0;
+    const ai:AICompletionClient={complete:async request=>{n++;
+      return {content:n>1 ? 'C’est noté.' : '',model:request.model,usage:{prompt_tokens:10,completion_tokens:10},
+        ...(n===1 ? {tool_calls:[{id:'p1',name:'add_recipe_to_meal_plan',arguments:JSON.stringify({recipe_id:RECIPE,date:'2026-11-09',meal_type:'dinner'})}]} : {})};}};
+    const handler={execute:async(_ctx:unknown,args:Record<string,unknown>)=>{seen.push(args);return {result:{entry_id:'e',recipe_name:'Dhal'},reversibleAction:null};}};
+    const {service}=makeService({ai,handlers:{add_recipe_to_meal_plan:handler},modelConfig:benchmarkConfig('baseline')});
+    await service.handleRequest({userId:USER,clientRequestId:'22222222-2222-4222-8222-222222222222',source:'text',text:'Mets le dhal au menu lundi soir, on sera six'},makeCtx());
+    expect(seen[0]).toMatchObject({recipe_id:RECIPE,servings:6});
   });
   it('says nothing more when the reply already names it, or nothing was replaced',async()=>{
     expect((await planWith({entry_id:'e',replaced_recipe_name:'Curry'},'Dhal remplace Curry lundi soir.')).message).toBe('Dhal remplace Curry lundi soir.');
