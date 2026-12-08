@@ -29,6 +29,7 @@ import {
   type AssistantStreamEvent,
 } from '../chefAgent';
 import { ASSISTANT_VOICE } from '../assistantVoice';
+import { WEEK_PLAN_PROMPT } from '../weekPlan/weekPlanPrompt';
 
 describe('chefAgent — isRecipeTool', () => {
   it('matches every recipe-centric tool name', () => {
@@ -420,5 +421,16 @@ describe('rules validated by the owner on 2026-12-08 (guest menu, classic dish)'
   it('a classic dish with pork or alcohol is named with what replaces it, never said to go without', () => {
     expect(ASSISTANT_VOICE).toContain('la carbonara classique se fait avec du guanciale ; ici,');
     expect(ASSISTANT_VOICE).toContain('N\'écris jamais que la version classique s\'en passe');
+  });
+});
+
+describe('rules validated by the owner on 2026-12-08 (language, long week plans)', () => {
+  it('the chef writes in the person\'s language', () => {
+    expect(CHEF_ROUND2_INSTRUCTION).toContain('en anglais si elle écrit en anglais');
+  });
+
+  it('from six meals, a library recipe takes three lines and steps are for ideas only', () => {
+    expect(WEEK_PLAN_PROMPT).toContain('À partir de six repas, une recette de sa bibliothèque tient en trois lignes');
+    expect(WEEK_PLAN_PROMPT).toContain('Les étapes ne s\'écrivent que pour les idées hors bibliothèque.');
   });
 });
