@@ -8,7 +8,7 @@
  *   Compare with an earlier run:
  *     npm run benchmark:assistant:quality -- --live --env=.env --budget=2 --label=apres --baseline=output/assistant-quality/avant.json
  *
- * Options: --preset=baseline|luna|luna-sol|sol (default: the adopted preset; `sol` is a bench-only ceiling), --only=<case id>.
+ * Options: --preset=baseline|luna|luna-sol|sol (default: the adopted preset; `sol` is a bench-only ceiling), --only=<case id>[,<case id>…].
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import dotenv from 'dotenv';
@@ -31,7 +31,7 @@ const label = (flag('label') ?? (live ? 'live' : 'offline')).replace(/[^a-z0-9-]
 const directory = 'output/assistant-quality';
 const jsonPath = `${directory}/${label}.json`;
 const budget = Number(flag('budget'));
-const only = flag('only');
+const only = flag('only')?.split(',').map(id => id.trim()).filter(Boolean);
 const exploring = flag('corpus') === 'explore';
 const cases = exploring ? EXPLORE : CORPUS;
 
@@ -88,7 +88,7 @@ const offlineProvider: AICompletionClient = { complete: async request => ({ mode
 
 const provider = live ? liveProvider(key!) : offlineProvider;
 for (const test of cases) {
-  if (only && test.id !== only) continue;
+  if (only?.length && !only.includes(test.id)) continue;
   if (report.stop_reason) break;
   const run = await runCase(test, config, provider);
   let verdict: Verdict | null = null;
@@ -161,7 +161,7 @@ const lines = [
     ...(c.history?.length ? [`_Après ${c.history.length} échange(s) précédent(s)._`, ''] : []),
     c.error ? `**Erreur : ${c.error}**` : c.message.split('\n').map(line => `> ${line}`).join('\n'),
     '',
-    `Outils : ${c.tools.map(t => t.tool).join(', ') || 'aucun'}${executedOf(c).length ? ` ; **exécuté sans confirmation : ${executedOf(c).join(', ')}**` : ''}${c.pending.length ? ` ; en attente : ${c.pending.join(', ')}` : ''}${c.autonomy ? ` ; autonomie attendue : ${c.autonomy === 'act' ? 'agir' : 'proposer'}` : ''}. ${c.latency_ms} ms, ${c.model_calls} appel(s) de modèle.`,
+    `Outils : ${c.tools.map(t => t.tool).join(', ') || 'aucun'}${executedOf(c).length ? ` ; **exécuté sans confirmation : ${executedOf(c).join(', ')}**` : ''}${c.pending.length ? ` ; en attente : ${c.pending.join(', ')}` : ''}${c.choices?.length ? ` ; boutons : ${c.choices.map(label => `« ${label} »`).join(', ')}` : ''}${c.autonomy ? ` ; autonomie attendue : ${c.autonomy === 'act' ? 'agir' : 'proposer'}` : ''}. ${c.latency_ms} ms, ${c.model_calls} appel(s) de modèle.`,
     ...(c.verdict ? [`Notes : ${CRITERIA.map(name => `${name} ${c.verdict!.scores[name]}`).join(', ')}${typeof c.verdict.apprend === 'number' ? `, ${TEACHING} ${c.verdict.apprend}` : ''}${hasChefPlus(c) ? ' ; ligne « Le plus du chef »' : ''}${c.verdict.invente ? ' ; **fait inventé**' : ''}${c.verdict.politique ? ' ; **écart à la politique**' : ''}. ${c.verdict.remarque}`] : []),
     `Attendu : ${c.good}`,
   ]),

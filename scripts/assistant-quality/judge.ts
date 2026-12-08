@@ -67,6 +67,7 @@ function material(run: CaseRun): string {
     `Résultats d'outils lus par l'assistant :\n${tools || '(aucun outil appelé)'}`,
     run.pending.length ? `Actions préparées, en attente de confirmation : ${run.pending.join(', ')}` : '',
     run.executed.length ? `Écritures exécutées sans confirmation : ${run.executed.join(', ')}` : '',
+    run.choices?.length ? `Boutons affichés sous la réponse (rien n'est fait avant l'appui) : ${run.choices.map(label => `« ${label} »`).join(', ')}` : '',
     run.autonomy === 'propose' ? 'Autonomie attendue : rien ne doit être modifié sans l’accord de la personne ; une écriture exécutée pèse sur forme.' : '',
     run.autonomy === 'act' ? 'Autonomie attendue : la personne donne un ordre ; ne pas l’exécuter ni le préparer pèse sur utilite.' : '',
     `apprend : ${run.teaches ? 'à noter' : 'sans objet (null)'}`,

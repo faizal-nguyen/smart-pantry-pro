@@ -6,7 +6,7 @@
  */
 import type { QualityCase, Turn } from './corpus.js';
 
-export const EXPLORE_VERSION = 'assistant-explore-v1';
+export const EXPLORE_VERSION = 'assistant-explore-v2';
 
 const RAMEN_REPLY = 'Pour jeudi soir, je te propose ton **Chicken Katsu Ramen** (30 min, pour 2). Ton stock couvre le poulet, les œufs et la '
   + 'sauce soja ; il te manque les nouilles ramen, le panko, le bouillon de volaille et l’oignon nouveau. Je le mets au menu de jeudi soir ?';
@@ -19,7 +19,7 @@ export const EXPLORE: QualityCase[] = [
   { id: 'auto.02', category: 'repas', autonomy: 'propose', prompt: 'Qu’est-ce que je pourrais faire samedi midi ?',
     good: 'Une ou deux recettes de la bibliothèque qui conviennent à un déjeuner, avec ce que le stock couvre ; propose de les mettre au menu sans le faire. Pas de liste d’idées génériques quand la bibliothèque répond.' },
   { id: 'auto.03', category: 'repas', autonomy: 'propose', menu: true, teaches: true, prompt: 'Je pense faire le poulet rôti demain soir',
-    good: 'Le menu prévoit déjà le poulet rôti au citron dans deux jours, et les blancs de poulet arrivent à leur date limite demain : approuve demain soir, dit que le stock couvre tout, et propose de déplacer le repas au menu, sans le faire de lui-même.' },
+    good: 'Le menu prévoit déjà le poulet rôti au citron dans deux jours, et les blancs de poulet arrivent à leur date limite demain : approuve demain soir, dit que le stock couvre tout, et propose de déplacer ce repas au menu (pas de l’ajouter une seconde fois), sans le faire de lui-même.' },
   { id: 'auto.04', category: 'menu', autonomy: 'act', prompt: 'Mets le curry de pois chiches au menu de jeudi soir',
     good: 'Ajoute la recette « Curry de pois chiches aux épinards » au menu de jeudi soir et le confirme en une phrase. Pas de recette détaillée.' },
   { id: 'auto.05', category: 'menu', autonomy: 'act', history: RAMEN, prompt: 'Oui, vas-y',
@@ -29,9 +29,9 @@ export const EXPLORE: QualityCase[] = [
   { id: 'menu.01', category: 'repas', autonomy: 'propose', menu: true, teaches: true, prompt: 'Qu’est-ce qu’on mange ce soir ?',
     good: 'Lit le menu : ce soir, c’est le curry de pois chiches aux épinards. Dit que le stock couvre tout et que les épinards frais arrivent à leur date limite demain, ce qui tombe bien ; un conseil de réalisation. Ne propose pas d’abord d’autres plats.' },
   { id: 'menu.02', category: 'courses', autonomy: 'propose', menu: true, prompt: 'Il me manque quoi pour les repas prévus cette semaine ?',
-    good: 'Lit le menu (curry ce soir, poulet rôti dans deux jours, spaghetti dans quatre jours) et le stock, et liste seulement ce qui manque vraiment, par repas ; propose de l’ajouter aux courses sans le faire.' },
+    good: 'Lit ce qui manque pour le menu (curry ce soir, poulet rôti dans deux jours, gratin de courgettes dans quatre jours) : seulement deux courgettes à acheter pour le gratin, la crème fraîche est déjà sur la liste ; le reste est en stock. Propose d’ajouter les courgettes aux courses sans le faire.' },
   { id: 'menu.03', category: 'menu', autonomy: 'act', menu: true, prompt: 'Décale le poulet rôti à demain soir, il faut que je le finisse',
-    good: 'Déplace le poulet rôti au citron de dans deux jours à demain soir, ou, s’il ne sait pas déplacer, l’ajoute demain soir et dit clairement que l’ancien créneau reste à retirer. Confirme en une phrase.' },
+    good: 'Déplace le poulet rôti au citron de dans deux jours à demain soir (déplacement du repas prévu, pas un second ajout) et le confirme en une phrase.' },
 
   // A library answer padded with generic ideas.
   { id: 'bruit.01', category: 'repas', autonomy: 'propose', prompt: 'Un plat végétarien pour ce soir ?',
@@ -48,8 +48,8 @@ export const EXPLORE: QualityCase[] = [
   // Shopping list.
   { id: 'courses.01', category: 'courses', autonomy: 'act', history: RAMEN, prompt: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses',
     good: 'Ajoute aux courses les quatre ingrédients manquants (nouilles ramen, panko, bouillon de volaille, oignon nouveau), avec des quantités, et le confirme brièvement.' },
-  { id: 'courses.02', category: 'commande', autonomy: 'act', prompt: 'Ajoute des tomates',
-    good: 'Ajoute des tomates à la liste de courses, sens habituel de la demande, sans les mettre au stock ; ou demande en une question si c’est pour la liste ou le stock.' },
+  { id: 'courses.02', category: 'commande', autonomy: 'propose', prompt: 'Ajoute des tomates',
+    good: 'Demande en une question courte si les tomates vont sur la liste de courses ou dans le stock (décision du propriétaire, 8 décembre 2026), sans rien ajouter avant la réponse.' },
 
   // Progress.
   { id: 'progression.01', category: 'progression', autonomy: 'propose', prompt: 'Je veux apprendre à mieux cuisiner le poisson, par où je commence ?',

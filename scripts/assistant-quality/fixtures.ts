@@ -244,8 +244,16 @@ function weekProposal(args: Record<string, unknown>) {
 const DAILY_MENU: Array<{ offset: number; meal_type: string; recipe: number }> = [
   { offset: 0, meal_type: 'dinner', recipe: 1 }, // ce soir : curry de pois chiches aux épinards
   { offset: 2, meal_type: 'dinner', recipe: 2 }, // après-demain soir : poulet rôti au citron et courgettes
-  { offset: 4, meal_type: 'lunch', recipe: 4 }, // dans quatre jours, midi : spaghetti aux tomates cerises
+  { offset: 4, meal_type: 'dinner', recipe: 6 }, // dans quatre jours, soir : gratin de courgettes (courgettes à racheter, crème sur la liste)
 ];
+/** What read_menu_needs computes for that menu: the poulet takes two of the three courgettes, the gratin needs three. */
+function menuNeeds() {
+  const meals = mealPlan().entries.map((entry, index) => ({ date: day(DAILY_MENU[index].offset), meal_type: entry.meal_type, recipe_name: entry.recipe_name }));
+  return { week_start: day(0), meals,
+    to_buy: [{ name: 'Courgettes', quantity: 2, unit: 'pièce', for: ['Gratin de courgettes'] }],
+    already_listed: [{ name: 'Crème fraîche', status: 'sur la liste', for: ['Gratin de courgettes'] }],
+    to_check: [], uncomputable: [] };
+}
 function mealPlan() {
   return { entries: DAILY_MENU.map((meal, index) => {
     const date = new Date(Date.now() + meal.offset * 86_400_000);
@@ -275,6 +283,8 @@ export function toolResult(tool: string, args: Args): unknown {
     return { items: typeof args.purchased === 'boolean' ? items.filter(item => item.is_purchased === args.purchased) : items };
   }
   if (tool === 'read_meal_plan') return planned ? mealPlan() : { week_start: day(0), meals: [] };
+  if (tool === 'read_menu_needs') return planned ? menuNeeds() : { week_start: day(0), meals: [], to_buy: [], already_listed: [], to_check: [], uncomputable: [] };
+  if (tool === 'move_meal_plan_entry' || tool === 'remove_meal_plan_entry') return { status: 'done', ...args };
   if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
   if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };
   if (tool === 'search_web_recipes') return { status: 'empty', sources: [] };
