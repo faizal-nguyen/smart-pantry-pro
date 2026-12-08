@@ -46,6 +46,7 @@ import type { Database } from '../types/supabase.js';
 import { ToolHandlerRegistry, ToolHandlerNotFoundError, type ToolExecutionContext } from '../services/assistant/handlers/types.js';
 import { registerReadHandlers } from '../services/assistant/handlers/read.js';
 import { registerWriteHandlers } from '../services/assistant/handlers/write.js';
+import { registerMenuHandlers } from '../services/assistant/handlers/menu.js';
 import { registerInternalHandlers } from '../services/assistant/handlers/internal.js';
 import { registerHighHandlers } from '../services/assistant/handlers/high.js';
 import { registerMetaHandlers } from '../services/assistant/handlers/meta.js';
@@ -184,9 +185,9 @@ const TextRequestSchema = z.object({
   conversation_id: z.string().uuid().optional(),
   session_messages: AssistantSessionMessagesSchema.optional(),
   session_revision: z.number().int().nonnegative().optional(),
-  // A tapped « Laquelle ? » answer: its exact recipe action, prepared without a model call.
+  // A tapped « Laquelle ? » answer or menu offer: its exact action, prepared without a model call.
   choice: z.object({
-    tool: z.enum(['cook_recipe', 'add_recipe_to_meal_plan', 'delete_recipe']),
+    tool: z.enum(['cook_recipe', 'add_recipe_to_meal_plan', 'delete_recipe', 'move_meal_plan_entry']),
     args: z.record(z.unknown()),
   }).strict().optional(),
 });
@@ -325,6 +326,7 @@ export function createAssistantAgentRouter(
   const handlerRegistry = new ToolHandlerRegistry();
   registerReadHandlers(handlerRegistry);
   registerWriteHandlers(handlerRegistry);
+  registerMenuHandlers(handlerRegistry);
   registerInternalHandlers(handlerRegistry);
   // PRP-223 PR4/PR5/PR7 — read + write tools that talk to MemoryService
   // and CookingJournalService.

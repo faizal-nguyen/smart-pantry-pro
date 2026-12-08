@@ -49,6 +49,8 @@ const TOOL_LABELS: Record<string, string> = {
   clear_shopping_list: 'Vider la liste de courses',
   cook_recipe: 'Cuisiner une recette',
   add_recipe_to_meal_plan: 'Ajouter au menu',
+  move_meal_plan_entry: 'Déplacer un repas du menu',
+  remove_meal_plan_entry: 'Retirer un repas du menu',
   _apply_week_plan: 'Mettre le plan au menu',
   delete_recipe: 'Supprimer une recette',
   import_recipe_from_url: 'Importer une recette',

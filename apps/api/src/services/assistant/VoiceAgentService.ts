@@ -89,6 +89,9 @@ import { parisDay, parseWeekPlanRequest } from './weekPlan/weekPlanRequest.js';
 import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanPrompt.js';
 import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/weekPlanApply.js';
 import { weekPlanModelResult } from './handlers/weekPlan.js';
+import { MENU_CHANGE_CLAIM, MENU_WRITE_TOOLS, lastAssistantReply, menuChangeRequested, menuProposal, type MenuProposal } from './menuIntent.js';
+import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
+import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
 const DEFAULT_CONFIRMATION_TTL_MS = 5 * 60_000;
@@ -108,9 +111,12 @@ COOKING KNOWLEDGE AND FOLLOW-UPS:
 - A follow-up on a dish already detailed in this conversation (a swap, other portions, a step, a doubt) is answered from that conversation. Do not run a new recipe search for it; call read_recipe only when you need the exact saved quantities.
 - The memories and profile above are already known to you: use them silently. Call read_user_memories only when the user asks what you remember.
 
+OFF-TOPIC: a request outside cooking, groceries and the household's food (weather, news, maths…) gets one short sentence saying you cannot help with that, without any tool, then one line on what you can do for their meals. Never ask for details you could not use.
+
 GROUND your suggestions in real state: call read_inventory / read_shopping_list / read_recent_recipes BEFORE suggesting recipes or purchases that depend on stock.
 DIRECT COMMANDS are not suggestions:
-- Adding by name (« ajoute du lait », « mets des œufs sur ma liste ») → call add_inventory_items / add_shopping_items directly, without reading first.
+- Adding by name with its destination (« mets des œufs sur ma liste », « ajoute 2 kg de riz au stock ») → call add_shopping_items / add_inventory_items directly, without reading first. Without a destination (« ajoute des tomates »), call ask_clarification with the question « Sur ta liste de courses ou dans ton stock ? » and the options « Sur ma liste de courses » and « Dans mon stock ».
+- A wish, an intention or a question (« pour jeudi soir, j’ai envie de ramen », « je pense faire le poulet demain », « qu’est-ce que je pourrais faire samedi ? ») is not a command: propose, then ask whether to put it on the menu. Change the menu only on an explicit order (« mets… au menu », « décale… », « retire… ») or a yes to your question.
 - A recipe command (« j’ai cuisiné X », « mets X au menu demain soir », « supprime la recette X ») needs the recipe id: first call search_recipes with { "query": "<X>" } (it tolerates typos), then cook_recipe / add_recipe_to_meal_plan / delete_recipe with the id from that result. If several recipes match, ask_clarification with their names; if none matches, say so.
 - Acting on something already there (« j’ai utilisé / mangé / jeté 200 g de riz », « retire le lait de ma liste », « coche le pain », « corrige la date du yaourt ») needs that row's id: first call read_inventory with { "search": "<product>" } or read_shopping_list with { "search": "<item>" }, then call consume_inventory_items / update_inventory_item / remove_shopping_items / mark_shopping_items_bought with the id from that result. Never invent an id; if several rows match and the user did not say which, ask_clarification.
 In read_inventory results, expired: true means already past its date: say « périmé depuis le … », never « expire le … ».
@@ -424,6 +430,36 @@ export class VoiceAgentService {
     return { pending, notice, expiresAt };
   }
 
+  /** The planned meals of the next seven days, through the read_meal_plan handler; null when out of scope or unreadable. */
+  private async readUpcoming(scopedTools: ReadonlyArray<{ function: { name: string } }>, ctx: ToolExecutionContext, today: string): Promise<UpcomingMeal[] | null> {
+    if (!scopedTools.some(tool => tool.function.name === 'read_meal_plan') || !this.handlerRegistry.has('read_meal_plan')) return null;
+    const handler = this.handlerRegistry.get('read_meal_plan');
+    try {
+      return await readUpcomingMenu(async date => (await handler.execute(ctx, { date })).result as UpcomingWeek | null, today);
+    } catch (err) {
+      console.warn('[assistant.menu_context] unavailable:', err instanceof Error ? err.name : 'MenuReadError');
+      return null;
+    }
+  }
+
+  /** A reply naming an allergy or an excluded ingredient is rewritten once without it, else replaced (angles morts 2026-12-08). */
+  private async withoutExclusions(message: string, terms: string[], invocation: ModelInvocation, role: AssistantRole,
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
+    const found = excludedMentions(message, terms);
+    if (!found.length) return message;
+    console.warn('[assistant.exclusion_guard] rewriting', { terms: found.length });
+    try {
+      const rewrite = await this.callLLMSafe(invocation, role, [
+        { role: 'system', content: 'Tu réécris une réponse de l’assistant culinaire pour qu’elle respecte le profil alimentaire, en français, au tutoiement.' },
+        { role: 'user', content: `${exclusionRewriteInstruction(found)}\n\nRéponse à réécrire :\n${message}` },
+      ], [], guard, 'exclusion_rewrite');
+      const text = rewrite.content?.trim() ?? '';
+      return text && !excludedMentions(text, terms).length ? text : exclusionFallback(found);
+    } catch {
+      return exclusionFallback(found);
+    }
+  }
+
   private async previewPending(tool: string, args: unknown, ctx: ToolExecutionContext): Promise<string[] | undefined> {
     if (!this.handlerRegistry.has(tool)) return undefined;
     const handler = this.handlerRegistry.get(tool);
@@ -526,8 +562,11 @@ export class VoiceAgentService {
     // A scope of reads only (the « Aide » window) can change nothing: the model
     // must say so and point to the conversations page, never offer the change.
     const readOnly = scopedTools.every(tool => tool.function.name === 'ask_clarification' || this.toolRegistry.get(tool.function.name).defaultRiskTier === 'read');
+    // Angles morts 2026-12-08: the planned meals of the next days, so « ce soir » starts from the menu.
+    const today = calendarDate(this.now())!;
+    const upcoming = groceryReviewPending ? null : await this.readUpcoming(scopedTools, ctx, today);
     // Without today's date the model invents a week for « demain soir » (audit 2026-11-07).
-    const basePrompt = `${readOnly ? `${this.systemPrompt}\n\n${READ_ONLY_SCOPE}` : this.systemPrompt}\n\n${todayContext(this.now())}${groceryReviewPending ? '\n\nThe photographed groceries await review on this device. Do not add them via chat or claim they entered the stock. For an inventory addition, tell the user to tap « Ajouter au stock » on the photo card and validate the list; that single action keeps both quantities and private photos. Recipe questions and shopping-list requests remain available.' : ''}`;
+    const basePrompt = `${readOnly ? `${this.systemPrompt}\n\n${READ_ONLY_SCOPE}` : this.systemPrompt}\n\n${todayContext(this.now())}${upcoming ? `\n\n${upcomingMenuContext(upcoming, today)}` : ''}${groceryReviewPending ? '\n\nThe photographed groceries await review on this device. Do not add them via chat or claim they entered the stock. For an inventory addition, tell the user to tap « Ajouter au stock » on the photo card and validate the list; that single action keeps both quantities and private photos. Recipe questions and shopping-list requests remain available.' : ''}`;
 
     // PRP-223 PR4 — enrich the system prompt with the user's memory
     // context (top memories, last summary, recent messages, session
@@ -539,6 +578,7 @@ export class VoiceAgentService {
     let profileSnapshotVersion:number|undefined;
     let contextPolicy: MemoryPolicy | null = null;
     let lastProviderPolicy: MemoryPolicy | null = null;
+    let strictExclusions: string[] = [];
     if (this.contextBuilder) {
       try {
         const block = await this.contextBuilder.build(input.userId, conversationId);
@@ -546,6 +586,7 @@ export class VoiceAgentService {
         recentMessagesText = block.recentMessagesText ?? '';
         profileSnapshotVersion=block.profileVersion;
         if (block.shareProfileWithModel) allowedProfileVersion=block.profileVersion;
+        strictExclusions = block.strictExclusions ?? [];
         if (block.combinedText) {
           systemContent = `${basePrompt}\n\n--- Mémoire utilisateur ---\n${block.combinedText}`;
         }
@@ -580,7 +621,11 @@ export class VoiceAgentService {
       { role: 'user', content: transcript },
     ];
 
-    const chosen = input.choice && input.choice.tool in RECIPE_WRITES ? input.choice : null;
+    const chosen = input.choice && (input.choice.tool in RECIPE_WRITES || MENU_WRITE_TOOLS.has(input.choice.tool)) ? input.choice : null;
+    // A wish changes no menu: its menu writes become a button under the reply (angles morts 2026-12-08).
+    const menuAsked = menuChangeRequested({ transcript, lastReply: lastAssistantReply(sessionTurns, recentMessagesText),
+      recipeAction: RECIPE_ACTION.test(transcript), chosen: !!chosen });
+    let menuOffer: MenuProposal | null = null;
     const canReadStock = scopedTools.some(tool => tool.function.name === 'read_inventory') && this.handlerRegistry.has('read_inventory');
     // PRP V11-07 E1: several meals of the coming days. The server reads the stock, the purchases not put
     // away and a library proposal, then the planning role writes the week, under the planning limits.
@@ -693,7 +738,9 @@ export class VoiceAgentService {
         continue;
       }
       try { this.toolRegistry.get(tc.name); } catch { outcomes.set(tc.id,{status:'unknown_tool'}); toolIssue=true; continue; }
-      if (tc.id === CHOICE_CALL_ID) {
+      if (tc.id === CHOICE_CALL_ID && !(tc.name in RECIPE_WRITES)) {
+        // A tapped menu move names a planned meal: update_menu checks it is the user's, at its version.
+      } else if (tc.id === CHOICE_CALL_ID) {
         // A tapped choice names its recipe: it only has to be one of the user's.
         let chosenId: unknown;
         try { chosenId = (JSON.parse(tc.arguments) as { recipe_id?: unknown }).recipe_id; } catch { chosenId = undefined; }
@@ -760,6 +807,15 @@ export class VoiceAgentService {
         throw err;
       }
 
+      if (MENU_WRITE_TOOLS.has(tc.name) && !menuAsked && tc.id !== CHOICE_CALL_ID) {
+        const args = parsedArgs as Record<string, unknown>;
+        const planned = tc.name === 'move_meal_plan_entry' ? upcoming?.find(meal => meal.entry_id === args.entry_id) : undefined;
+        const name = tc.name === 'move_meal_plan_entry' ? planned?.recipe_name ?? 'Ce repas'
+          : resolvedRecipeNames.get(String(args.recipe_id)) ?? recipeNames(executed).get(String(args.recipe_id)) ?? 'cette recette';
+        menuOffer ??= menuProposal(tc.name, args, name, today, planned);
+        outcomes.set(tc.id, { status: 'not_executed', reason: 'menu_not_requested' });
+        continue;
+      }
       const spec = this.toolRegistry.get(tc.name);
       const risk = classifyRisk(spec, parsedArgs, ctx);
 
@@ -987,7 +1043,8 @@ export class VoiceAgentService {
     // tool-call hop.
     if (
       !chosen &&
-      executed.length > 0 &&
+      // A proposed menu change alone still gets a written reply, not only the fallback line.
+      (executed.length > 0 || !!menuOffer) &&
       pending.length === 0 &&
       (!activeResponse.content || activeResponse.content.trim().length === 0 ||
         (pantryRecipes && (activeResponse.tool_calls?.length ?? 0) > 0) ||
@@ -1033,7 +1090,7 @@ export class VoiceAgentService {
             content:
               `J'ai déjà exécuté ces outils pour répondre :\n${summaryParts.join('\n')}`,
           },
-          { role: 'user', content: synthesisInstruction },
+          { role: 'user', content: menuOffer ? `${synthesisInstruction}\n\n${menuOffer.note}` : synthesisInstruction },
         ];
 
         // PRP-239 PR-C — stream the chef synthesis token-by-token when
@@ -1138,7 +1195,8 @@ export class VoiceAgentService {
     if (ambiguousRecipes && !pending.length) message = ambiguityQuestion(ambiguousRecipes, knownRecipes);
     else if (recipeNotFound && !pending.length && !executed.some(action => action.risk_tier !== 'read'))
       message = 'Je n’ai pas retrouvé cette recette dans ta bibliothèque : je n’ai rien changé. Redis son nom tel qu’il apparaît dans Recettes.';
-    const choices = ambiguousRecipes && !pending.length ? recipeChoices(ambiguousRecipes, knownRecipes, transcript) : clarificationChoices(executed);
+    const choices = ambiguousRecipes && !pending.length ? recipeChoices(ambiguousRecipes, knownRecipes, transcript)
+      : menuOffer && !pending.length ? [menuOffer.choice] : clarificationChoices(executed);
     if (toolIssue) {
       const statuses = [...outcomes.values()].map(outcome => (outcome as { status?: string; reason?: string } | null));
       const outOfScope = statuses.some(outcome => outcome?.status === 'forbidden_scope');
@@ -1165,6 +1223,8 @@ export class VoiceAgentService {
       }
     }
     if (unverified.length) message = 'Une action n’a pas pu être confirmée. Vérifie son résultat avant de la répéter. ' + synthesizeMessage(executed,pending);
+    // A proposed menu change is a button, never a claim (angles morts 2026-12-08).
+    if (menuOffer && !pending.length && (!activeResponse.content?.trim() || MENU_CHANGE_CLAIM.test(message))) message = menuOffer.fallback;
     // A model can announce a change no write tool made ("J'ai ajouté…" after
     // a read only). Only an executed, pending or unverified write backs it.
     if (!executed.some(a => a.risk_tier !== 'read') && !pending.length && !unverified.length && CHANGE_CLAIM.test(message)) {
@@ -1179,6 +1239,8 @@ export class VoiceAgentService {
       if (typeof replaced === 'string' && replaced && !message.includes(replaced))
         message = `${message} Ça remplace « ${replaced} » dans ton menu : touche « Annuler » pour le remettre.`.trim();
     }
+    // A week plan is rewritten by its own role, whose output limit fits it.
+    if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : 'dialogue', providerGuard);
     let currentAfterProvider = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
     let canRecordResponse = !this.memoryService || sameMemoryPolicy(lastProviderPolicy, currentAfterProvider);
     if (!canRecordResponse && !memoryOnly) message = 'Tes réglages ou tes souvenirs ont changé pendant cet échange. Relance ta demande pour utiliser tes choix actuels.';

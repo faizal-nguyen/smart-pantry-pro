@@ -134,7 +134,7 @@ export class RecipePolicySanitizer {
    *
    * Returns `{ violations: [] }` if the input is whitelisted or clean.
    */
-  detectOnly(text: string): { violations: PolicyViolation[] } {
+  detectOnly(text: string, options: { ignore?: (text: string, index: number, length: number) => boolean } = {}): { violations: PolicyViolation[] } {
     const violations: PolicyViolation[] = [];
     if (!text) return { violations };
 
@@ -145,6 +145,7 @@ export class RecipePolicySanitizer {
         // A permitted mention may share its trailing separator with the next match.
         matches.lastIndex -= m[2]?.length ?? 0;
         if (hasAllowedPhrase && this.isMatchInsideWhitelist(text, m.index, m[0].length)) continue;
+        if (options.ignore?.(text, m.index, m[0].length)) continue;
         violations.push({
           ruleId: rule.ruleId,
           field: 'instructions',

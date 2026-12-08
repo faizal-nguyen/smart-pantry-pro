@@ -17,7 +17,7 @@ import {ProposeWeekPlanHandler} from './weekPlan.js';
  * nested.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { calendarWeekStart, ingredientNameTokens } from '@smart/shared';
+import { calendarWeekStart, ingredientNameTokens, planWeekdayOf } from '@smart/shared';
 
 import type {
   ToolHandler,
@@ -87,6 +87,9 @@ export interface RecipeSummaryView {
 export interface MealPlanEntryView {
   id: string;
   week_start_date: string;
+  /** The meal's day and its name: day_of_week alone was read from 1 and shifted a day (angles morts 2026-12-08). */
+  date?: string;
+  weekday?: string;
   day_of_week: number;
   meal_type: string;
   recipe_id: string | null;
@@ -544,15 +547,20 @@ export class ReadMealPlanHandler
 
     const plan = data as RawWeeklyMealPlan | null;
     const rawEntries = plan?.meal_plan_entries ?? [];
-    const entries = rawEntries.map((e) => ({
+    const entries = rawEntries.map((e) => {
+      const date = new Date(Date.parse(`${plan!.week_start_date}T12:00:00Z`) + e.day_of_week * 86_400_000).toISOString().slice(0, 10);
+      return {
       id: e.id,
       week_start_date: plan!.week_start_date,
+      date,
+      weekday: planWeekdayOf(date),
       day_of_week: e.day_of_week,
       meal_type: e.meal_type,
       recipe_id: e.recipe_reference?.id ?? e.recipe_id,
       recipe_name: e.recipe_name,
       servings: e.servings,
-    } satisfies MealPlanEntryView));
+    } satisfies MealPlanEntryView;
+    });
 
     return { result: { entries } };
   }
