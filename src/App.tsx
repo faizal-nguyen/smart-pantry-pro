@@ -11,6 +11,7 @@ import { Toaster } from "./components/ui/sonner";
 import NewVersionBanner from "./components/layout/NewVersionBanner";
 import RouteError from "./components/RouteError";
 import { useNewVersion } from "./hooks/useNewVersion";
+import { useUiV2 } from "./hooks/useUiVersion";
 
 // Pages critiques (chargées immédiatement)
 import Index from "./pages/Index";
@@ -131,6 +132,7 @@ const protectedRoutes: RouteObject[] = [
 // V10-03: legacy preferences are reviewed explicitly in the versioned profile.
 const RootLayout = () => {
   const newVersion = useNewVersion();
+  useUiV2();
   return (
     <>
       <NewVersionBanner available={newVersion} />

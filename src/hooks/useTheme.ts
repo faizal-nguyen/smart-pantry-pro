@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { readUiVersion, subscribeUiVersion } from '@/lib/uiVersion';
 
 export type Theme = 'light' | 'dark';
 /** What the person chose: a theme, or the device's own setting. */
@@ -8,6 +9,8 @@ const THEME_EVENT = 'smart-pantry-theme-change';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 /** The browser bar takes each theme's page background (`--background`, index.css); public/theme-boot.js repeats them. */
 export const THEME_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#f9f5ef', dark: '#0b0905' };
+/** Fond de la nouvelle interface (refonte 2026-12-08), aussi repris par public/theme-boot.js. */
+export const UI_V2_BAR_COLOR = '#ffffff';
 let fallbackPreference: ThemePreference | undefined;
 
 function readPreference(): ThemePreference {
@@ -23,6 +26,8 @@ function darkMedia(): MediaQueryList | null {
   return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
 }
 function readTheme(): Theme {
+  // Refonte 2026-12-08 : la nouvelle interface n'existe qu'en clair jusqu'à son thème sombre (phase 4).
+  if (readUiVersion() === 'v2') return 'light';
   const preference = readPreference();
   if (preference !== 'system') return preference;
   return darkMedia()?.matches ? 'dark' : 'light';
@@ -32,9 +37,11 @@ function subscribe(listener: () => void): () => void {
   const media = darkMedia();
   window.addEventListener(THEME_EVENT, listener);
   window.addEventListener('storage', onStorage);
+  const stopUiVersion = subscribeUiVersion(listener);
   // Safari before 14 only knows the older addListener.
   if (media?.addEventListener) media.addEventListener('change', listener); else media?.addListener?.(listener);
   return () => {
+    stopUiVersion();
     window.removeEventListener(THEME_EVENT, listener);
     window.removeEventListener('storage', onStorage);
     if (media?.removeEventListener) media.removeEventListener('change', listener); else media?.removeListener?.(listener);
@@ -56,12 +63,18 @@ function setSharedPreference(preference: ThemePreference) {
 export const useTheme = () => {
   const theme = useSyncExternalStore(subscribe, readTheme, () => 'light' as Theme);
   const preference = useSyncExternalStore(subscribe, readPreference, () => 'system' as ThemePreference);
+  const isUiV2 = useSyncExternalStore(subscribe, () => readUiVersion() === 'v2', () => false);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BAR_COLORS[theme]);
-  }, [theme]);
-  const toggleTheme = useCallback(() => setSharedPreference(readTheme() === 'dark' ? 'light' : 'dark'), []);
+    const barColor = isUiV2 ? UI_V2_BAR_COLOR : THEME_BAR_COLORS[theme];
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barColor);
+  }, [theme, isUiV2]);
+  const toggleTheme = useCallback(() => {
+    // La nouvelle interface n'a pas encore de sombre : basculer enregistrerait un choix sans effet visible.
+    if (readUiVersion() === 'v2') return;
+    setSharedPreference(readTheme() === 'dark' ? 'light' : 'dark');
+  }, []);
   return { theme, preference, setTheme: setSharedPreference, toggleTheme };
 };

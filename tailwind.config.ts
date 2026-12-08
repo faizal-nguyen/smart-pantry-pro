@@ -40,8 +40,43 @@ export default {
 				'4xl': ['calc(var(--type-base) + 20px)', { lineHeight: '1.1111' }],
 				'5xl': ['calc(var(--type-base) + 32px)', { lineHeight: '1' }],
 				'6xl': ['calc(var(--type-base) + 44px)', { lineHeight: '1' }],
+				// Refonte 2026-12-08 : les tailles du prototype kitchen-ui (`text-k15` = 15 px à la taille par
+				// défaut). Elles suivent la taille du texte d'iOS comme le reste ; la hauteur de ligne est héritée.
+				k12: 'calc(var(--type-base) - 4px)',
+				k13: 'calc(var(--type-base) - 3px)',
+				k14: 'calc(var(--type-base) - 2px)',
+				k15: 'calc(var(--type-base) - 1px)',
+				k16: 'calc(var(--type-base) + 0px)',
+				k17: 'calc(var(--type-base) + 1px)',
+				k18: 'calc(var(--type-base) + 2px)',
+				k19: 'calc(var(--type-base) + 3px)',
+				k20: 'calc(var(--type-base) + 4px)',
+				k22: 'calc(var(--type-base) + 6px)',
+				k24: 'calc(var(--type-base) + 8px)',
+				k26: 'calc(var(--type-base) + 10px)',
+				k28: 'calc(var(--type-base) + 12px)',
+				k30: 'calc(var(--type-base) + 14px)',
+				k32: 'calc(var(--type-base) + 16px)',
+				k34: 'calc(var(--type-base) + 18px)',
+				k36: 'calc(var(--type-base) + 20px)',
+				k38: 'calc(var(--type-base) + 22px)',
+				k40: 'calc(var(--type-base) + 24px)',
 			},
 			colors: {
+				// Refonte 2026-12-08 : palette du prototype kitchen-ui, en clair seulement (le sombre viendra en phase 4).
+				ink: { DEFAULT: '#0b0b0f', 2: '#3a3a42', 3: '#6b6b74' },
+				line: 'rgba(11, 11, 15, 0.07)',
+				canvas: '#f6f6f8',
+				peach: { DEFAULT: '#ffeee5', ink: '#c2410c' },
+				sky: { DEFAULT: '#e9f2ff', ink: '#1d4ed8' },
+				mint: { DEFAULT: '#e3f7ec', ink: '#047857' },
+				lilac: { DEFAULT: '#f0ebff', ink: '#6d28d9' },
+				lemon: { DEFAULT: '#fff5cc', ink: '#92400e' },
+				rose: { DEFAULT: '#ffe9eb', ink: '#be123c' },
+				amber: { DEFAULT: '#fff1d6', ink: '#a35200' },
+				fresh: '#12b76a',
+				soon: '#f59e0b',
+				late: '#ef4444',
 				border: 'oklch(var(--border) / <alpha-value>)',
 				input: 'oklch(var(--input) / <alpha-value>)',
 				ring: 'oklch(var(--ring) / <alpha-value>)',
@@ -122,6 +157,17 @@ export default {
 					border: 'oklch(var(--sidebar-border) / <alpha-value>)',
 					ring: 'oklch(var(--sidebar-ring) / <alpha-value>)'
 				}
+			},
+			boxShadow: {
+				card: '0 1px 2px rgba(11, 11, 15, 0.04), 0 8px 24px -8px rgba(11, 11, 15, 0.1)',
+				float: '0 2px 6px rgba(11, 11, 15, 0.06), 0 18px 40px -12px rgba(11, 11, 15, 0.22)',
+				hero: '0 30px 60px -20px rgba(40, 20, 0, 0.45)',
+			},
+			fontFamily: {
+				kitchen: ['"Figtree Variable"', '-apple-system', 'system-ui', 'sans-serif'],
+			},
+			transitionTimingFunction: {
+				ios: 'cubic-bezier(0.32, 0.72, 0, 1)',
 			},
 			borderRadius: {
 				lg: 'var(--radius)',

@@ -29,6 +29,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+      - name: Configure Motion+ registry token
+        run: sh scripts/motion-npm-auth.sh
+        env:
+          MOTION_TOKEN: ${{ secrets.MOTION_TOKEN }}
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Build shared package
@@ -54,6 +58,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+      - name: Configure Motion+ registry token
+        run: sh scripts/motion-npm-auth.sh
+        env:
+          MOTION_TOKEN: ${{ secrets.MOTION_TOKEN }}
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Build shared package and API
@@ -81,6 +89,10 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+      - name: Configure Motion+ registry token
+        run: sh scripts/motion-npm-auth.sh
+        env:
+          MOTION_TOKEN: ${{ secrets.MOTION_TOKEN }}
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Build shared package
