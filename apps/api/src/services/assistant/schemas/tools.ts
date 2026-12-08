@@ -269,6 +269,8 @@ const addRecipeToMealPlanArgs = z.object({
   week_start: isoDate.optional(),
   day_of_week: dayOfWeekSchema.optional(),
   meal_type: mealTypeSchema,
+  /** The number of people when the person gives it (« on sera six »); the recipe's servings otherwise. */
+  servings: z.number().int().min(1).max(100).optional(),
 }).refine(args => !!args.date || (args.week_start !== undefined && args.day_of_week !== undefined),
   { message: 'date (YYYY-MM-DD) is required', path: ['date'] });
 export type AddRecipeToMealPlanArgs = z.infer<typeof addRecipeToMealPlanArgs>;
@@ -736,6 +738,7 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
           type: 'string',
           enum: ['breakfast', 'lunch', 'dinner', 'snack'],
         },
+        servings: { type: 'integer', minimum: 1, maximum: 100, description: 'Number of people when the user says it (« on sera six » = 6); omit otherwise' },
       },
       additionalProperties: false,
     },

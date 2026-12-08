@@ -78,6 +78,7 @@ import {
   isPantryRecipeRequest,
   stockMealTimeLimit,
   withTimeLimit,
+  askedServings,
   isGuestMeal,
   emptyRecipeDiscovery,
   chefSystemPrompt,
@@ -678,6 +679,7 @@ export class VoiceAgentService {
           this.handlerRegistry.has(tool.function.name))
       : modelTools;
     const mealTimeLimit = mealStock ? stockMealTimeLimit(transcript) : null;
+    const servingsAsked = askedServings(transcript);
     let ai1: AICompletionResponse;
     // A tapped choice already names its tool and recipe: the loop below prepares it as if
     // the model had called it, with the same checks, log, preview and confirmation.
@@ -843,6 +845,12 @@ export class VoiceAgentService {
       // The time the person gave bounds the library lookup, whatever the model passed (contrainte.02).
       if (pantryLibraryLookup && mealTimeLimit && parsedArgs && typeof parsedArgs === 'object') {
         parsedArgs = withTimeLimit(parsedArgs as Record<string, unknown>, mealTimeLimit);
+      }
+
+      // « On sera six »: the meal goes on the menu for them when the model left the count out (portions.01).
+      if (tc.name === 'add_recipe_to_meal_plan' && servingsAsked && parsedArgs && typeof parsedArgs === 'object'
+        && (parsedArgs as Record<string, unknown>).servings === undefined) {
+        parsedArgs = { ...(parsedArgs as Record<string, unknown>), servings: servingsAsked };
       }
 
       if (MENU_WRITE_TOOLS.has(tc.name) && !menuAsked && tc.id !== CHOICE_CALL_ID) {
@@ -1254,7 +1262,7 @@ export class VoiceAgentService {
     // confirm (AssistantMemoryNotice). Copied into the reply, « Proposition enregistrée » read as an invented action
     // under a cooking answer (blind spots 2026-12-08, memoire.02).
     if (memoryOnly) message = memoryResults.map(memoryResultNotice).filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' ');
-    if (pending.length) message = synthesizeMessage(executed,pending);
+    if (pending.length) message = synthesizeMessage(executed, withLabels(pending, executed, resolvedRecipeNames));
     // iPhone 2026-11-07: « j'ai cuisiné byriani » prepared cook_recipe on all 5 biryani.
     const knownRecipes = new Map([...recipeNames(executed), ...resolvedRecipeNames]);
     if (ambiguousRecipes && !pending.length) message = ambiguityQuestion(ambiguousRecipes, knownRecipes);
@@ -1974,10 +1982,33 @@ function synthesizeMessage(
   if (done.length === 0 && pending.length === 0) return 'Rien à faire.';
   const parts: string[] = [];
   if (done.length > 0) parts.push(`${done.length} action${done.length > 1 ? 's' : ''} exécutée${done.length > 1 ? 's' : ''}.`);
-  if (pending.length > 0) parts.push(pending.length > 1
+  const named = pending.length === 1 ? pendingLine(pending[0]) : null;
+  if (pending.length > 0) parts.push(named ?? (pending.length > 1
     ? `${pending.length} actions à confirmer : vérifie-les ci-dessous, puis touche « Confirmer ».`
-    : '1 action à confirmer : vérifie-la ci-dessous, puis touche « Confirmer ».');
+    : '1 action à confirmer : vérifie-la ci-dessous, puis touche « Confirmer ».'));
   return parts.join(' ');
+}
+
+const NAMED_IN_MESSAGE = 3;
+
+/** « Nouilles ramen, Panko, Bouillon et 2 autres »: the names read this turn, the rest counted. */
+function namesList(names: string[], total: number): string {
+  const shown = names.slice(0, NAMED_IN_MESSAGE);
+  const rest = total - shown.length;
+  if (rest > 0) return `${shown.join(', ')} et ${rest} autre${rest > 1 ? 's' : ''}`;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}` : shown[0];
+}
+
+/**
+ * A removal waiting for confirmation says what it takes off the list, from the rows read this
+ * turn: never a name the server did not read (blind spots 2026-12-08, annule.01).
+ */
+function pendingLine(action: PendingActionDescriptor): string | null {
+  if (action.tool !== 'remove_shopping_items') return null;
+  const ids = Array.isArray(action.args.shopping_item_ids) ? action.args.shopping_item_ids.filter((id): id is string => typeof id === 'string') : [];
+  const names = ids.map(id => action.labels?.[id]).filter((name): name is string => !!name);
+  if (!names.length) return null;
+  return `Je retire de ta liste : ${namesList(names, ids.length)}. Touche « Confirmer » pour valider.`;
 }
 
 /**

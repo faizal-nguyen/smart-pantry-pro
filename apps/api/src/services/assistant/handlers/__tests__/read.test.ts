@@ -797,6 +797,25 @@ describe('SuggestRecipesForContextHandler', () => {
     expect(result.result.total_user_recipes).toBe(4);
   });
 
+  it('keeps only the kind of dish asked: a mousse does not answer « un gâteau » (blind spots 2026-12-08, semaine.03)', async () => {
+    const mousse = { id: 'm', name: 'Mousse au chocolat', tags: ['dessert'] };
+    const fondant = { id: 'f', name: 'Fondant au chocolat', tags: [] };
+    const engine = { suggestForUser: jest.fn(async () => ({
+      cookable_now: [], almost_cookable: [mousse, fondant], recent_suggestions: [], verify_suggestions: [], total_user_recipes: 2,
+    })) } as any;
+    const ctx = { ...makeCtx({}), requestText: 'Je voudrais faire un gâteau cette semaine, tu as une recette ?' };
+    const cake = await new SuggestRecipesForContextHandler(engine).execute(ctx, { course: 'dessert' });
+    expect(cake.result.almost_cookable.map(r => r.id)).toEqual(['f']);
+    expect(cake.result.dish_type).toBe('gâteau');
+
+    const dessert = await new SuggestRecipesForContextHandler(engine).execute({ ...ctx, requestText: 'Un dessert ce soir ?' }, { course: 'dessert' });
+    expect(dessert.result.almost_cookable.map(r => r.id)).toEqual(['m', 'f']);
+    expect(dessert.result.dish_type).toBeUndefined();
+
+    const main = await new SuggestRecipesForContextHandler(engine).execute({ ...ctx, requestText: 'Je fais une tarte demain ; ce soir, je mange quoi ?' }, { course: 'main' });
+    expect(main.result.almost_cookable.map(r => r.id)).toEqual(['m', 'f']);
+  });
+
   it('respects almost_threshold: tightening to 0 promotes only fully cookable', async () => {
     const { client } = makeClient({ routes: recipesPlan });
     const result = await new SuggestRecipesForContextHandler().execute(makeCtx(client), {

@@ -3,6 +3,7 @@ import {ReadRecipeHandler} from './recipeDetail.js';
 import {ReadFoodGuidanceHandler} from './foodGuidance.js';
 import {SearchWebRecipesHandler} from './webRecipes.js';
 import {ProposeWeekPlanHandler} from './weekPlan.js';
+import {askedDishKind,onlyDishKind} from '../dishKind.js';
 /**
  * PRP-221 J5a — Read tool handlers.
  *
@@ -583,7 +584,10 @@ export class FindCookableRecipesHandler
 
 // ---- Suggest recipes for context (3-bucket convenience tool) --------
 
-export type SuggestRecipesResult = RecommendationResult;
+export type SuggestRecipesResult = RecommendationResult & {
+  /** The kind of dish the person asked for (« un gâteau »): the lists hold only that kind. */
+  dish_type?: string;
+};
 
 /**
  * One-shot recipe suggestion. Thin wrapper around the
@@ -648,7 +652,9 @@ export class SuggestRecipesForContextHandler
       recommendationContext,
     );
 
-    return { result };
+    // « Un gâteau » is not answered by a mousse: only a dessert lookup keeps the kind asked (semaine.03).
+    const kind = args.course === 'main' || args.course === 'starter' ? null : askedDishKind(ctx.requestText);
+    return { result: kind ? onlyDishKind(result, kind) : result };
   }
 }
 

@@ -80,6 +80,27 @@ export function isGuestMeal(text: string): boolean {
   return GUEST_MEAL.test(culinaryText(text));
 }
 
+const SERVING_WORDS: Readonly<Record<string, number>> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12,
+};
+const SERVING_COUNT = `(\\d{1,2}|${Object.keys(SERVING_WORDS).join('|')})`;
+const ASKED_SERVINGS = new RegExp(
+  `\\b(?:on sera (?:a )?${SERVING_COUNT}\\b|nous serons (?:a )?${SERVING_COUNT}\\b`
+  + `|pour ${SERVING_COUNT}(?: (?:personnes?|pers|couverts?|convives|parts?)\\b|\\s*(?=[.,;!?]|$)))`, 'u');
+
+/**
+ * The number of people the person gives for a meal (« on sera six », « pour 4 personnes »),
+ * so a menu add is written for them (blind spots 2026-12-08, portions.01). A count of guests
+ * alone (« je reçois quatre amis ») is not one: the host may or may not eat.
+ */
+export function askedServings(text: string): number | null {
+  const found = ASKED_SERVINGS.exec(culinaryText(text));
+  const count = found?.slice(1).find(group => group !== undefined);
+  if (!count) return null;
+  const value = /^\d/u.test(count) ? Number.parseInt(count, 10) : SERVING_WORDS[count];
+  return value && value >= 1 ? value : null;
+}
+
 /** A meal question can use pantry evidence and still look for a saved recipe. */
 export function isPantryRecipeRequest(text: string, previousUserMessage = ''): boolean {
   const value = culinaryText(text);
