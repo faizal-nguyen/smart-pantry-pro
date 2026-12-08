@@ -52,6 +52,8 @@ scripts/*
 # postinstall). Sans cette exception, Vercel exclut le script et
 # `npm install` plante avec MODULE_NOT_FOUND.
 !scripts/prepare-husky.cjs
+# … et ceux que lance vercel.json : l'installation écrit le jeton du registre Motion+.
+!scripts/motion-npm-auth.sh
 .vscode/
 .idea/
 *.log
