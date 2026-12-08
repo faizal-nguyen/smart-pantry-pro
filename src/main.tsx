@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import '@fontsource-variable/figtree'
 import './index.css'
 
 import { useAppStore } from './store/appStore';
 import { claimChunkReload } from './lib/chunkReload';
 import { installGlobalErrorReporting } from './lib/reportClientError';
+import { consumeUiVersionParam } from './lib/uiVersion';
 
 if (typeof window !== 'undefined') {
   try {
@@ -45,6 +47,10 @@ if (typeof window !== 'undefined') {
     });
   }
 }
+
+// Refonte 2026-12-08 : `?ui=v2` ou `?ui=v1` dans l'adresse active ou retire la nouvelle interface
+// (public/theme-boot.js le fait déjà avant le premier affichage, sauf si le stockage est refusé).
+consumeUiVersionParam();
 
 const rootElement = document.getElementById("root");
 if (rootElement) {

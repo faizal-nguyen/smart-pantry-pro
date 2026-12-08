@@ -9,7 +9,10 @@
     "paths": {
       "@/*": ["./src/*"],
       "@smart/shared": ["./packages/shared/dist/index.d.ts", "./packages/shared/dist/index.js"],
-      "@smart/shared/*": ["./packages/shared/dist/*"]
+      "@smart/shared/*": ["./packages/shared/dist/*"],
+      // Les tests résolvent les modules à l'ancienne (tsconfig.test.json) et ignorent le champ
+      // « exports » de Motion+ : ce chemin leur donne ses types.
+      "motion-plus/react": ["./node_modules/motion-plus/dist/react-entry.d.ts"]
     },
     "noImplicitAny": true,
     "noUnusedParameters": true,

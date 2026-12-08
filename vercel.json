@@ -11,7 +11,7 @@
   ],
   "buildCommand": "npm run shared:build && npm run api:build:ts && npm run build:optimized",
   "outputDirectory": "dist",
-  "installCommand": "npm install --legacy-peer-deps --force",
+  "installCommand": "sh scripts/motion-npm-auth.sh && npm install --legacy-peer-deps --force",
   "framework": "vite",
   "regions": [
     "fra1"

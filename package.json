@@ -111,6 +111,7 @@
     "test:v10:03f:db": "python3 scripts/test-v10-discovery-db.py"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
     "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-accordion": "^1.2.0",
     "@radix-ui/react-alert-dialog": "^1.1.1",
@@ -162,6 +163,8 @@
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.462.0",
+    "motion": "^15.0.2",
+    "motion-plus": "npm:@motionplus/core@^6.1.0",
     "multer": "^2.0.2",
     "openai": "^4.68.0",
     "pino": "^9.13.0",

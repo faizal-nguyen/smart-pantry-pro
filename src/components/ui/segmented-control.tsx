@@ -13,6 +13,8 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedOption<T>[]
   value: T
   onValueChange: (value: T) => void
+  /** Grays the whole choice out; the reason belongs in the text right after it. */
+  disabled?: boolean
   className?: string
 }
 
@@ -22,12 +24,12 @@ interface SegmentedControlProps<T extends string> {
  * the selected segment is a thumb that slides under the labels (`index.css`, `.segmented`). When the
  * text grows too large for the row, the segments stack and the thumb slides down instead.
  */
-export function SegmentedControl<T extends string>({ legend, options, value, onValueChange, className }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ legend, options, value, onValueChange, disabled = false, className }: SegmentedControlProps<T>) {
   const name = useId()
   const index = Math.max(0, options.findIndex(option => option.value === value))
   const track = { "--segments": options.length, "--index": index } as CSSProperties
   return (
-    <fieldset className={cn("segmented", className)}>
+    <fieldset disabled={disabled} className={cn("segmented", disabled && "opacity-50", className)}>
       <legend className="segmented-legend">{legend}</legend>
       {/* The size container lives on a div: a fieldset makes a poor one. */}
       <div className="segmented-body">

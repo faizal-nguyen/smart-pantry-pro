@@ -4,12 +4,25 @@
 (function () {
   try {
     var saved = localStorage.getItem('theme');
-    var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    // Refonte 2026-12-08 : la nouvelle interface (src/lib/uiVersion.ts) n'existe qu'en clair ;
+    // `?ui=v2` ou `?ui=v1` dans l'adresse la change avant le premier affichage.
+    var params = new URLSearchParams(window.location.search);
+    var requested = params.get('ui');
+    if (requested === 'v1' || requested === 'v2') {
+      localStorage.setItem('kitchen-ui-version', requested);
+      // Retiré de l'adresse : un favori ou un rechargement ne refait pas ce choix.
+      params.delete('ui');
+      var query = params.toString();
+      history.replaceState(history.state, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    }
+    var uiV2 = localStorage.getItem('kitchen-ui-version') === 'v2';
+    var dark = !uiV2 && (saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches));
     var root = document.documentElement;
     root.classList.toggle('dark', dark);
+    root.classList.toggle('ui-v2', uiV2);
     root.style.colorScheme = dark ? 'dark' : 'light';
     var bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.setAttribute('content', dark ? '#0b0905' : '#f9f5ef');
+    if (bar) bar.setAttribute('content', uiV2 ? '#ffffff' : dark ? '#0b0905' : '#f9f5ef');
   } catch (error) {
     // Storage refused: the app sets the theme as soon as it starts.
   }
