@@ -142,6 +142,27 @@ Mesure : cinquième critère au banc, `apprend`, noté seulement sur les catégo
 - À trancher : sur « Pour jeudi soir, j'ai envie de… », le chef met parfois la recette au menu de lui-même. `add_recipe_to_meal_plan` est classé à faible risque, donc exécuté sans confirmation et annulable : c'est le comportement existant.
 - Rapports `ramen-repro-2`, `v6-ref-*`, `fix-*` et `unites-*` dans [docs/audits/2026-12-07-assistant-voix](../../docs/audits/2026-12-07-assistant-voix).
 
+### 6.3 Réalisé : angles morts (8 décembre 2026)
+
+Une série exploratoire de 23 cas d'usage (`--corpus=explore`), hors du corpus de non-régression, a trouvé les angles morts ; décisions du propriétaire du 8 décembre 2026 : tout corriger, et « ajoute X » sans destination demande « liste de courses ou stock ? ».
+
+- **Une envie ne modifie plus le menu.** « J'ai envie de ramen pour jeudi » ou « je pense faire le poulet demain » devient un bouton « Mettre au menu jeudi soir » ou « Déplacer au menu demain soir », qui exécute l'appel exact sans nouvel appel de modèle. Un ordre explicite (« mets… au menu », « décale… », « retire… ») ou un « oui » à notre question écrit tout de suite. Ceci tranche le point laissé ouvert en 6.2.
+- **Le menu des 7 prochains jours est donné au modèle** à chaque demande, avec la date et l'identifiant de chaque repas ; la lecture du menu donne aussi la date et le jour.
+- **Trois outils :** `move_meal_plan_entry` (faible risque, annulable, échange avec le repas du créneau cible), `remove_meal_plan_entry` (à confirmer, annulable), `read_menu_needs` (le calcul de l'écran Courses).
+- **Allergies et ingrédients exclus du profil** vérifiés dans chaque réponse : une mention, même facultative ou « à part », est réécrite une fois sans eux, sinon remplacée par un court message. Exclusions et allergies sont strictes ; les ingrédients évités restent des préférences.
+- **La garde porc et alcool** laissait passer l'usage mais bloquait la négation : « une carbonara sans lardons » effaçait toute la réponse. Elle ignore désormais « sans X », « remplace X par… » dans la même proposition.
+- **Réponse en double :** le modèle écrit parfois un message de « commentaire » avant sa réponse finale, et le transport les collait. Seule la réponse finale est gardée quand le modèle la marque.
+- **Règles de prompt validées :** une envie propose et demande ; « ajoute X » sans destination demande ; une question hors sujet reçoit une phrase, sans outil ; pas d'idées hors bibliothèque quand une recette de la bibliothèque répond, ni de réserve générique sur les quantités ; le repas prévu passe en premier pour « ce soir ».
+
+| Passe (préréglage `luna`, juge `judge-v2`) | ensemble |
+| --- | ---: |
+| Série exploratoire v1, avant | 3,99 et 3,89 |
+| Série exploratoire v2, après | 4,37 et 4,52 |
+| Corpus de non-régression, référence (`fix-*`, v6) | 4,10 et 4,21 |
+| Corpus de non-régression, après (`angles-v7-*`) | 4,29 et 4,29 |
+
+Rapports et synthèse dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

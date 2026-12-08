@@ -25,7 +25,10 @@ export interface CaseRun {
   autonomy: 'propose' | 'act' | null;
   message: string; tools: ToolTrace[]; pending: string[];
   /** Writes the agent ran without a confirmation (low-risk tools), in call order. */
-  executed: string[]; latency_ms: number;
+  executed: string[];
+  /** Buttons shown under the reply (a proposed menu change, a « laquelle ? » answer). Older reports lack it. */
+  choices?: string[];
+  latency_ms: number;
   model_calls: number; llm_usd: number | null; error: string | null;
 }
 
@@ -68,7 +71,7 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
   try {
     const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),
       ...(test.history?.length ? { conversationId: CONVERSATION } : {}) }, ctx);
-    return { ...base, message: response.message, tools, executed: executed(), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
+    return { ...base, message: response.message, tools, executed: executed(), choices: (response.choices ?? []).map(choice => choice.label), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
       latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
       llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
   } catch (error) {
