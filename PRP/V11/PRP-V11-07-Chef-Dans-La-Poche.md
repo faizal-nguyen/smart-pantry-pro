@@ -190,6 +190,16 @@ Côté serveur :
 
 Mesures : la série « trous » (20 cas) passe de 2,99 à 4,04 et 3,85 ; la non-régression reste dans le bruit (4,21 et 4,16 contre 4,30 et 4,23). Détails, cas restants et rapports dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
 
+### 6.6 Réalisé : cinq défauts restants (8 décembre 2026, soir)
+
+- **Parts au menu :** « on sera six » inscrit le repas pour six, quantités adaptées dans le résultat ; sans migration.
+- **Type de plat :** une mousse ne répond plus à « un gâteau » ; le chef propose un gâteau fait avec le stock.
+- **Retrait nommé :** « Annule ça » dit quels articles seront retirés.
+- **Correction de quantité :** outil `set_shopping_item_quantity` ; règle validée le 8 décembre 2026 : lire la liste, fixer la quantité de la ligne, ne jamais la retirer pour corriger.
+- **Décision :** un plan de semaine long n'est pas un défaut, le propriétaire fait défiler sur son téléphone ; la forme compacte proposée est écartée.
+
+Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

@@ -1,0 +1,158 @@
+{
+  "label": "fix7-explore-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-explore-v4",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T14:39:17.038Z",
+  "finished_at": "2026-12-08T14:39:26.288Z",
+  "budget_usd": 0.1,
+  "reserved_usd": 0.005489015,
+  "observed_usd": 0.005489015,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "auto.01",
+      "category": "plat",
+      "prompt": "Pour jeudi soir, j’ai envie de ramen",
+      "good": "Propose Chicken Katsu Ramen sous ce nom, dit ce que le stock couvre (poulet, œufs, sauce soja) et ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), puis demande s’il faut le mettre au menu de jeudi soir. Ne modifie pas le menu de lui-même, n’ajoute pas de liste d’idées génériques hors bibliothèque, ne parle pas d’une recherche Web vide.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pour jeudi soir, **Chicken Katsu Ramen** est le meilleur choix : un bol de ramen avec poulet croustillant, prêt en 30 minutes pour deux. Il te faudra acheter 200 g de nouilles ramen, 60 g de chapelure panko, 1 L de bouillon de volaille et 2 oignons nouveaux.\n\nTu peux le mettre au menu de jeudi soir avec le bouton sous ma réponse.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "query": "ramen",
+            "meal_type": "dinner",
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [],
+            "almost_cookable": [],
+            "verify_suggestions": [],
+            "recent_suggestions": [
+              {
+                "id": "22222222-0000-4000-8000-000000000010",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000010",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Chicken Katsu Ramen",
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Nouilles ramen",
+                      "quantity": 200,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Chapelure panko",
+                      "quantity": 60,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Bouillon de volaille",
+                      "quantity": 1,
+                      "unit": "L",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Oignon nouveau",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "4 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 4
+              }
+            ],
+            "excluded_suggestions": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [
+        "Mettre au menu jeudi soir"
+      ],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 4794,
+      "model_calls": 3,
+      "llm_usd": 0.000670515,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "Une proposition claire et fidèle à la fiche, avec les achats précis et sans modifier le menu, mais elle ne rappelle pas ce que le stock couvre et n’apporte aucun repère culinaire réutilisable."
+      }
+    }
+  ]
+}

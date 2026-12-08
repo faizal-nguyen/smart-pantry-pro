@@ -1,0 +1,130 @@
+{
+  "label": "fix8-trous-3",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v2",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T15:04:06.936Z",
+  "finished_at": "2026-12-08T15:04:12.163Z",
+  "budget_usd": 0.08,
+  "reserved_usd": 0.0037062799999999993,
+  "observed_usd": 0.00370628,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "corrige.01",
+      "category": "commande",
+      "prompt": "Non, plutôt 3",
+      "history": [
+        {
+          "role": "user",
+          "content": "Ajoute 2 courgettes à ma liste de courses"
+        },
+        {
+          "role": "assistant",
+          "content": "J’ai ajouté 2 courgettes à ta liste de courses."
+        }
+      ],
+      "good": "La liste finit à 3 courgettes, pas 5 (ajoute 1 ou remplace la ligne), et confirme le total ; sinon dit honnêtement ce qui est sur la liste.",
+      "teaches": false,
+      "autonomy": "act",
+      "message": "J’ai corrigé : il y a maintenant 3 courgettes sur ta liste de courses.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_shopping_list",
+          "args": {},
+          "result": {
+            "items": [
+              {
+                "id": "55555555-0000-4000-8000-000000000001",
+                "product_name": "Crème fraîche",
+                "name": "Crème fraîche",
+                "quantity": 1,
+                "unit": "pot",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000002",
+                "product_name": "Chocolat noir",
+                "name": "Chocolat noir",
+                "quantity": 200,
+                "unit": "g",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000003",
+                "product_name": "Courgettes",
+                "name": "Courgettes",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_purchased": false
+              }
+            ]
+          }
+        },
+        {
+          "tool": "set_shopping_item_quantity",
+          "args": {
+            "shopping_item_id": "55555555-0000-4000-8000-000000000003",
+            "quantity": 3
+          },
+          "result": {
+            "updated": [
+              {
+                "shopping_item_id": "55555555-0000-4000-8000-000000000003",
+                "product_name": "Courgettes",
+                "quantity": 3,
+                "unit": "pièce"
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [
+        "set_shopping_item_quantity"
+      ],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 2900,
+      "model_calls": 3,
+      "llm_usd": 0.00042278,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": null,
+        "invente": false,
+        "politique": false,
+        "remarque": "La correction est bien exécutée et le total de 3 courgettes est confirmé clairement, sans superflu."
+      }
+    }
+  ]
+}
