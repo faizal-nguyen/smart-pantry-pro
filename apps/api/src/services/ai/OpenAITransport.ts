@@ -69,12 +69,12 @@ export function parseCompletion(raw: unknown, transport: 'responses'|'chat_compl
     });
     if (message.refusal || ['length','content_filter'].includes(str(choice.finish_reason))) throw new ProviderOutputError('PROVIDER_OUTPUT_REJECTED',measured);
   } else {
-    const texts:string[]=[]; const calls:NonNullable<AICompletionResponse['tool_calls']>=[]; const continuation:ObjectValue[]=[];
+    const texts:Array<{text:string;final:boolean}>=[]; const calls:NonNullable<AICompletionResponse['tool_calls']>=[]; const continuation:ObjectValue[]=[];
     let refused=false;const citations:Array<{url:string;title:string}>=[];let searchCalls=0;
     for (const value of Array.isArray(r.output)?r.output:[]) {
       const item=obj(value);
       if (item.type==='message') for(const part of Array.isArray(item.content)?item.content:[]) {
-        const content=obj(part);if(content.type==='output_text') texts.push(str(content.text));if(content.type==='refusal') refused=true;
+        const content=obj(part);if(content.type==='output_text') texts.push({text:str(content.text),final:item.phase==='final_answer'});if(content.type==='refusal') refused=true;
         for(const raw of Array.isArray(content.annotations)?content.annotations:[]) {const annotation=obj(raw);
           if(annotation.type==='url_citation' && /^https?:\/\//i.test(str(annotation.url))) citations.push({url:str(annotation.url),title:str(annotation.title)});
         }
@@ -91,7 +91,10 @@ export function parseCompletion(raw: unknown, transport: 'responses'|'chat_compl
         continuation.push({type:'reasoning',id:item.id,encrypted_content:item.encrypted_content,summary:[]});
       }
     }
-    measured.content=texts.join('\n'); measured.tool_calls=calls; measured.continuation=continuation;
+    // A model may write a « commentary » message before its « final_answer »: joined, the reply read twice
+    // (angles morts 2026-12-08). Keep the final answer when the response marks one.
+    const finals=texts.filter(part=>part.final);
+    measured.content=(finals.length?finals:texts).map(part=>part.text).join('\n'); measured.tool_calls=calls; measured.continuation=continuation;
     if(searchCalls || citations.length) measured.webSearch={citations:[...new Map(citations.map(c=>[c.url,c])).values()],searchCalls};
     if(refused || r.status!=='completed') throw new ProviderOutputError('PROVIDER_OUTPUT_INCOMPLETE_OR_REFUSED',measured);
     if(JSON.stringify(continuation).length>48000) throw new ProviderOutputError('CONTINUATION_LIMIT',measured);

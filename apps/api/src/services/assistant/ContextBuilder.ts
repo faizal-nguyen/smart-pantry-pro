@@ -1,6 +1,7 @@
 import type { MemoryPolicy, NutritionProfileRead } from '@smart/shared';
 import type { MemoryService } from './MemoryService.js';
 import { modelMemoryView } from './MemoryPolicy.js';
+import { strictExclusionTerms } from './exclusionGuard.js';
 
 export const CONTEXT_BUILDER_LIMITS = { maxMemories: 8, maxRecentMessages: 24, maxTokensEstimate: 2000, maxMessageChars: 600 } as const;
 export interface MemoryContextBlock {
@@ -8,6 +9,8 @@ export interface MemoryContextBlock {
   recentMessagesText: string; sessionContextText: string; combinedText: string; tokenEstimate: number;
   shareProfileWithModel?: boolean; profileVersion?: number;
   policy?: MemoryPolicy | null;
+  /** The confirmed profile's allergies and excluded ingredients, checked in every reply; empty when the profile is private. */
+  strictExclusions?: string[];
   references?: Array<{ id: string; version: number; destination: string; source: string }>;
 }
 const EMPTY_BLOCK: MemoryContextBlock = { responseStyle: null, memoriesText: '', summaryText: null,
@@ -59,6 +62,7 @@ export class ContextBuilder {
       const combinedText = (recentMessagesText ? fixed + header + recentMessagesText : fixed).slice(0, maxChars);
       return { responseStyle, memoriesText, summaryText, recentMessagesText, sessionContextText, combinedText,
         tokenEstimate: Math.ceil(combinedText.length / 4), shareProfileWithModel: share, profileVersion: policy.profileVersion, policy,
+        strictExclusions: share ? strictExclusionTerms(profile!.profile.settings) : [],
         references: memories.map(m => ({ id: m.id, version: m.version!, destination: m.destination!, source: m.source })) };
     } catch { return { ...EMPTY_BLOCK }; }
   }

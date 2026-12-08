@@ -224,6 +224,17 @@ describe('chefAgent — postcheckChefOutput', () => {
     // The redaction includes the rule ids so the dev can trace what fired.
     expect(result!.redacted).toMatch(/Détection automatique/);
   });
+
+  it('lets a mention that only rules pork or alcohol out through (angles morts 2026-12-08: « sans lardons » erased the reply)', () => {
+    expect(postcheckChefOutput('Une carbonara sans lardons : spaghetti, œufs, parmesan.')).toBeNull();
+    expect(postcheckChefOutput('Remplace la pancetta par des champignons bien dorés.')).toBeNull();
+    expect(postcheckChefOutput('Pas de vin blanc : déglace au bouillon et au citron.')).toBeNull();
+  });
+
+  it('still blocks a use in the same sentence, even after « sans » in another clause', () => {
+    expect(postcheckChefOutput('Fais revenir les lardons à feu vif.')).not.toBeNull();
+    expect(postcheckChefOutput('Sans attendre, ajoute les lardons dans la poêle.')).not.toBeNull();
+  });
 });
 
 describe('chefAgent — AssistantStreamEvent union (PR-C)', () => {

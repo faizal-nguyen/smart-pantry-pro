@@ -34,3 +34,10 @@ test('a choice naming any other tool, or extra fields, is refused',async()=>{
   await request(app).post('/assistant/text').send(body({tool:'cook_recipe',args:{},confirmed:true})).expect(400);
   expect(handle).not.toHaveBeenCalled();
 });
+
+test('a tapped menu move reaches the assistant (angles morts 2026-12-08)',async()=>{
+  const {app,handle}=setup();
+  const choice={tool:'move_meal_plan_entry',args:{entry_id:'88888888-0000-4000-8000-000000000001',date:'2026-12-09',meal_type:'dinner'}};
+  await request(app).post('/assistant/text').send(body(choice)).expect(200);
+  expect(handle.mock.calls[0][0]).toMatchObject({choice});
+});

@@ -254,6 +254,14 @@ const unmarkShoppingItemsBoughtArgs = z.object({
 });
 export type UnmarkShoppingItemsBoughtArgs = z.infer<typeof unmarkShoppingItemsBoughtArgs>;
 
+/** Angles morts 2026-12-08: move or take off a planned meal (update_menu), and what the planned meals still need. */
+const mealPlanEntryArgs = z.object({ entry_id: z.string().uuid() }).strict();
+const moveMealPlanEntryArgs = z.object({ entry_id: z.string().uuid(), date: isoDate, meal_type: mealTypeSchema }).strict();
+const readMenuNeedsArgs = z.object({ date: isoDate }).strict();
+export type MealPlanEntryArgs = z.infer<typeof mealPlanEntryArgs>;
+export type MoveMealPlanEntryArgs = z.infer<typeof moveMealPlanEntryArgs>;
+export type ReadMenuNeedsArgs = z.infer<typeof readMenuNeedsArgs>;
+
 const addRecipeToMealPlanArgs = z.object({
   recipe_id: z.string().uuid(),
   date: isoDate.optional(),
@@ -473,6 +481,19 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
       properties: {
         date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Any day of the wanted week, copied from the TODAY lines' },
       },
+      additionalProperties: false,
+    },
+    defaultRiskTier: 'read',
+    reversible: false,
+  },
+  {
+    name: 'read_menu_needs',
+    description: 'What the meals planned in the week containing `date` still need, computed from the stock and the shopping list: what to buy (summed over the meals), what is already listed or bought, what to check. Use it for « il me manque quoi pour le menu / les repas prévus ».',
+    schema: readMenuNeedsArgs,
+    jsonSchema: {
+      type: 'object',
+      required: ['date'],
+      properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Any day of the wanted week, copied from the TODAY lines' } },
       additionalProperties: false,
     },
     defaultRiskTier: 'read',
@@ -721,9 +742,39 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
     defaultRiskTier: 'low',
     reversible: true,
   },
+  {
+    name: 'move_meal_plan_entry',
+    description: 'Move a planned meal to another date and meal slot (« décale le poulet à demain soir »). entry_id comes from the PLANNED MENU lines or read_meal_plan. A meal already in the target slot is swapped with it.',
+    schema: moveMealPlanEntryArgs,
+    jsonSchema: {
+      type: 'object',
+      required: ['entry_id', 'date', 'meal_type'],
+      properties: {
+        entry_id: { type: 'string', format: 'uuid' },
+        date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The new day, copied from the TODAY lines' },
+        meal_type: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
+      },
+      additionalProperties: false,
+    },
+    defaultRiskTier: 'low',
+    reversible: true,
+  },
   // PRP-225 PR5 — Product Intelligence write tools.
 
   // ===== MEDIUM write =====
+  {
+    name: 'remove_meal_plan_entry',
+    description: 'Take a planned meal off the menu (« retire le gratin de jeudi »). entry_id comes from the PLANNED MENU lines or read_meal_plan. Its leftovers go with it.',
+    schema: mealPlanEntryArgs,
+    jsonSchema: {
+      type: 'object',
+      required: ['entry_id'],
+      properties: { entry_id: { type: 'string', format: 'uuid' } },
+      additionalProperties: false,
+    },
+    defaultRiskTier: 'medium',
+    reversible: true,
+  },
   {
     name: 'cook_recipe',
     description: 'Record a cooked recipe by its exact id. Converts units and portions, updates stock and cooking journal atomically. Use instead of separate consume_inventory_items and feedback calls. outside_inventory may only name ingredient indexes explicitly confirmed by the user as used outside tracked inventory; otherwise leave it empty.',

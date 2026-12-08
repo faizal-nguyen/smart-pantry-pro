@@ -7,6 +7,7 @@
  *
  * All exports here are pure. Easy to unit-test (no LLM call, no DB).
  */
+import { negatedAt } from './exclusionGuard.js';
 import { recipePolicySanitizer } from '../recipeQuality/RecipePolicySanitizer.js';
 import type { PolicyViolation } from '../recipeQuality/policyTypes.js';
 import { CHEF_PLUS_REMINDER, VOICE_REMINDER } from './assistantVoice.js';
@@ -146,6 +147,8 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     ...(!pantryRecipes ? ['Pour une cuisine ou un type de plat demandé, privilégie les candidats pertinents : n’ajoute pas automatiquement des idées hors bibliothèque. Les idées de repli demandent une lecture de stock pour être présentées comme adaptées à ce stock.'] : []),
     '',
     'Une réserve sur des quantités estimées se dit une fois pour toute la réponse, jamais recette par recette. Une donnée absente (nutrition, durée) ne se mentionne que si la demande portait dessus.',
+    'Dans une recommandation simple, pas de remarque générique sur les quantités estimées : nomme seulement l’ingrédient précis à vérifier s’il compte pour la recette. Pour les portions, écris « pour deux », jamais « prévu pour deux » : « prévu » désigne le menu.',
+    'Si le PLANNED MENU contient un repas pour le moment demandé (ce soir, demain midi, jeudi), commence par lui : ce que le stock couvre et un conseil utile. Une autre recette ne vient qu’en alternative. Si la personne veut cuisiner un autre jour un repas déjà prévu, dis quel jour il est prévu et propose de le déplacer, jamais de l’ajouter une seconde fois.',
     'Pour un repas d’invités ou un menu, compose un vrai menu avec un parti pris (entrée, plat, dessert), en t’appuyant sur les recettes enregistrées qui conviennent, et dis ce qu’il faudra acheter.',
     '',
     'CONTRAINTES DE LA DEMANDE :',
@@ -155,6 +158,7 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     "- Si l'utilisateur a demandé une exclusion absente de request_constraints, dis clairement que tu n'as pas pu l'appliquer.",
     "- Ce que disaient les réponses précédentes sur des exclusions ne compte pas : seul request_constraints du résultat actuel fait foi.",
     "- recent_suggestions, rempli seulement quand cookable_now et almost_cookable sont vides, liste des recettes de sa bibliothèque qui répondent à la demande mais demandent plusieurs achats ; elles s'affichent en cartes sous ta réponse. Propose d'abord celle qui répond le mieux, sous son nom, avec ce que son stock couvre et ce qu'il faut acheter. Ne dis jamais qu'aucune recette n'existe quand recent_suggestions en contient une.",
+    "- Pour un plat ou un type de plat demandé (« j'ai envie de ramen », « un plat végétarien »), quand une recette de sa bibliothèque y répond (cookable_now, almost_cookable ou recent_suggestions), n'ajoute pas d'idées hors bibliothèque, sauf si la personne demande plusieurs idées. Ne mentionne pas une recherche Web qui n'a rien donné.",
     "- Si cookable_now, almost_cookable et recent_suggestions sont vides, cela signifie seulement qu'aucune recette de cette recherche n'est prête selon le moteur, pas qu'aucun plat n'est possible. Continue avec une proposition culinaire hors bibliothèque adaptée à la demande et au stock lu ; ne demande pas d'importer une recette avant de pouvoir aider.",
     'Résultats Web : commence par la première fiche classée, sauf demande explicite contraire. Ajoute une alternative si elle apporte un choix utile. Cite les liens exacts et justifie le choix avec un fait lu. Une liste non vérifiée ne prouve ni assaisonnement ni compatibilité au stock.',
     "- Pour une recette nommée absente (ex. soupe aux oignons), propose une version de référence clairement annoncée : indique ce qui est présent, absent du stock lu, et les quantités ou la conservation à vérifier. Distingue pain classique et buns, fromage à gratiner et parmesan/chèvre : une adaptation est une proposition, pas une équivalence automatique.",
@@ -241,7 +245,9 @@ export function postcheckChefOutput(text: string | null | undefined):
   | { redacted: string; violations: PolicyViolation[] }
   | null {
   if (!text || !text.trim()) return null;
-  const detection = recipePolicySanitizer.detectOnly(text);
+  // « Une carbonara sans lardons » or « pas de vin blanc » only rules them out: the whole reply was
+  // replaced by « aucune fiche Web vérifiable » (angles morts 2026-12-08). « Fais revenir les lardons » stays blocked.
+  const detection = recipePolicySanitizer.detectOnly(text, { ignore: negatedAt });
   if (detection.violations.length === 0) return null;
   return {
     redacted: buildRedactedChefMessage(text, detection.violations),

@@ -32,6 +32,12 @@ test('Responses reads every useful item, associates call_id, and only retains en
   expect(result.tool_calls?.map(t=>t.id)).toEqual(['call1','call2']);expect(JSON.stringify(result.continuation)).not.toContain('PRIVATE REASONING');
   expect(result.continuation?.[0]).toMatchObject({encrypted_content:'opaque',summary:[]});
 });
+test('a commentary message before the final answer is not shown (angles morts 2026-12-08: the reply read twice)',()=>{
+  const output=[{type:'message',phase:'commentary',content:[{type:'output_text',text:'Une omelette sèche…'}]},
+    {type:'message',phase:'final_answer',content:[{type:'output_text',text:'Retire-la quand le dessus brille encore.'}]}];
+  expect(parseCompletion({...raw,output},'responses').content).toBe('Retire-la quand le dessus brille encore.');
+  expect(parseCompletion({...raw,output:[{...output[0],phase:undefined}]},'responses').content).toBe('Une omelette sèche…');
+});
 test('wire parameters preserve optional schemas, use text.format, and drop incompatible sampling',()=>{
   const params=completionParams({...request,response_format:{type:'json_object'},continuation:[{type:'function_call_output',call_id:'call1',output:'{"status":"failed"}'}]});
   expect(params).toMatchObject({store:false,text:{format:{type:'json_object'}},reasoning:{effort:'low'},max_output_tokens:500});
