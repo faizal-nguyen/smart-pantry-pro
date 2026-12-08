@@ -14,6 +14,7 @@ import {
   ConsumeInventoryItemsHandler,
   UpdateInventoryItemHandler,
   RemoveShoppingItemsHandler,
+  SetShoppingItemQuantityHandler,
   WriteHandlerError,
 } from '../write.js';
 import type { ToolExecutionContext } from '../types.js';
@@ -600,6 +601,51 @@ describe('RemoveShoppingItemsHandler', () => {
     });
     expect(result.result).toEqual({ removed: 0, removed_ids: [] });
     expect(result.reversibleAction).toBeNull();
+  });
+});
+
+describe('SetShoppingItemQuantityHandler (blind spots 2026-12-08, corrige.01: « non, plutôt 3 »)', () => {
+  it('sets the row to the total asked at its version through shopping_update, undone by undo_stock', async () => {
+    jest.mocked(StockCommandService.prototype.execute).mockResolvedValueOnce(listReceipt('shopping_update',
+      [{ id: 's1', outcome: 'updated', name: 'Courgettes', quantity: 3, unit: 'pièce' }]));
+    const { client, calls } = makeClient({ routes: { shopping_list: { selectRows: [{ id: 's1', stock_version: 2 }] } } });
+    const result = await new SetShoppingItemQuantityHandler().execute(makeCtx(client), { shopping_item_id: 's1', quantity: 3 });
+    expect(StockCommandService.prototype.execute).toHaveBeenCalledWith(USER, expect.objectContaining({
+      command_type: 'shopping_update', payload: { items: [{ id: 's1', expected_version: 2, quantity: 3 }] },
+    }));
+    expect(result.result).toEqual({ updated: [{ shopping_item_id: 's1', product_name: 'Courgettes', quantity: 3, unit: 'pièce' }] });
+    expect(result.reversibleAction).toEqual(undoAction);
+    expect(writesList(calls)).toBe(false);
+  });
+
+  it('passes the unit when the person gives one, and lowers the total as it raises it', async () => {
+    const { client } = makeClient({ routes: { shopping_list: { selectRows: [{ id: 's1', stock_version: 4 }] } } });
+    await new SetShoppingItemQuantityHandler().execute(makeCtx(client), { shopping_item_id: 's1', quantity: 500, unit: 'g' });
+    expect(StockCommandService.prototype.execute).toHaveBeenCalledWith(USER, expect.objectContaining({
+      payload: { items: [{ id: 's1', expected_version: 4, quantity: 500, unit: 'g' }] },
+    }));
+  });
+
+  it('returns the receipt of a replay without writing again', async () => {
+    jest.mocked(StockCommandService.prototype.getResult).mockResolvedValueOnce(listReceipt('shopping_update', [{ id: 's1', outcome: 'updated', name: 'Courgettes', quantity: 3, unit: 'pièce' }]));
+    const result = await new SetShoppingItemQuantityHandler().execute(makeCtx({}), { shopping_item_id: 's1', quantity: 3 });
+    expect(StockCommandService.prototype.execute).not.toHaveBeenCalled();
+    expect(result.result.updated[0].quantity).toBe(3);
+  });
+
+  it('refuses a row that is not on the person’s list, without writing', async () => {
+    const { client } = makeClient({ routes: { shopping_list: { selectRows: [] } } });
+    await expect(new SetShoppingItemQuantityHandler().execute(makeCtx(client), { shopping_item_id: 'nope', quantity: 3 }))
+      .rejects.toMatchObject({ code: 'SHOPPING_NOT_FOUND' });
+    expect(StockCommandService.prototype.execute).not.toHaveBeenCalled();
+  });
+
+  it('is a low-risk, reversible tool that needs an id and a positive quantity', () => {
+    const spec = TOOL_SPECS.find(tool => tool.name === 'set_shopping_item_quantity')!;
+    expect(spec).toMatchObject({ defaultRiskTier: 'low', reversible: true });
+    expect(spec.schema.safeParse({ shopping_item_id: '11111111-1111-4111-8111-111111111111', quantity: 3 }).success).toBe(true);
+    expect(spec.schema.safeParse({ shopping_item_id: '11111111-1111-4111-8111-111111111111', quantity: 0 }).success).toBe(false);
+    expect(spec.schema.safeParse({ quantity: 3 }).success).toBe(false);
   });
 });
 

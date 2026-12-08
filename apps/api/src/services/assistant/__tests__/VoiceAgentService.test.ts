@@ -1252,7 +1252,7 @@ describe('no change is announced without a write',()=>{
     expect((await result).message).toMatch(/rien modifié/);
     expect(String(requests[0].messages[0].content)).not.toMatch(/READ-ONLY WINDOW/);
     // Rule validated by the owner on 2026-12-08 (corrige.01: « non, plutôt 3 » ended at 5 courgettes).
-    expect(String(requests[0].messages[0].content)).toContain('ajoute seulement la différence');
+    expect(String(requests[0].messages[0].content)).toContain('puis fixe la quantité de la ligne à ce chiffre (set_shopping_item_quantity). Ne retire jamais la ligne pour corriger une quantité');
   });
 });
 
@@ -1624,6 +1624,21 @@ describe('a command on an existing row reads its id first (prod case 2026-11-06 
     expect(remove.execute).not.toHaveBeenCalled();
     expect(response.actions_pending).toHaveLength(1);
     expect(response.message).toBe('Je retire de ta liste : Nouilles ramen, Panko, Bouillon de volaille et 2 autres. Touche « Confirmer » pour valider.');
+  });
+  it('« Non, plutôt 3 » sets the row to 3 at once, with nothing to confirm (blind spots 2026-12-08, corrige.01)',async()=>{
+    const ROW='66666666-6666-4666-8666-666666666661';
+    const {ai}=scripted([{call:{name:'read_shopping_list',arguments:'{"search":"courgettes"}'}},
+      {call:{name:'set_shopping_item_quantity',arguments:JSON.stringify({shopping_item_id:ROW,quantity:3})}},
+      {content:'C’est corrigé : 3 courgettes sur ta liste.'}]);
+    const set=jest.fn(async()=>({result:{updated:[{shopping_item_id:ROW,product_name:'Courgettes',quantity:3,unit:'pièce'}]},reversibleAction:{tool:'_undo_stock_command',args:{original_command_id:'c'}}}));
+    const {service}=makeService({ai,modelConfig:benchmarkConfig('baseline'),handlers:{
+      read_shopping_list:{execute:async()=>({result:{items:[{id:ROW,product_name:'Courgettes',quantity:2}]}})},
+      set_shopping_item_quantity:{execute:set}}});
+    const response=await service.handleRequest({...input,text:'Non, plutôt 3',sessionMessages:[{role:'user',content:'Ajoute 2 courgettes à ma liste de courses'},{role:'assistant',content:'J’ai ajouté 2 courgettes à ta liste.'}]},makeCtx());
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(response.actions_pending).toHaveLength(0);
+    expect(response.actions_executed.find(a=>a.tool==='set_shopping_item_quantity')).toMatchObject({reversible:true,labels:{[ROW]:'Courgettes'}});
+    expect(response.message).toBe('C’est corrigé : 3 courgettes sur ta liste.');
   });
   it('a pending removal whose items were not read keeps the general message',async()=>{
     const {ai}=scripted([{call:{name:'remove_shopping_items',arguments:JSON.stringify({shopping_item_ids:['66666666-6666-4666-8666-666666666661']})}},

@@ -41,6 +41,7 @@ import type {
   CookRecipeArgs,
   UpdateInventoryItemArgs,
   RemoveShoppingItemsArgs,
+  SetShoppingItemQuantityArgs,
   ItemArg,
 } from '../schemas/tools.js';
 
@@ -623,6 +624,39 @@ export class RemoveShoppingItemsHandler
   }
 }
 
+export interface SetShoppingItemQuantityResult {
+  updated: Array<{ shopping_item_id: string; product_name?: string; quantity?: number; unit?: string }>;
+}
+
+/**
+ * « Non, plutôt 3 »: the row holds the total asked, in one shopping_update at its version.
+ * The server sets it, so a correction never adds the difference twice nor goes through a removal
+ * to confirm (blind spots 2026-12-08, corrige.01). undo_stock gives the row its quantity back.
+ */
+export class SetShoppingItemQuantityHandler
+  implements ToolHandler<SetShoppingItemQuantityArgs, SetShoppingItemQuantityResult>
+{
+  async execute(
+    ctx: ToolExecutionContext,
+    args: SetShoppingItemQuantityArgs
+  ): Promise<ToolExecutionResult<SetShoppingItemQuantityResult>> {
+    const { service, commandId } = shoppingCommandService(ctx);
+    let result = await service.getResult(ctx.userId, commandId);
+    if (!result) {
+      const [row] = await ownedShoppingRows(ctx, [args.shopping_item_id]);
+      if (!row) throw new WriteHandlerError('SHOPPING_NOT_FOUND', 'Cet article n’est plus sur ta liste : relis-la avant de corriger la quantité.');
+      result = await service.execute(ctx.userId, {
+        command_id: commandId, command_type: 'shopping_update', payload_version: 1,
+        payload: { items: [{ ...row, quantity: args.quantity, ...(args.unit ? { unit: args.unit } : {}) }] },
+      });
+    }
+    const updated = (result.shopping_changes ?? []).map(change => ({
+      shopping_item_id: change.id, product_name: change.name, quantity: change.quantity, unit: change.unit,
+    }));
+    return { result: { updated }, reversibleAction: undoShoppingCommand(result) };
+  }
+}
+
 /** Removes the user's rows among ids in one shopping_remove; undo_stock puts them back as they were. */
 export async function removeShoppingRows(ctx: ToolExecutionContext, ids: string[]): Promise<ToolExecutionResult<RemoveShoppingItemsResult>> {
   const { service, commandId } = shoppingCommandService(ctx);
@@ -651,4 +685,5 @@ export function registerWriteHandlers(registry: ToolHandlerRegistry): void {
   registry.register('consume_inventory_items', new ConsumeInventoryItemsHandler());
   registry.register('update_inventory_item', new UpdateInventoryItemHandler());
   registry.register('remove_shopping_items', new RemoveShoppingItemsHandler());
+  registry.register('set_shopping_item_quantity', new SetShoppingItemQuantityHandler());
 }

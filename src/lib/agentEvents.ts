@@ -84,6 +84,7 @@ const TOOL_TABLES: Record<string, AgentAffectedTable[]> = {
   consume_inventory_items: ['inventory'],
   update_inventory_item: ['inventory'],
   remove_shopping_items: ['shopping_list'],
+  set_shopping_item_quantity: ['shopping_list'],
 
   delete_recipe: ['recipes', 'recipe_ingredients'],
   clear_shopping_list: ['shopping_list'],

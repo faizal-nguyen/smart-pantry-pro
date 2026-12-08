@@ -340,6 +340,13 @@ export function toolResult(tool: string, args: Args): unknown {
         ...(same ? { topped_up: { added: quantity, total: same.quantity + quantity, unit: same.unit } } : {}) };
     }), ambiguous: [] };
   }
+  if (tool === 'set_shopping_item_quantity') {
+    // As the shopping_update command: the row holds the total asked.
+    const items = shoppingList().map((item, index) => ({ id: uuid('55555555', index + 1), ...item }));
+    const row = items.find(item => item.id === args.shopping_item_id);
+    if (!row) throw new Error('Cet article n’est plus sur ta liste : relis-la avant de corriger la quantité.');
+    return { updated: [{ shopping_item_id: row.id, product_name: row.name, quantity: Number(args.quantity), unit: typeof args.unit === 'string' ? args.unit : row.unit }] };
+  }
   return { status: 'saved', ...args };
 }
 
