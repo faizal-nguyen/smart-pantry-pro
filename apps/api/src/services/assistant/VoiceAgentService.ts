@@ -91,7 +91,8 @@ import { parisDay, parseWeekPlanRequest } from './weekPlan/weekPlanRequest.js';
 import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanPrompt.js';
 import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/weekPlanApply.js';
 import { weekPlanModelResult } from './handlers/weekPlan.js';
-import { MENU_CHANGE_CLAIM, MENU_WRITE_TOOLS, lastAssistantReply, menuChangeRequested, menuProposal, type MenuProposal } from './menuIntent.js';
+import { withoutChangeClaims } from './changeClaims.js';
+import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, lastAssistantReply, menuChangeRequested, menuProposal, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
@@ -449,8 +450,10 @@ export class VoiceAgentService {
 
   /** A reply naming an allergy or an excluded ingredient is rewritten once without it, else replaced (angles morts 2026-12-08). */
   private async withoutExclusions(message: string, terms: string[], invocation: ModelInvocation, role: AssistantRole,
-    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
-    const found = excludedMentions(message, terms);
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>, transcript = ''): Promise<string> {
+    // The terms the person asked about may be named as facts about a dish (« la satay est à base de cacahuètes »).
+    const asked = terms.filter(term => excludedMentions(transcript, [term]).length > 0);
+    const found = excludedMentions(message, terms, { asked });
     if (!found.length) return message;
     console.warn('[assistant.exclusion_guard] rewriting', { terms: found.length });
     try {
@@ -459,7 +462,7 @@ export class VoiceAgentService {
         { role: 'user', content: `${exclusionRewriteInstruction(found)}\n\nRéponse à réécrire :\n${message}` },
       ], [], guard, 'exclusion_rewrite');
       const text = rewrite.content?.trim() ?? '';
-      return text && !excludedMentions(text, terms).length ? text : exclusionFallback(found);
+      return text && !excludedMentions(text, terms, { asked }).length ? text : exclusionFallback(found);
     } catch {
       return exclusionFallback(found);
     }
@@ -637,7 +640,9 @@ export class VoiceAgentService {
 
     // A memory saved by this or an earlier turn does not end the session; a revocation does.
     const sessionTurns: AICompletionRequest['messages'] = requestPolicy && withinMemoryHistory(requestPolicy, input.sessionRevision) && !requestPolicy.saveHistory
-      ? (input.sessionMessages ?? []).slice(-8).map(m => ({ role: m.role, content: m.content.slice(0,500) })) : [];
+      ? (input.sessionMessages ?? []).slice(-8).map((m, index, turns) => ({ role: m.role,
+          // The last reply stays whole up to 2000 characters, as in ContextBuilder (relance.04).
+          content: m.content.slice(0, m.role === 'assistant' && !turns.slice(index + 1).some(t => t.role === 'assistant') ? 2000 : 500) })) : [];
     const aiMessages: AICompletionRequest['messages'] = [
       { role: 'system', content: systemContent },
       ...sessionTurns,
@@ -1206,7 +1211,7 @@ export class VoiceAgentService {
       .filter((source, index, sources) => sources.findIndex(candidate => candidate.url === source.url) === index);
     const unsafeLink = webSearches.length > 0 && !executed.some(action => action.tool === 'read_food_guidance') &&
       [...(activeResponse.content ?? '').matchAll(/https?:\/\/[^\s<>)]+/gi)].some(([url]) => !webSources.some(source => source.url === url));
-    const guard = chefMode ? postcheckChefOutput(activeResponse.content) : null;
+    const guard = chefMode ? postcheckChefOutput(activeResponse.content, transcript) : null;
     if (guard || unsafeLink || (webSearches.length && !activeResponse.content?.trim())) {
       const source = webSources[0];
       const minutes = source?.duration_minutes;
@@ -1240,8 +1245,16 @@ export class VoiceAgentService {
       const result = MemoryWriteResultSchema.safeParse(action.result);
       if (result.success && !memoryResults.some(r => r.command_id === result.data.command_id)) memoryResults.push(result.data);
     }
-    const memoryOnly = memoryResults.length > 0 && executed.every(a => ['remember_preference','forget_memory','update_response_style'].includes(a.tool)) && pending.length === 0;
+    // Only a memory request gets the memory notice as its whole reply. A cooking question the extractor also read
+    // (« quel poids de pâtes », « j'ai un air fryer… ») keeps its answer, with the notice after it (blind spots, 2026-12-08).
+    const memoryAsked = executed.some(a => MEMORY_TOOLS.has(a.tool)) || EXPLICIT_MEMORY.test(memoryText(transcript));
+    const memoryOnly = memoryAsked && memoryResults.length > 0 && executed.every(a => MEMORY_TOOLS.has(a.tool)) && pending.length === 0;
     if (memoryOnly) message = memoryResults.map(memoryResultNotice).filter(Boolean).filter((v,i,a) => a.indexOf(v) === i).join(' ');
+    else if (!pending.length && message) {
+      const notices = memoryResults.filter(r => r.status === 'awaiting_confirmation' || r.status === 'saved').map(memoryResultNotice)
+        .filter((v,i,a) => !!v && a.indexOf(v) === i);
+      if (notices.length) message = `${message}\n\n${notices.join(' ')}`;
+    }
     if (pending.length) message = synthesizeMessage(executed,pending);
     // iPhone 2026-11-07: « j'ai cuisiné byriani » prepared cook_recipe on all 5 biryani.
     const knownRecipes = new Map([...recipeNames(executed), ...resolvedRecipeNames]);
@@ -1280,9 +1293,12 @@ export class VoiceAgentService {
     if (menuOffer && !pending.length && (!activeResponse.content?.trim() || MENU_CHANGE_CLAIM.test(message))) message = menuOffer.fallback;
     // A model can announce a change no write tool made ("J'ai ajouté…" after
     // a read only). Only an executed, pending or unverified write backs it.
-    if (!executed.some(a => a.risk_tier !== 'read') && !pending.length && !unverified.length && CHANGE_CLAIM.test(message)) {
-      console.warn('[assistant.claim_without_write] replaced');
-      message = readOnly ? READ_ONLY_MESSAGE : NO_CHANGE_MESSAGE;
+    const menuClaim = menuAsked && !menuOffer && MENU_STATE_CLAIM.test(message);
+    if (!executed.some(a => a.risk_tier !== 'read') && !pending.length && !unverified.length && (CHANGE_CLAIM.test(message) || menuClaim)) {
+      // Only the announcing sentences go when a real answer is left (multi.01); else the whole reply, as before.
+      const kept = readOnly ? null : withoutChangeClaims(message, menuClaim ? [CHANGE_CLAIM, MENU_STATE_CLAIM] : [CHANGE_CLAIM]);
+      console.warn(`[assistant.claim_without_write] ${kept ? 'claim removed' : 'replaced'}`);
+      message = kept ? `${kept}\n\n${NO_CHANGE_NOTE}` : readOnly ? READ_ONLY_MESSAGE : NO_CHANGE_MESSAGE;
     }
     if (groceryReviewPending && (toolCalls.some(call => call.name === 'add_inventory_items') || message === NO_CHANGE_MESSAGE))
       message = 'Pour ajouter ces produits avec leurs photos, touche « Ajouter au stock » sur la carte des photos, puis valide la liste. Ils ne sont pas encore ajoutés.';
@@ -1294,7 +1310,7 @@ export class VoiceAgentService {
     }
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
-    if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : 'dialogue', providerGuard);
+    if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : 'dialogue', providerGuard, transcript);
     let currentAfterProvider = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
     let canRecordResponse = !this.memoryService || sameMemoryPolicy(lastProviderPolicy, currentAfterProvider);
     if (!canRecordResponse && !memoryOnly) message = 'Tes réglages ou tes souvenirs ont changé pendant cet échange. Relance ta demande pour utiliser tes choix actuels.';
@@ -1732,14 +1748,16 @@ function defaultReasonForTier(tier: RiskTier, tool?: string): string {
 }
 
 const CHANGE_CLAIM = /(?:\bj['’]ai|\bje viens d['’]|\bc['’]est|\b(?:a|ont|est|sont) été)\s+(?:bien\s+)?(?:ajout|retir|supprim|modifi|mis à jour|mise à jour|enregistr|marqu|coch|consomm|vid|déplac)|\bI(?:['’]ve| have)?\s+(?:just\s+)?(?:added|removed|deleted|updated|marked|cleared)\b/iu;
+const NO_CHANGE_NOTE = 'Je n’ai rien modifié pour l’instant : redis-moi ce que tu veux ajouter ou changer.';
 const NO_CHANGE_MESSAGE = 'Je n’ai encore rien modifié. Redis-moi ce que tu veux ajouter ou changer, par exemple « ajoute 2 kg de pommes de terre au stock ».';
 const READ_ONLY_MESSAGE = 'Je n’ai rien modifié : cette fenêtre d’aide peut seulement consulter ton stock, ta liste et tes recettes. Pour ajouter ou changer quelque chose, touche « Ouvrir les conversations » et redis-le-moi.';
 const READ_ONLY_SCOPE = `READ-ONLY WINDOW: here you can only read (stock, shopping list, recipes, memories). Never offer, promise or announce a change. If the user asks to add, remove, update or mark anything, answer in one short sentence, in their language, that this help window can only consult and that the « Ouvrir les conversations » button opens the assistant that makes changes.`;
 
 // Past cooking or a meal to plan: the recipe tool only finds the id, a write must follow.
 // \b ignores accented letters (« cuisiné »), hence the \p{L} lookarounds.
-const RECIPE_ACTION = new RegExp(['(?:j[\'’]ai|on a|nous avons)\\s+(?:cuisiné|préparé|fait|mangé|terminé)',
-  '(?:mets|ajoute|place|planifie|programme|prévois)[^.?!]{0,60}(?:menu|planning|programme|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)',
+export const RECIPE_ACTION = new RegExp(['(?:j[\'’]ai|on a|nous avons)\\s+(?:cuisiné|préparé|fait|mangé|terminé)',
+  // « Tu peux mettre le curry au menu de jeudi ? » is an order said politely; « met » is a common dictation of « mets » (blind spots 2026-12-08).
+  '(?:(?:tu peux|peux[- ]tu|pourrais[- ]tu|tu pourrais|est[- ]ce que tu peux|tu veux bien)\\s+(?:me\\s+|le\\s+|la\\s+|les\\s+)?(?:mettre|ajouter|rajouter|placer|planifier|programmer|prévoir)|mets|met|ajoute|rajoute|place|planifie|programme|prévois)[^.?!]{0,60}(?:menu|planning|programme|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)',
   'supprim\\p{L}*[^.?!]{0,40}recette'].map(part => `(?<![\\p{L}\\p{N}])${part}(?![\\p{L}\\p{N}])`).join('|'), 'iu');
 
 // The model copies one date per meal-plan call; the server derives week and day.
@@ -2101,6 +2119,11 @@ function memoryCommandId(value: string): string {
   const hex = createHash('sha256').update(value).digest('hex').slice(0, 32);
   return hex.slice(0,8) + '-' + hex.slice(8,12) + '-4' + hex.slice(13,16) + '-8' + hex.slice(17,20) + '-' + hex.slice(20);
 }
+const MEMORY_TOOLS: ReadonlySet<string> = new Set(['remember_preference', 'forget_memory', 'update_response_style']);
+/** « Retiens que… », « oublie… »: the person asks the memory itself, its notice is the reply. */
+const EXPLICIT_MEMORY = /\b(?:souviens toi|rappelle toi|retiens|memorise|oublie|n oublie pas)\b/u;
+const memoryText = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’'-]/g, ' ').replace(/\s+/g, ' ');
+
 function memoryResultNotice(result: MemoryWriteResult): string {
   if (result.status === 'verification_required') return 'Enregistrement à vérifier dans Ma mémoire. Réessaie avec la même commande après vérification.';
   if (result.status === 'disabled') return 'La mémoire est désactivée. Tu peux l’activer dans Réglages → Ma mémoire.';

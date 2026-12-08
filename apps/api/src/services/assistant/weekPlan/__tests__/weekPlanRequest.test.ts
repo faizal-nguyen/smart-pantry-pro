@@ -62,3 +62,20 @@ describe('dates', () => {
     expect(weekStartOf('2026-12-14')).toBe('2026-12-14');
   });
 });
+
+describe('requests that are not this week\'s dinners (blind spots 2026-12-08)', () => {
+  test('one dish or a course for the week is a recipe, not a plan', () => {
+    expect(parseWeekPlanRequest('Je voudrais faire un gâteau cette semaine, tu as une recette ?', '2026-12-08')).toBeNull();
+    expect(parseWeekPlanRequest('Des idées de desserts pour la semaine ?', '2026-12-08')).toBeNull();
+  });
+
+  test('« la semaine prochaine » is the seven dinners from next Monday', () => {
+    const request = parseWeekPlanRequest('Fais-moi un menu pour la semaine prochaine', '2026-12-08');
+    expect(request?.slots.map(slot => slot.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+    expect(request?.slots.every(slot => slot.meal_type === 'dinner')).toBe(true);
+  });
+
+  test('« cette semaine » still gives the dinners left', () => {
+    expect(parseWeekPlanRequest('Fais-moi un menu pour la semaine', '2026-12-08')?.slots[0].date).toBe('2026-12-08');
+  });
+});

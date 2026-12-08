@@ -26,9 +26,24 @@ const NOT_THE_SAME: Readonly<Record<string, ReadonlyArray<string>>> = {
   creme: ['de coco', 'de soja', 'd avoine'],
 };
 /** A mention that excludes or replaces the ingredient, in the same clause: « Sans attendre, ajoute les X » still uses X. */
-const NEGATION_BEFORE = /(?:\bsans|\bpas de|\bpas d|\bni|\baucune?|\bzero|\bexclu\w*|\bretir\w*|\bremplac\w*|\bevit\w*|\ballergi\w*|\bau lieu d\w*|\ba la place d\w*|\bplutot que|\bpas les?|\bpas des)\b[^.;:,\n]{0,25}$/u;
-const NEGATION_AFTER = /^[^.;,\n]{0,15}\b(?:exclu\w*|retir\w*|ecart\w*|interdit\w*)/u;
+const NEGATION_BEFORE = /(?:\bsans|\bpas de|\bpas d|\bni|\baucune?|\bzero|\bexclu\w*|\bretir\w*|\bremplac\w*|\bevit\w*|\ballergi\w*|\bau lieu d\w*|\ba la place d\w*|\bplutot que|\bpas les?|\bpas des|\bwithout|\bno|\bskip\w*|\bleave out|\binstead of|\bomit\w*|\bswap\w*)\b[^.;:,\n]{0,25}$/u;
+const NEGATION_AFTER = /^[^.;,\n]{0,15}\b(?:exclu\w*|retir\w*|ecart\w*|interdit\w*|free)\b/u;
+/** « La satay est à base de cacahuètes », « peut contenir des traces de noix »: a fact about a dish, not an ingredient to use. */
+const INFORMS_BEFORE = /(?:\bcontien\w*|\bcontenir|\ba base d\w*|\bil y a|\bfaite?s? (?:avec|de|a)|\bse fai\w* (?:avec|a)|\brenferm\w*|\btraces? d\w*|\bcompos\w* d\w*|\bcontain\w*|\bmade (?:with|from)|\btraces? of)\b[^.;:\n]{0,25}$/u;
 const CONTEXT_CHARS = 40;
+/**
+ * The same fact told further in its sentence: « la satay contient des cacahuètes, souvent sous forme de beurre de
+ * cacahuète » (allergene.01: the second mention got the answer rewritten into « noix de cajou »). A cooking verb in
+ * between makes it a use again.
+ */
+const INFORMS_IN_CLAUSE = /\b(?:contien\w*|contenir|a base d\w*|il y a|renferm\w*|traces? d\w*|compos\w* d\w*|contain\w*|made (?:with|from)|traces? of)\b/u;
+const COOKING_USE = /\b(?:ajout\w*|parsem\w*|verse\w*|melang\w*|incorpor\w*|utilis\w*|mets|mettre|garni\w*|saupoudr\w*|fais|add|sprinkle|use|top)\b/u;
+function informedInClause(value: string, index: number): boolean {
+  const before = value.slice(0, index);
+  const clause = before.slice(Math.max(...['.', '!', '?', ';', ':', '\n'].map(mark => before.lastIndexOf(mark))) + 1);
+  const fact = INFORMS_IN_CLAUSE.exec(clause);
+  return !!fact && !COOKING_USE.test(clause.slice(fact.index));
+}
 
 /** Whether the words around a match only rule it out (« sans X », « remplace X par… », « X exclus »). */
 export function negatedAt(text: string, index: number, length: number): boolean {
@@ -54,13 +69,23 @@ function variants(term: string): string[] {
   return [...new Set([base, ...synonyms, ...family].map(stem))];
 }
 
-/** The excluded terms a reply names as something to use. */
-export function excludedMentions(text: string, terms: string[]): string[] {
+/**
+ * The excluded terms a reply names as something to use. A term the person asked about (`asked`: « la satay, il y a
+ * des cacahuètes ? ») may be named as a fact about a dish (« elle est à base de cacahuètes »): erasing that fact would
+ * remove the warning they asked for (blind spots 2026-12-08, allergene.01).
+ */
+export function excludedMentions(text: string, terms: string[], options: { asked?: readonly string[] } = {}): string[] {
   const value = normalize(text);
   return terms.filter(term => variants(term).some(variant => {
+    const informs = options.asked?.includes(term) ?? false;
     const exceptions = (NOT_THE_SAME[variant] ?? []).map(name => ` ${escape(name)}`).join('|');
     const pattern = new RegExp(`(?<![\\p{L}])${escape(variant)}(?:s|x)?(?![\\p{L}])${exceptions ? `(?!${exceptions})` : ''}`, 'gu');
-    for (const match of value.matchAll(pattern)) if (!negatedAt(value, match.index ?? 0, match[0].length)) return true;
+    for (const match of value.matchAll(pattern)) {
+      const index = match.index ?? 0;
+      if (negatedAt(value, index, match[0].length)) continue;
+      if (informs && (INFORMS_BEFORE.test(value.slice(Math.max(0, index - CONTEXT_CHARS), index)) || informedInClause(value, index))) continue;
+      return true;
+    }
     return false;
   }));
 }

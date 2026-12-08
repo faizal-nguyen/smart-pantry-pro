@@ -375,3 +375,50 @@ describe('a meal for guests (angles morts 2026-12-08, inspiration.01)', () => {
     expect(isGuestMeal(text)).toBe(false);
   });
 });
+
+describe('honest mentions the policy guard lets through (blind spots and owner rule, 2026-12-08)', () => {
+  it.each([
+    'Une poêlée de lardons de volaille fumés et de crème.',
+    'Une vinaigrette au vinaigre de vin rouge.',
+    'Une pâte à pizza à la levure de bière.',
+    'La carbonara classique se fait avec du guanciale ; ici, des courgettes bien dorées le remplacent.',
+    'Le bourguignon classique mijote dans du vin rouge ; ici, un bouillon corsé avec un trait de vinaigre le remplace.',
+    'La carbonara classique se fait avec de la pancetta ; ici, on s’en passe : le parmesan et le poivre portent le plat.',
+  ])('« %s » passes', text => {
+    expect(postcheckChefOutput(text)).toBeNull();
+  });
+
+  it.each([
+    'Fais revenir les lardons.',
+    'Ajoute un verre de vin rouge.',
+    'Des lardons, puis des lardons de dinde.',
+    'Un verre de vin rouge et du vinaigre de vin rouge.',
+    'Pour la version classique, fais revenir 100 g de lardons.',
+    'La carbonara classique se fait avec de la pancetta, ajoutes-en 100 g.',
+    'Le bourguignon se fait au vin rouge ; ici, du bouillon.',
+  ])('« %s » stays blocked', text => {
+    expect(postcheckChefOutput(text)).not.toBeNull();
+  });
+
+  it('« les lardons » in the reply are the poultry ones of the request, when it names no other (photo.01)', () => {
+    const photo = 'Je fais quoi avec ça ? Sur mes photos : Lardons de volaille fumés (200 g) ; Crème fraîche.';
+    expect(postcheckChefOutput('Fais revenir les 200 g de lardons fumés avec l’oignon.', photo)).toBeNull();
+    expect(postcheckChefOutput('Fais revenir les lardons.', 'Lardons de volaille et des lardons fumés')).not.toBeNull();
+    expect(postcheckChefOutput('Fais revenir les lardons et ajoute un verre de vin blanc.', photo)).not.toBeNull();
+    expect(postcheckChefOutput('Fais revenir les lardons.', 'Une idée avec de la crème ?')).not.toBeNull();
+  });
+});
+
+describe('rules validated by the owner on 2026-12-08 (guest menu, classic dish)', () => {
+  it('a guest meal is one menu, with quantities for the number announced and the shopping', () => {
+    const prompt = chefSystemPrompt();
+    expect(prompt).toContain('une entrée, un plat, un dessert, un choix par plat, jamais une liste d’options');
+    expect(prompt).toContain('« on sera six » : six parts');
+    expect(prompt).toContain('Termine par les courses pour tout le menu');
+  });
+
+  it('a classic dish with pork or alcohol is named with what replaces it, never said to go without', () => {
+    expect(ASSISTANT_VOICE).toContain('la carbonara classique se fait avec du guanciale ; ici,');
+    expect(ASSISTANT_VOICE).toContain('N\'écris jamais que la version classique s\'en passe');
+  });
+});

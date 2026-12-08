@@ -43,4 +43,23 @@ describe('allergies and excluded ingredients are strict (angles morts 2026-12-08
     expect(exclusionRewriteInstruction(['arachides'])).toMatch(/sans arachides.*facultatif, à part/s);
     expect(exclusionFallback(['arachides'])).toContain('sans arachides');
   });
+
+  test('a dish the person asked about may be said to contain the term; a use stays caught (blind spots 2026-12-08)', () => {
+    const asked = { asked: ['cacahuètes'] };
+    expect(excludedMentions('Oui, la sauce satay est à base de cacahuètes : évite-la.', ['cacahuètes'], asked)).toEqual([]);
+    expect(excludedMentions('Le pesto peut contenir des traces de cacahuètes.', ['cacahuètes'], asked)).toEqual([]);
+    expect(excludedMentions('Oui, la sauce satay est à base de cacahuètes : évite-la.', ['cacahuètes'])).toEqual(['cacahuètes']);
+    expect(excludedMentions('Parsème de cacahuètes concassées.', ['cacahuètes'], asked)).toEqual(['cacahuètes']);
+    expect(excludedMentions('Oui, la sauce satay contient généralement des cacahuètes, souvent sous forme de beurre de cacahuète. Avec ton allergie, évite-la.', ['cacahuètes'], asked)).toEqual([]);
+    expect(excludedMentions('La satay contient des cacahuètes, et tu ajoutes du beurre de cacahuète à la fin.', ['cacahuètes'], asked)).toEqual(['cacahuètes']);
+    expect(excludedMentions('Le pad thaï contient des cacahuètes ; ici, parsème de cacahuètes.', ['cacahuètes'], asked)).toEqual(['cacahuètes']);
+  });
+
+  test.each([
+    'A pad thai without peanuts, with toasted sesame instead.',
+    'A peanut-free pad thai.',
+    'Skip the peanuts and use cashews... no, sesame.',
+  ])('« %s » only rules peanuts out, in English too', text => {
+    expect(excludedMentions(text, ['cacahuètes'])).toEqual([]);
+  });
 });

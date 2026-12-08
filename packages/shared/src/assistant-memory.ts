@@ -70,7 +70,7 @@ export function normalizeMemoryText(value: string): string {
     .replace(/[’']/g, ' ').replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 export function isSensitiveMemoryText(value: string): boolean {
-  return /\b(allerg\w*|intoleran\w*|diabet\w*|maladie|medicament\w*|traitement|enceinte|grossesse|diagnostic|asthme|hypertension|sante|poids)\b|sans (gluten|lactose)/.test(normalizeMemoryText(value));
+  return /\b(allerg\w*|intoleran\w*|diabet\w*|maladie|medicament\w*|traitement|enceinte|grossesse|diagnostic|asthme|hypertension|sante|(?:mon|ma|du|de|son) poids)\b|sans (gluten|lactose)/.test(normalizeMemoryText(value));
 }
 const profileFact = (content: string, field: z.infer<typeof MemoryProfileFieldSchema> | null,
   value: string[] | number | null, operation: 'add' | 'set' | null,
@@ -90,7 +90,10 @@ export function classifyMemoryFact(text: string, options: { explicit?: boolean; 
   const content = text.trim().slice(0, 2000);
   if (!content) return null;
   const n = normalizeMemoryText(content);
-  const explicit = options.explicit === true || /\b(souviens toi|rappelle toi|retiens|memorise|finalement|corrige)\b/.test(n);
+  const asked = options.explicit === true || /\b(souviens toi|rappelle toi|retiens|memorise)\b/.test(n);
+  // « Finalement » or « corrige » makes a durable preference active, never a note by itself: « Finalement on sera
+  // trois » is about this meal (blind spots 2026-12-08, finalement.01).
+  const explicit = asked || /\b(finalement|corrige)\b/.test(n);
   const source = explicit ? 'user_explicit' : 'assistant_inferred';
   const clean = content.replace(/^(?:souviens[-\s]?toi|rappelle[-\s]?toi|retiens|mémorise)\s*(?:que|de)?\s*/iu, '');
   const tail = (value: string) => value.replace(/[.!?;].*$/s, '').trim();
@@ -99,6 +102,9 @@ export function classifyMemoryFact(text: string, options: { explicit?: boolean; 
   // Retractions need a reviewed profile edit, never an opposite positive fact.
   if (/\b(?:pas|plus|jamais|non)\s+(?:\S+\s+)?(?:vegan\w*|vegetari\w*|halal|casher|kosher|allergique|intolerant\w*)\b/.test(n))
     return profileFact(content, null, null, null, source, isSensitiveMemoryText(content));
+  // A guest's allergy is for the meal she comes to, not the household profile (blind spots 2026-12-08, invite.01).
+  if (!asked && /\b(?:allergi\w*|intoleran\w*)\b/.test(n)
+    && /\b(?:je recois|on recoit|nous recevons|invitee?s?|convives?|(?:une|mon|des|mes|nos) (?:amie?s?|copines?|copains?)|collegues?|voisine?s?)\b/.test(n)) return null;
   const allergy = clean.match(/(?:allergique|allergie)\s+(?:à la|à l[’']|aux?|au|à|de|d[’'])\s*(.+)/iu);
   if (allergy && !/\b(pas allergique|ne suis pas)\b/.test(n))
     return tail(allergy[1]!).length <= 80 && !/\bet (?:je|j |aussi)\b/.test(normalizeMemoryText(allergy[1]!))
@@ -155,7 +161,7 @@ export function classifyMemoryFact(text: string, options: { explicit?: boolean; 
   if (goal) return profileFact(content, 'goals', [goal], 'add', source);
   if (options.kind === 'constraint' || options.kind === 'diet_goal')
     return profileFact(content, null, null, null, source, true);
-  if (!explicit && !options.kind && !/\b(prefere|habitude)\b/.test(n)) return null;
+  if (!asked && !options.kind && !/\b(prefere|habitude)\b/.test(n)) return null;
   const kind = options.kind ?? 'preference';
   return { destination: 'memory', kind, content: clean,
     payload: { type: 'note', subject: kind === 'response_style' ? 'response_style' : normalizeMemoryText(clean).slice(0, 200), value: clean },
