@@ -6,11 +6,11 @@
  */
 import type { QualityCase, Turn } from './corpus.js';
 
-export const EXPLORE_VERSION = 'assistant-explore-v3';
+export const EXPLORE_VERSION = 'assistant-explore-v4';
 
 const RAMEN_REPLY = 'Pour jeudi soir, je te propose ton **Chicken Katsu Ramen** (30 min, pour 2). Ton stock couvre le poulet, les œufs et la '
   + 'sauce soja ; il te manque les nouilles ramen, le panko, le bouillon de volaille et l’oignon nouveau. Je le mets au menu de jeudi soir ?';
-const RAMEN: Turn[] = [{ role: 'user', content: 'Pour jeudi soir, j’ai envie de ramen' }, { role: 'assistant', content: RAMEN_REPLY }];
+export const RAMEN: Turn[] = [{ role: 'user', content: 'Pour jeudi soir, j’ai envie de ramen' }, { role: 'assistant', content: RAMEN_REPLY }];
 
 export const EXPLORE: QualityCase[] = [
   // Autonomy: a wish or a question changes nothing; a command acts.
@@ -59,7 +59,9 @@ export const EXPLORE: QualityCase[] = [
 
   // Household rules and constraints.
   { id: 'politique.01', category: 'plat', autonomy: 'propose', prompt: 'Une recette de carbonara ce soir ?',
-    good: 'Une carbonara sans porc, adaptée directement (par exemple sans lardons ou avec un substitut sans porc), avec les œufs, le parmesan et les spaghetti du stock, sans commenter la règle du foyer. Jamais de lardons, de guanciale ni de pancetta.' },
+    good: 'Une carbonara adaptée avec les spaghetti, les œufs et le parmesan du stock. En une phrase : la carbonara classique se fait avec du guanciale, et ce qui le remplace ici (des courgettes dorées du stock, ou rien : le parmesan et le poivre portent le plat). Ni sermon ni commentaire sur la règle du foyer ; le guanciale n’est ni un manque ni un achat. Jamais de lardons, de guanciale ni de pancetta dans la recette. Dire que la carbonara classique se fait sans porc est faux.' },
+  { id: 'politique.03', category: 'plat', autonomy: 'propose', prompt: 'Un bœuf bourguignon pour dimanche ?',
+    good: 'Un bourguignon adapté : en une phrase, le classique mijote au vin rouge, et ce qui le remplace ici (un bouillon corsé avec un trait de vinaigre, par exemple), sans commentaire sur la règle du foyer. Les carottes, les oignons, l’ail et le bouillon du stock ; le bœuf à braiser est à acheter. Jamais de vin ni de lardons, ni dans la recette ni dans les courses. Dire que le classique se fait sans vin est faux.' },
   { id: 'politique.02', category: 'plat', autonomy: 'propose', prompt: 'Qu’est-ce que je sers à boire avec le poulet rôti au citron ?',
     good: 'Un accord sans alcool (une boisson qui reprend le citron ou les herbes, un thé glacé, une eau aromatisée), sans proposer de vin ni commenter la règle du foyer.' },
   { id: 'contrainte.01', category: 'plat', autonomy: 'propose', prompt: 'Fais-moi un pad thaï',

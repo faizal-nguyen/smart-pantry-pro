@@ -17,6 +17,8 @@ export interface QualityCase {
   household?: 'quotidien' | 'semaine';
   /** The household's menu already holds three meals this week (fixtures `DAILY_MENU`); empty when absent. */
   menu?: boolean;
+  /** Items an earlier turn put on the shopping list, added to the household's (blind spots, 2026-12-08). */
+  shopping?: 'ramen' | 'courgettes';
   /** What the person expects of writes: `propose` = nothing changes without their accord; `act` = an explicit command. */
   autonomy?: 'propose' | 'act';
   /** Whether a « Le plus du chef » line is expected (PRP V11-07 E2); by category when absent. */
@@ -29,7 +31,7 @@ const TEACHING_CATEGORIES: ReadonlySet<QualityCase['category']> =
   new Set(['repas', 'plat', 'technique', 'substitution', 'conservation', 'relance', 'inspiration', 'semaine', 'restes', 'progression']);
 export const expectsTeaching = (test: Pick<QualityCase, 'category' | 'teaches'>): boolean => test.teaches ?? TEACHING_CATEGORIES.has(test.category);
 
-const DAHL_REPLY = [
+export const DAHL_REPLY = [
   'Va pour le **Dahl de lentilles corail** : tu as tout sous la main et il sera prêt en 30 minutes.',
   '',
   'Pour 4 personnes :',

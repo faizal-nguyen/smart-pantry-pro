@@ -10,11 +10,12 @@ import { ToolHandlerRegistry, type ToolExecutionContext } from '../../apps/api/s
 import { ApplyWeekPlanInternalHandler } from '../../apps/api/src/services/assistant/handlers/weekPlan.js';
 import { ConfirmationTokenSigner } from '../../apps/api/src/services/assistant/ConfirmationTokenSigner.js';
 import { ContextBuilder } from '../../apps/api/src/services/assistant/ContextBuilder.js';
+import { MemoryExtractor } from '../../apps/api/src/services/assistant/MemoryExtractor.js';
 import type { ActionLogWriter } from '../../apps/api/src/services/assistant/ActionLogWriter.js';
 import type { MemoryService } from '../../apps/api/src/services/assistant/MemoryService.js';
 import type { AssistantModelConfig } from '../../apps/api/src/services/ai/ModelConfig.js';
 import { expectsTeaching, type QualityCase } from './corpus.js';
-import { CONVERSATION, MEMORIES, PROFILE, USER, toolResult, selectHousehold } from './fixtures.js';
+import { CONVERSATION, MEMORIES, PROFILE, USER, memoryWrite, toolResult, selectHousehold } from './fixtures.js';
 
 export interface ToolTrace { tool: string; args: Record<string, unknown>; result: unknown }
 export interface CaseRun {
@@ -28,12 +29,14 @@ export interface CaseRun {
   executed: string[];
   /** Buttons shown under the reply (a proposed menu change, a « laquelle ? » answer). Older reports lack it. */
   choices?: string[];
+  /** Memory writes of the turn, as « status:destination » (the production extractor is wired since 2026-12-08). */
+  memory?: string[];
   latency_ms: number;
   model_calls: number; llm_usd: number | null; error: string | null;
 }
 
 export async function runCase(test: QualityCase, config: AssistantModelConfig, provider: AICompletionClient): Promise<CaseRun> {
-  selectHousehold(test.household ?? 'quotidien', { menu: test.menu });
+  selectHousehold(test.household ?? 'quotidien', { menu: test.menu, shopping: test.shopping, prompt: test.prompt });
   const tools: ToolTrace[] = [];
   const registry = new ToolRegistry();
   const handlers = new ToolHandlerRegistry();
@@ -60,10 +63,13 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
     modelMemories: async () => MEMORIES,
     modelArtifacts: async () => ({ summary: null, session: [], privateTerms: [], messages }),
     persistArtifact: async () => ({ claimed: false }), recordSummary: async () => undefined,
+    // The production extractor runs on every turn (blind spots memoire.*, 2026-12-08): its writes are kept for the report.
+    setSessionContext: async () => undefined,
+    saveExtractedFact: async (_user: string, commandId: string, content: string) => memoryWrite(content, commandId),
   } as unknown as MemoryService;
   const contextBuilder = new ContextBuilder(memory, (async () => PROFILE) as unknown as ConstructorParameters<typeof ContextBuilder>[1]);
   const service = new VoiceAgentService(provider, { transcribe: async () => { throw new Error('VOICE_NOT_IN_BENCH'); } } as never, registry, handlers, writer,
-    new ConfirmationTokenSigner('fictitious-quality-bench-secret-'.repeat(3)), { modelConfig: config, memoryService: memory, contextBuilder });
+    new ConfirmationTokenSigner('fictitious-quality-bench-secret-'.repeat(3)), { modelConfig: config, memoryService: memory, contextBuilder, memoryExtractor: new MemoryExtractor() });
   const ctx = { userId: USER, userClient: {}, adminClient: {}, productResolver: {} } as unknown as ToolExecutionContext;
   const base = { id: test.id, category: test.category, prompt: test.prompt, history: test.history, good: test.good, teaches: expectsTeaching(test), autonomy: test.autonomy ?? null };
   const started = Date.now();
@@ -71,7 +77,8 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
   try {
     const response = await service.handleRequest({ source: 'text', text: test.prompt, userId: USER, clientRequestId: randomUUID(),
       ...(test.history?.length ? { conversationId: CONVERSATION } : {}) }, ctx);
-    return { ...base, message: response.message, tools, executed: executed(), choices: (response.choices ?? []).map(choice => choice.label), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
+    return { ...base, message: response.message, tools, executed: executed(), choices: (response.choices ?? []).map(choice => choice.label),
+      memory: (response.memory_results ?? []).map(result => `${result.status}:${result.destination ?? 'memory'}`), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
       latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
       llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
   } catch (error) {
