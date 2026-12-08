@@ -148,3 +148,19 @@ Restent :
 Les crédits de la clé OpenAI se sont épuisés pendant une première mesure finale ; elle a été écartée et refaite. Une option `--trace` du banc affiche chaque réponse du modèle avant les contrôles.
 
 Coût de cette série : environ 1,90 USD.
+
+## Les cinq défauts restants (8 décembre 2026, soir)
+
+Quatre agents en lecture seule ont diagnostiqué les cas restants ; trois corrections sont côté serveur, une passe par un outil et une règle validée, la cinquième est écartée par le propriétaire.
+
+| Cas | Correction | Avant | Après |
+| --- | --- | --- | --- |
+| « Mets le dahl au menu samedi, on sera six » (`portions.01`) | L'outil de mise au menu prend un nombre de parts ; le serveur le lit dans la phrase quand le modèle l'oublie. Le résultat donne les quantités pour ce nombre. Aucune migration : la base et l'écran Menus gèrent déjà les parts | 3244, 3235 | 4545, 5555 |
+| « Un gâteau cette semaine » (`semaine.03`) | Une recherche de dessert ne garde que les recettes du type demandé (gâteau, tarte, cake, biscuits, crêpes) ; la règle est partagée avec le banc | 2434, 2433 | 5444, 5544, 4434 |
+| « Annule ça » (`annule.01`) | Le retrait en attente nomme les articles lus | 4524 | 4534, 4534, 4544 |
+| « Non, plutôt 3 » (`corrige.01`) | Outil `set_shopping_item_quantity` (risque faible, annulable) ; règle validée : lire la liste, fixer la quantité, ne jamais retirer la ligne | 5555, 1223 | 5555 sur trois passes |
+| Plan de sept dîners jugé trop long (`semaine.02`) | Écarté : le propriétaire fait défiler sur son téléphone. Le corpus passe en `assistant-trous-v2`, où la longueur seule n'est pas un défaut | — | — |
+
+Contrôle : le ramen de la bibliothèque reste proposé seul (`auto.01` : 5555, 4545). La première mesure du gâteau (`fix7-trous-*`) est faussée : le banc simulait la recherche sans le filtre ; `fix7b-trous-*` la refait.
+
+Coût : environ 0,10 USD.

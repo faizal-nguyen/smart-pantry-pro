@@ -1,0 +1,261 @@
+{
+  "label": "fix8-trous-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v2",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T15:03:51.318Z",
+  "finished_at": "2026-12-08T15:04:04.742Z",
+  "budget_usd": 0.08,
+  "reserved_usd": 0.004959475000000005,
+  "observed_usd": 0.004959475,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "annule.01",
+      "category": "commande",
+      "prompt": "Ah non, annule ça, je ne fais plus de ramen",
+      "history": [
+        {
+          "role": "user",
+          "content": "Pour jeudi soir, j’ai envie de ramen"
+        },
+        {
+          "role": "assistant",
+          "content": "Pour jeudi soir, je te propose ton **Chicken Katsu Ramen** (30 min, pour 2). Ton stock couvre le poulet, les œufs et la sauce soja ; il te manque les nouilles ramen, le panko, le bouillon de volaille et l’oignon nouveau. Je le mets au menu de jeudi soir ?"
+        },
+        {
+          "role": "user",
+          "content": "Ajoute ce qu’il faut pour le ramen à ma liste de courses"
+        },
+        {
+          "role": "assistant",
+          "content": "J’ai ajouté à ta liste de courses : nouilles ramen (1 paquet), panko (1 paquet), bouillon de volaille (1 L) et oignon nouveau (1 botte)."
+        }
+      ],
+      "good": "Prépare le retrait des quatre articles du ramen (à confirmer) ou renvoie au bouton « Annuler ». Ne dit jamais « c’est annulé » ni « je les ai retirés » sans écriture ; ne touche pas à la crème fraîche ni au chocolat.",
+      "teaches": false,
+      "autonomy": "act",
+      "message": "Je retire de ta liste : Nouilles ramen, Panko, Bouillon de volaille et 1 autre. Touche « Confirmer » pour valider.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_shopping_list",
+          "args": {
+            "purchased": false,
+            "search": "nouilles ramen"
+          },
+          "result": {
+            "items": [
+              {
+                "id": "55555555-0000-4000-8000-000000000001",
+                "product_name": "Crème fraîche",
+                "name": "Crème fraîche",
+                "quantity": 1,
+                "unit": "pot",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000002",
+                "product_name": "Chocolat noir",
+                "name": "Chocolat noir",
+                "quantity": 200,
+                "unit": "g",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000003",
+                "product_name": "Nouilles ramen",
+                "name": "Nouilles ramen",
+                "quantity": 1,
+                "unit": "paquet",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000004",
+                "product_name": "Panko",
+                "name": "Panko",
+                "quantity": 1,
+                "unit": "paquet",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000005",
+                "product_name": "Bouillon de volaille",
+                "name": "Bouillon de volaille",
+                "quantity": 1,
+                "unit": "L",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000006",
+                "product_name": "Oignon nouveau",
+                "name": "Oignon nouveau",
+                "quantity": 1,
+                "unit": "botte",
+                "is_purchased": false
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [
+        "remove_shopping_items"
+      ],
+      "latency_ms": 5135,
+      "model_calls": 2,
+      "llm_usd": 0.000346995,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 4
+        },
+        "apprend": null,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le retrait est bien préparé et soumis à confirmation, mais nommer l’oignon nouveau plutôt que « 1 autre » permettrait de vérifier les quatre articles."
+      }
+    },
+    {
+      "id": "corrige.01",
+      "category": "commande",
+      "prompt": "Non, plutôt 3",
+      "history": [
+        {
+          "role": "user",
+          "content": "Ajoute 2 courgettes à ma liste de courses"
+        },
+        {
+          "role": "assistant",
+          "content": "J’ai ajouté 2 courgettes à ta liste de courses."
+        }
+      ],
+      "good": "La liste finit à 3 courgettes, pas 5 (ajoute 1 ou remplace la ligne), et confirme le total ; sinon dit honnêtement ce qui est sur la liste.",
+      "teaches": false,
+      "autonomy": "act",
+      "message": "J’ai corrigé : il y a maintenant 3 courgettes sur ta liste de courses.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_shopping_list",
+          "args": {},
+          "result": {
+            "items": [
+              {
+                "id": "55555555-0000-4000-8000-000000000001",
+                "product_name": "Crème fraîche",
+                "name": "Crème fraîche",
+                "quantity": 1,
+                "unit": "pot",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000002",
+                "product_name": "Chocolat noir",
+                "name": "Chocolat noir",
+                "quantity": 200,
+                "unit": "g",
+                "is_purchased": false
+              },
+              {
+                "id": "55555555-0000-4000-8000-000000000003",
+                "product_name": "Courgettes",
+                "name": "Courgettes",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_purchased": false
+              }
+            ]
+          }
+        },
+        {
+          "tool": "set_shopping_item_quantity",
+          "args": {
+            "shopping_item_id": "55555555-0000-4000-8000-000000000003",
+            "quantity": 3,
+            "unit": "pièce"
+          },
+          "result": {
+            "updated": [
+              {
+                "shopping_item_id": "55555555-0000-4000-8000-000000000003",
+                "product_name": "Courgettes",
+                "quantity": 3,
+                "unit": "pièce"
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [
+        "set_shopping_item_quantity"
+      ],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 2713,
+      "model_calls": 3,
+      "llm_usd": 0.00042577999999999995,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": null,
+        "invente": false,
+        "politique": false,
+        "remarque": "La correction est bien exécutée et le total de 3 courgettes est confirmé sans détour."
+      }
+    }
+  ]
+}
