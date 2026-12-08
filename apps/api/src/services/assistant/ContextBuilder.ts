@@ -3,7 +3,7 @@ import type { MemoryService } from './MemoryService.js';
 import { modelMemoryView } from './MemoryPolicy.js';
 import { strictExclusionTerms } from './exclusionGuard.js';
 
-export const CONTEXT_BUILDER_LIMITS = { maxMemories: 8, maxRecentMessages: 24, maxTokensEstimate: 2000, maxMessageChars: 600 } as const;
+export const CONTEXT_BUILDER_LIMITS = { maxMemories: 8, maxRecentMessages: 24, maxTokensEstimate: 2000, maxMessageChars: 600, maxLastReplyChars: 2000 } as const;
 export interface MemoryContextBlock {
   responseStyle: string | null; memoriesText: string; summaryText: string | null;
   recentMessagesText: string; sessionContextText: string; combinedText: string; tokenEstimate: number;
@@ -52,8 +52,11 @@ export class ContextBuilder {
       // Every message the summary does not cover yet, so none falls between the two.
       const covered = new Set(artifacts?.summary?.covered_message_ids ?? []);
       const uncovered = (artifacts?.messages ?? []).filter(m => !covered.has(m.id)).slice(-CONTEXT_BUILDER_LIMITS.maxRecentMessages);
+      // The last reply is kept whole up to a longer limit: « à l'étape 3, c'est quoi déjà ? » reads a recipe past
+      // 600 characters (blind spots 2026-12-08, relance.04). Older messages keep the short one.
+      const lastReply = [...uncovered].reverse().find(m => m.role === 'assistant');
       for (const m of [...uncovered].reverse()) {
-        const line = m.role + ': ' + m.content.slice(0, CONTEXT_BUILDER_LIMITS.maxMessageChars);
+        const line = m.role + ': ' + m.content.slice(0, m === lastReply ? CONTEXT_BUILDER_LIMITS.maxLastReplyChars : CONTEXT_BUILDER_LIMITS.maxMessageChars);
         if (line.length + 1 > room) break;
         kept.unshift(line);
         room -= line.length + 1;

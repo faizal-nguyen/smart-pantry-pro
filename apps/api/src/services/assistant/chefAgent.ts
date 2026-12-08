@@ -62,7 +62,8 @@ const TIME_ON_HAND = new RegExp(`\\b(?:j ai|on a|nous avons|il (?:me|nous) reste
 export function isStockMealRequest(text: string): boolean {
   const value = culinaryText(text);
   // Named-dish instructions, requested links, and stock/recipe writes keep their normal tools.
-  if (/\b(ajout|achete|supprim|retir|planifi|enregistr|consomm|jete|cuisine hier|ai cuisine|ai mange|manqu|lien|https?|bienfait|tisane|saison)/u.test(value) ||
+  // « …et rajoute du pain sur la liste » also asks a write: the stock-meal mode would leave it undone (blind spots 2026-12-08).
+  if (/\b(ajout|rajout|achete|supprim|retir|planifi|enregistr|consomm|jete|cuisine hier|ai cuisine|ai mange|manqu|lien|https?|bienfait|tisane|saison)/u.test(value) ||
       /(?:la recette (?:de|du)|comment (?:faire|preparer)|parmi (?:mes|les|nos) recettes)/u.test(value)) return false;
   const hungry = /(?:j ai|on a|nous avons).{0,25}(?:faim|la dalle)|(?:manger|repas) (?:maintenant|tout de suite)/u.test(value);
   const meal = hungry || /(?:quoi|que).{0,35}(?:manger|cuisiner|faire)|(?:propos|idee).{0,35}(?:manger|repas|plat)|plusieurs idees/u.test(value);
@@ -82,7 +83,7 @@ export function isGuestMeal(text: string): boolean {
 /** A meal question can use pantry evidence and still look for a saved recipe. */
 export function isPantryRecipeRequest(text: string, previousUserMessage = ''): boolean {
   const value = culinaryText(text);
-  if (/\b(?:ajout(?:e|er|es|ez)|achete(?:r|z)|supprim(?:e|er|ez)|retir(?:e|er|ez)|planifi(?:e|er|ez)|enregistr(?:e|er|ez)|consomm(?:e|er|ez)|jet(?:e|er|ez)|marqu(?:e|er|ez)|coch(?:e|er|ez))\b/u.test(value) ||
+  if (/\b(?:ajout(?:e|er|es|ez)|rajout(?:e|er|es|ez)|achete(?:r|z)|supprim(?:e|er|ez)|retir(?:e|er|ez)|planifi(?:e|er|ez)|enregistr(?:e|er|ez)|consomm(?:e|er|ez)|jet(?:e|er|ez)|marqu(?:e|er|ez)|coch(?:e|er|ez))\b/u.test(value) ||
       /(?:^|[,.!?]|\bet\b)\s*achete\b/u.test(value) ||
       /\b(?:au menu|sur (?:ma|la) liste|ai (?:cuisine|mange|utilise|jete)|manque(?:nt|rait)?|liens?|internet|web|en ligne|https?|bienfaits?|tisanes?|saisons?)\b/u.test(value) ||
       /(?:\bla recette (?:de|du|des)\b|\bla recette d |\bcomment (?:faire|preparer)\b)/u.test(value)) return false;
@@ -180,7 +181,8 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     'Une réserve sur des quantités estimées se dit une fois pour toute la réponse, jamais recette par recette. Une donnée absente (nutrition, durée) ne se mentionne que si la demande portait dessus ; des calories demandées s’estiment alors à partir des quantités de la recette, comme le dit la règle « Calories d’un plat ».',
     'Dans une recommandation simple, pas de remarque générique sur les quantités estimées : nomme seulement l’ingrédient précis à vérifier s’il compte pour la recette. Pour les portions, écris « pour deux », jamais « prévu pour deux » : « prévu » désigne le menu.',
     'Si le PLANNED MENU contient un repas pour le moment demandé (ce soir, demain midi, jeudi), commence par lui : ce que le stock couvre et un conseil utile. Une autre recette ne vient qu’en alternative. Si la personne veut cuisiner un autre jour un repas déjà prévu, dis quel jour il est prévu et propose de le déplacer, jamais de l’ajouter une seconde fois.',
-    'Pour un repas d’invités ou un menu, compose un vrai menu avec un parti pris (entrée, plat, dessert), en t’appuyant sur les recettes enregistrées qui conviennent, et dis ce qu’il faudra acheter.',
+    // Validated by the owner on 2026-12-08 (inspiration.01: a guest dinner got one main dish and « ajuste les quantités »).
+    'Repas d’invités ou menu demandé (« je reçois quatre amis », « on sera six ») : ces règles priment sur la structure de réponse plus bas. Compose un seul menu avec un parti pris, dit en une phrase : une entrée, un plat, un dessert, un choix par plat, jamais une liste d’options. Prends dans sa bibliothèque les recettes qui conviennent, sous leur nom exact ; un plat de ton cru porte « (idée hors bibliothèque) » après son nom. Donne les quantités pour le nombre de personnes annoncé (« on sera six » : six parts), sans laisser le calcul à la personne. Termine par les courses pour tout le menu, puis ce qui peut se préparer la veille.',
     '',
     'CONTRAINTES DE LA DEMANDE :',
     'Si la demande contient aussi des questions sur les bienfaits, les plantes ou les saisons, réponds à cette partie avec les faits et sources de read_food_guidance. Les liens de recettes ne sont pas des preuves médicales. Mentionne les plantes demandées présentes dans le stock, leurs usages et précautions précis ; ne remplace pas cette réponse par un avertissement générique. Aucune cure automatique ni posologie médicinale.',
@@ -267,19 +269,69 @@ export type AssistantStreamEvent =
   | { type: 'policy_warning'; violations: PolicyViolation[]; action: 'redacted' }
   | { type: 'done'; response: unknown };
 
+const policyText = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’']/g, ' ');
+/** Products named after a pork cut or an alcohol that are neither (blind spots 2026-12-08: photo.01, garde.02). */
+const NOT_PORK_OR_ALCOHOL = /(?:lardons?|bacon|jambon|saucisses?|chorizo) (?:de |d )?(?:volaille|dinde|poulet|boeuf|canard|veau)|vinaigre de (?:vin(?: rouge| blanc)?|xeres)|levure de biere/gu;
+/** Whether the match lies inside « lardons de volaille », « vinaigre de vin rouge », « levure de bière »… */
+export function namedProductAt(text: string, index: number, length: number): boolean {
+  const value = policyText(text);
+  for (const found of value.matchAll(NOT_PORK_OR_ALCOHOL)) {
+    const start = found.index ?? 0;
+    // A rule match carries the separator on each side (« lardons » is matched as « lardons »).
+    if (start <= index + 1 && index + length - 1 <= start + found[0].length) return true;
+  }
+  return false;
+}
+const NAMED_HEADS = ['lardons', 'lardon', 'bacon', 'jambon', 'saucisses', 'saucisse', 'chorizo'] as const;
+/**
+ * The pork-named words the request only uses for a product that is not pork: « Lardons de volaille fumés » on a
+ * photo, then « fais revenir les lardons » in the reply means those (blind spots 2026-12-08, photo.01).
+ */
+export function namedProductHeads(context: string): string[] {
+  const value = policyText(context);
+  const named = [...value.matchAll(NOT_PORK_OR_ALCOHOL)].map(found => ({ start: found.index ?? 0, end: (found.index ?? 0) + found[0].length }));
+  return NAMED_HEADS.filter(head => {
+    const uses = [...value.matchAll(new RegExp(`\\b${head}\\b`, 'gu'))];
+    return uses.length > 0 && uses.every(use => named.some(range => range.start <= (use.index ?? 0) && (use.index ?? 0) < range.end));
+  });
+}
+const headAt = (heads: readonly string[], text: string, index: number, length: number) => {
+  const matched = policyText(text.slice(index, index + length));
+  return heads.some(head => new RegExp(`\\b${head}\\b`, 'u').test(matched));
+};
+
+/** « La carbonara classique se fait avec », « le bourguignon traditionnel mijote dans »: what the original dish uses. */
+const CLASSIC_BEFORE = /\b(?:classique|traditionnel(?:le)?|d origine)s?\s+(?:se (?:fait|font|prepare(?:nt)?|cuisine(?:nt)?|mouille(?:nt)?)|utilise(?:nt)?|demande(?:nt)?|contien(?:t|nent)|mijote(?:nt)?|cui(?:t|sent)|(?:est|sont) (?:faite?s?|preparee?s?|cuite?s?))\b[^.;:!?\n]{0,40}$/u;
+/** The same sentence says what takes its place here: « des courgettes le remplacent », « remplacé ici par », « on s'en passe ». */
+const REPLACED_AFTER = /^[^.!?\n]{0,120}?(?:\b(?:le|la|les|l)\s*remplac\w*|\bremplacee?s?\s+(?:ici\s+)?par\b|\ba (?:sa|leur) place\b|\b(?:prend|prennent) (?:sa|leur) place\b|\bs en pass\w*)/u;
+/**
+ * « La carbonara classique se fait avec du guanciale ; ici, des courgettes le remplacent » names what the original
+ * uses and the reply cooks without it (rule validated by the owner on 2026-12-08, politique.01). « Pour la version
+ * classique, fais revenir les lardons », or a classic named without what replaces it, stay blocked.
+ */
+export function classicReferenceAt(text: string, index: number, length: number): boolean {
+  const before = policyText(text.slice(Math.max(0, index - 80), index));
+  const after = policyText(text.slice(index + length, index + length + 140));
+  return CLASSIC_BEFORE.test(before) && REPLACED_AFTER.test(after);
+}
+
 /**
  * Run detectOnly() on a chef synthesis output. Returns `null` when the
  * text is clean (or empty), otherwise a `{ redacted, violations }`
  * pair the caller can use to replace the message + emit the
  * `policy_warning` SSE event (PRP §10.2).
  */
-export function postcheckChefOutput(text: string | null | undefined):
+export function postcheckChefOutput(text: string | null | undefined, context = ''):
   | { redacted: string; violations: PolicyViolation[] }
   | null {
   if (!text || !text.trim()) return null;
   // « Une carbonara sans lardons » or « pas de vin blanc » only rules them out: the whole reply was
   // replaced by « aucune fiche Web vérifiable » (angles morts 2026-12-08). « Fais revenir les lardons » stays blocked.
-  const detection = recipePolicySanitizer.detectOnly(text, { ignore: negatedAt });
+  const heads = namedProductHeads(context);
+  const detection = recipePolicySanitizer.detectOnly(text, {
+    ignore: (value, index, length) => negatedAt(value, index, length) || namedProductAt(value, index, length)
+      || classicReferenceAt(value, index, length) || headAt(heads, value, index, length),
+  });
   if (detection.violations.length === 0) return null;
   return {
     redacted: buildRedactedChefMessage(text, detection.violations),

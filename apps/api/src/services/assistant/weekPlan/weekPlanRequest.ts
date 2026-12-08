@@ -28,6 +28,9 @@ const ASKS_FOR_MEALS = /\b(quelles? recettes?|quels? (repas|plats?|menus?)|qu'es
 const MEAL_WORDS = /\b(menus?|repas|recettes?|plats?|cuisiner|manger|semaine|quelque chose)\b/;
 const NOT_A_PLAN = /\b(ajoute|ajouter|mets|retire|enleve|supprime|remplace|j'ai (cuisine|fait|mange)|est prevu|ai-je prevu|j'ai prevu|se garde|se conserve)\b/;
 const WEEK = /\b(la|ma|cette|de la) semaine\b/;
+const NEXT_WEEK = /\bsemaine prochaine\b/;
+/** One dish or a course for the week (« un gâteau cette semaine », « des idées de desserts »): a recipe, not the dinners (blind spots 2026-12-08). */
+const ONE_DISH = /\b(gateaux?|desserts?|tartes?|biscuits?|cookies?|crepes?|brioches?|cakes?|muffins?|confitures?|gouters?|aperitifs?|apero|petit[- ]dejeuners?)\b/;
 const DAY_NAMES = new RegExp(`\\b(${WEEKDAYS.join('|')}|demain|ce soir|ce midi|aujourd'hui)\\b`, 'g');
 
 function mealsIn(named: string, rest: string): WeekPlanMealType[] {
@@ -55,7 +58,7 @@ function remainingDinners(today: string): WeekPlanSlot[] {
 /** The slots a message asks meals for, or null when it is not a request for a week plan. */
 export function parseWeekPlanRequest(text: string, today: string): WeekPlanRequest | null {
   const message = plain(text);
-  if (!ASKS_FOR_MEALS.test(message) || !MEAL_WORDS.test(message) || NOT_A_PLAN.test(message)) return null;
+  if (!ASKS_FOR_MEALS.test(message) || !MEAL_WORDS.test(message) || NOT_A_PLAN.test(message) || ONE_DISH.test(message)) return null;
   const named = [...message.matchAll(DAY_NAMES)];
   const slots = new Map<string, WeekPlanSlot>();
   named.forEach((match, index) => {
@@ -65,5 +68,8 @@ export function parseWeekPlanRequest(text: string, today: string): WeekPlanReque
   });
   const ordered = [...slots.values()].sort((a, b) => a.date.localeCompare(b.date) || MEAL_ORDER[a.meal_type] - MEAL_ORDER[b.meal_type]);
   if (ordered.length >= MIN_NAMED_SLOTS) return { slots: ordered };
-  return !named.length && WEEK.test(message) ? { slots: remainingDinners(today) } : null;
+  if (named.length) return null;
+  // « La semaine prochaine » is the seven dinners from next Monday, not the evenings left in this one.
+  if (NEXT_WEEK.test(message)) return { slots: Array.from({ length: DAYS_IN_WEEK }, (_, index) => ({ date: dayAt(weekStartOf(today), DAYS_IN_WEEK + index), meal_type: 'dinner' as const })) };
+  return WEEK.test(message) ? { slots: remainingDinners(today) } : null;
 }

@@ -46,6 +46,15 @@ describe('the latest exchanges are never the ones cut (audit 2026-11-04)',()=>{
     expect(block.combinedText.length).toBeLessThanOrEqual(CONTEXT_BUILDER_LIMITS.maxTokensEstimate*4);
     expect(block.combinedText.indexOf('Échanges autorisés')).toBeGreaterThan(block.combinedText.indexOf('Souvenirs confirmés'));
   });
+  test('the last reply is kept up to 2000 characters, older ones up to 600 (blind spots 2026-12-08, relance.04)',async()=>{
+    const {service,builder}=stub();
+    const recipe='Étape 1. '+'a'.repeat(700)+' 3. Sale seulement à la fin.';
+    service.modelArtifacts.mockResolvedValueOnce({ messages:[message({ id:'old',role:'assistant',content:'Ancienne '+'b'.repeat(700)+' FIN_ANCIENNE' }),
+      message({ id:'q',role:'user',content:'Et ce soir ?' }),message({ id:'last',role:'assistant',content:recipe })],summary:null,session:[],privateTerms:[] });
+    const block=await builder.build(USER,CONV);
+    expect(block.combinedText).toContain('3. Sale seulement à la fin.');
+    expect(block.combinedText).not.toContain('FIN_ANCIENNE');
+  });
   test('messages the summary covers are not repeated, the others are all there',async()=>{
     const {service,builder}=stub();
     service.modelArtifacts.mockResolvedValueOnce({ messages:Array.from({length:14},(_,i)=>message({ id:'m'+i,content:'Échange '+i })),

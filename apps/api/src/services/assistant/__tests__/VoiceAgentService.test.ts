@@ -1069,6 +1069,16 @@ describe('V10-03C provider and write boundaries',()=>{
     finish(memoryReceipt({status:'verification_required'}));const result=await pending;
     expect(result.memory_results?.[0].status).toBe('verification_required');expect(result.message).not.toContain('Bien retenu');expect(result.message).toMatch(/vérifi/i);
   });
+  it('a cooking question the extractor also reads keeps its answer, with the memory notice after it (blind spots 2026-12-08)',async()=>{
+    const p=memoryPolicy({userId:USER,saveHistory:false});
+    const memory={readPolicySafe:async()=>p,saveExtractedFact:jest.fn(async()=>memoryReceipt({status:'awaiting_confirmation',destination:'profile'}))};
+    const ai={complete:jest.fn(async(req:AICompletionRequest)=>({content:'15 à 20 minutes à 200 °C, en secouant le panier à mi-cuisson.',model:req.model,usage:{prompt_tokens:10,completion_tokens:10}}))};
+    const context={build:async()=>({policy:p,combinedText:''})} as unknown as ContextBuilder;
+    const result=await serviceFor(memory,ai,context).handleRequest({...input,text:'J’ai un air fryer, je mets les frites surgelées combien de temps ?'},makeCtx());
+    expect(memory.saveExtractedFact).toHaveBeenCalledTimes(1);
+    expect(result.message.startsWith('15 à 20 minutes à 200 °C')).toBe(true);
+    expect(result.message).toContain('Proposition enregistrée');
+  });
   it('revocation before dispatch removes old stored context but keeps the voluntary current question',async()=>{
     const old=memoryPolicy({userId:USER,saveHistory:false});let current=old;
     const memory={readPolicySafe:async()=>current};
@@ -1205,6 +1215,13 @@ describe('no change is announced without a write',()=>{
     const result=await run('read_inventory',{execute:jest.fn(async()=>({result:{items:[]}}))},"J'ai ajouté deux kilos de pommes de terre à votre stock.");
     expect(result.message).not.toMatch(/ajouté/);
     expect(result.message).toMatch(/rien modifié/);
+  });
+  it('keeps the answer and drops only the claim when a real answer is left (blind spots 2026-12-08, multi.01)',async()=>{
+    const recipe='Fais un poulet aux épinards : fais dorer 300 g de poulet avec un oignon, ajoute 200 g d’épinards et sers avec 150 g de riz cuit. Compte 20 minutes en tout.';
+    const result=await run('read_inventory',{execute:jest.fn(async()=>({result:{items:[]}}))},`${recipe}\n\nJ’ai ajouté du pain à ta liste de courses.`);
+    expect(result.message).toContain(recipe);
+    expect(result.message).not.toMatch(/ajouté du pain/);
+    expect(result.message).toMatch(/rien modifié pour l’instant/);
   });
   it('keeps the claim when a write actually ran',async()=>{
     const add={execute:jest.fn(async()=>({result:{added:[{inventory_id:'i1',product_id:'p1',product_name:'pomme de terre',quantity:2}],ambiguous:[]},reversibleAction:null}))};

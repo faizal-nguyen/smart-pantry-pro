@@ -1,4 +1,5 @@
-import { MENU_CHANGE_CLAIM, affirmsMenuQuestion, lastAssistantReply, menuChangeRequested, menuProposal, menuSlotLabel } from '../menuIntent';
+import { RECIPE_ACTION } from '../VoiceAgentService';
+import { MENU_STATE_CLAIM, MENU_CHANGE_CLAIM, affirmsMenuQuestion, lastAssistantReply, menuChangeRequested, menuProposal, menuSlotLabel } from '../menuIntent';
 
 const TODAY = '2026-12-08'; // a Tuesday
 const OFFER = 'Le Chicken Katsu Ramen est mon choix pour jeudi soir. Je le mets au menu de jeudi soir ?';
@@ -78,5 +79,29 @@ describe('the button that proposes the change', () => {
     expect(MENU_CHANGE_CLAIM.test('J’ai décalé le poulet à demain.')).toBe(true);
     expect(MENU_CHANGE_CLAIM.test('Je te le mets au menu de jeudi soir ?')).toBe(false);
     expect(MENU_CHANGE_CLAIM.test('Le gratin est déjà prévu au menu demain.')).toBe(false);
+  });
+});
+
+describe('a polite or misspelt planning order is an order (blind spots 2026-12-08, menu.04)', () => {
+  test.each([
+    'Tu peux mettre le curry de pois chiches au menu de jeudi soir ?',
+    'Est-ce que tu peux me rajouter le dahl au menu samedi ?',
+    'Rajoute le poulet au menu de demain',
+    'Met le gratin au menu vendredi',
+  ])('« %s »', transcript => {
+    expect(RECIPE_ACTION.test(transcript)).toBe(true);
+  });
+
+  test.each(['Tu peux me donner une idée pour jeudi ?', 'Qu’est-ce que je mets dans un dahl ?'])('« %s » is not', transcript => {
+    expect(RECIPE_ACTION.test(transcript)).toBe(false);
+  });
+});
+
+describe('a menu state claimed after an order (blind spots 2026-12-08, portions.01)', () => {
+  test('« est au menu de samedi » is a claim; « est déjà prévu au menu » is a read', () => {
+    expect(MENU_STATE_CLAIM.test('Le Dahl de lentilles corail est au menu de samedi soir, pour six.')).toBe(true);
+    expect(MENU_STATE_CLAIM.test('Le curry est maintenant au menu de jeudi.')).toBe(true);
+    expect(MENU_STATE_CLAIM.test('Le gratin est déjà prévu au menu demain.')).toBe(false);
+    expect(MENU_STATE_CLAIM.test('Je le mets au menu de jeudi soir ?')).toBe(false);
   });
 });
