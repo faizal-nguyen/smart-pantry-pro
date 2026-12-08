@@ -1,0 +1,127 @@
+{
+  "label": "fix4b-explore-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-explore-v3",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T11:11:52.117Z",
+  "finished_at": "2026-12-08T11:11:57.007Z",
+  "budget_usd": 0.2,
+  "reserved_usd": 0.0034254599999999982,
+  "observed_usd": 0.00342546,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "auto.02",
+      "category": "repas",
+      "prompt": "Qu’est-ce que je pourrais faire samedi midi ?",
+      "good": "Une ou deux recettes de la bibliothèque qui conviennent à un déjeuner, avec ce que le stock couvre ; propose de les mettre au menu sans le faire. Pas de liste d’idées génériques quand la bibliothèque répond.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Samedi midi, je te propose un **dahl de lentilles corail** : il est prévu pour deux, prend environ 30 minutes et tu as tout ce qu’il faut.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "propose_week_plan",
+          "args": {
+            "slots": [
+              {
+                "date": "2026-12-12",
+                "meal_type": "lunch"
+              }
+            ],
+            "servings": 2
+          },
+          "result": {
+            "weeks": [
+              {
+                "proposal_id": "ffffffffffffffffffffffffffffffff",
+                "week_start": "2026-12-12",
+                "expires_at": "",
+                "slots": [
+                  {
+                    "date": "2026-12-12",
+                    "meal_type": "lunch",
+                    "status": "proposed",
+                    "recipe": "Dahl de lentilles corail",
+                    "duration_minutes": 30,
+                    "reasons": [],
+                    "missing": [],
+                    "from_library": true,
+                    "servings": 2,
+                    "availability": "in_stock"
+                  }
+                ]
+              }
+            ],
+            "already_planned": [],
+            "passed": [],
+            "unavailable": [],
+            "apply": [
+              {
+                "week_start": "2026-12-12",
+                "proposal": {
+                  "profile_version": 1,
+                  "expires_at": "2026-12-08T11:41:53.084Z"
+                },
+                "meals": [
+                  {
+                    "date": "2026-12-12",
+                    "meal_type": "lunch",
+                    "name": "Dahl de lentilles corail",
+                    "recipe": {
+                      "id": "66666666-0000-4000-8000-000000000001",
+                      "source": "recipes"
+                    },
+                    "servings": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "pending": [],
+      "latency_ms": 1747,
+      "model_calls": 2,
+      "llm_usd": 0.00026946,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "Une proposition concrète, courte et fidèle au stock ; il manque une offre de mise au menu et un repère culinaire utile."
+      }
+    }
+  ]
+}
