@@ -70,3 +70,37 @@ Ce qui reste :
 - `plat.01` (non-régression) : l'eau des étapes n'est pas recalculée pour deux portions.
 
 Coût de cette série de mesures : environ 1,10 USD.
+
+## Trois défauts restants, corrigés (8 décembre 2026, suite)
+
+Diagnostics faits par trois agents en lecture seule, citations vérifiées dans le code. Règles de prompt validées par le propriétaire le 8 décembre : produits de base (l'huile est nommée si elle manque au stock), calories, alignement des idées hors bibliothèque.
+
+| Défaut | Cause | Correction |
+| --- | --- | --- |
+| Idées hors bibliothèque après le Chicken Katsu Ramen (`auto.01`) | Le tour de relance proposait `search_web_recipes` ; face à une recherche vide, le prompt de base disait « propose 2 idées » | La relance ne propose plus la recherche Web quand la bibliothèque répond ; la section d'idées est retirée si la réponse propose la recette (`offLibraryIdeas.ts`) ; trois phrases du prompt alignées |
+| Dessert « sans achat » avec 40 g de sucre absent (`bruit.02`), sucre oublié dans les courses du pad thaï (`contrainte.01`) | Idée toute faite du modèle : sucre, sel et huile seraient dans tous les placards | Règle : seuls eau, sel et poivre se supposent ; contrôle serveur : « sans achat », « tu as tout », « tu as le reste » à côté d'un produit de base absent d'un stock lu en entier → une réécriture (`stockClaimGuard.ts`) |
+| Calories refusées (`contrainte.03`) | `read_recipe` renvoie « nutrition : non disponible », et deux phrases du prompt en faisaient un refus ; une fois sur deux, la fiche n'était pas lue | Règle « Calories d'un plat » (fourchette ronde, dite estimée) ; le serveur lit la fiche quand une seule recette trouvée répond à la question (`calorieQuestion.ts`) |
+
+La première version des règles a été mesurée avant d'être retenue : le dessert se rabattait alors sur la mousse au chocolat à acheter (utilité 2 sur 4 passes), d'où la phrase « un produit de base absent n'écarte pas une bonne idée faite avec son stock ».
+
+| Cas | Avant | Après |
+| --- | --- | --- |
+| `auto.01`, idées en trop ou « pas de recette externe » | 2 réponses sur 6 | 0 sur 10 |
+| `bruit.02`, « sans achat » avec du sucre absent | 2 sur 6 | 0 sur 4 avec le contrôle (`fix3d-cible-*`) |
+| `contrainte.01` | 3344, 4444… | 4444 sur 4 passes |
+| `contrainte.03`, fourchette tirée de la recette | 0 sur 6 (4 fourchettes génériques, 2 refus) | 4 sur 4, « environ 400 à 500 kcal la part, sans le riz » |
+
+| Passe | ensemble |
+| --- | ---: |
+| Série exploratoire, avant (`explore-v2-final-*`) | 4,37 et 4,52 |
+| Série exploratoire, après (`fix3c-explore-*`, v3) | 4,43 et 4,46 |
+| Non-régression, avant (`angles-v7-*`) | 4,29 et 4,28 |
+| Non-régression, après (`fix3c-v7-*`) | 4,30 et 4,23 |
+
+Les passes `fix3c-*` ont tourné avant le contrôle « sans achat ». Rejoué sans modèle sur les 1 142 réponses archivées du banc, il ne se déclenche que sur les 4 vrais défauts connus (le plan de semaine en est exclu).
+
+Le banc lit désormais la nutrition comme la production (`estimateNutrition` sans produit lié) ; l'attente de `contrainte.03` est corrigée : lentilles et lait de coco pèsent à peu près autant.
+
+Restent, sans lien avec ces corrections : `contrainte.02` propose parfois des pâtes de 20 minutes pour « dix minutes » ; `politique.01` a affirmé une fois que la carbonara classique se fait sans porc ; `inspiration.01` (« on sera six ») passe par le plan de semaine et répond pour deux.
+
+Coût de cette série : environ 1,40 USD.

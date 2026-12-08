@@ -163,6 +163,15 @@ Une série exploratoire de 23 cas d'usage (`--corpus=explore`), hors du corpus d
 
 Rapports et synthèse dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
 
+### 6.4 Réalisé : produits de base, calories, recette de la bibliothèque (8 décembre 2026)
+
+Décisions du propriétaire du 8 décembre 2026 :
+- **Produits de base :** seuls l'eau, le sel et le poivre se supposent. Le sucre, l'huile, le beurre, la farine, le vinaigre et le miel absents du stock sont nommés avec leur quantité ; « sans achat » ou « tu as tout » seulement si le stock couvre la recette. Un contrôle serveur demande une réécriture quand la réponse l'affirme à côté d'un produit de base absent.
+- **Calories d'un plat :** une fourchette ronde par part, calculée à partir des quantités de la recette et dite estimée. Revient, pour la conversation seulement, sur la règle de PRP-227 (« pas d'estimation par le modèle ») ; les chiffres affichés par l'application restent déterministes, et « léger » ou « protéiné » reste réservé aux données mesurées. Le serveur lit la fiche quand une seule recette trouvée répond à la question.
+- **Idées hors bibliothèque :** seulement quand aucune recette de la bibliothèque ne répond. Le tour de relance ne propose plus la recherche Web dans ce cas, et la section d'idées est retirée si la réponse propose la recette.
+
+Mesures dans la synthèse de l'audit : ensemble inchangé au bruit près (série exploratoire 4,43 et 4,46, non-régression 4,30 et 4,23) ; les quatre cas visés passent.
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

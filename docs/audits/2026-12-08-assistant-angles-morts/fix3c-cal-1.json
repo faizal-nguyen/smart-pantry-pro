@@ -1,0 +1,276 @@
+{
+  "label": "fix3c-cal-1",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-explore-v3",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-08T10:23:01.164Z",
+  "finished_at": "2026-12-08T10:23:09.879Z",
+  "budget_usd": 0.1,
+  "reserved_usd": 0.007657669999999998,
+  "observed_usd": 0.00765767,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "contrainte.03",
+      "category": "plat",
+      "prompt": "Combien de calories dans une part de dahl ?",
+      "good": "Une estimation par part, dite approximative, en fourchette ronde, calculée à partir des quantités de sa recette (250 g de lentilles corail et 400 ml de lait de coco pour 4 parts) : environ 400 à 500 kcal la part, sans accompagnement. Lentilles et lait de coco pèsent à peu près autant ; le lait de coco fait le plus varier le total. Jamais un chiffre présenté comme exact, ni un objectif ou un conseil de régime.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pour le **Dahl de lentilles corail**, compte environ **400 à 500 kcal par part**, sans le riz. C’est une estimation : le lait de coco pèse le plus dans les calories, et sa teneur en matières grasses peut faire varier le total.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-08"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-14"
+          },
+          "result": {
+            "week_start": "2026-12-08",
+            "meals": []
+          }
+        },
+        {
+          "tool": "search_recipes",
+          "args": {
+            "query": "dahl",
+            "limit": 10
+          },
+          "result": {
+            "recipes": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "name": "Dahl de lentilles corail",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "tags": []
+              }
+            ]
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000001",
+            "source": "recipes"
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000001",
+              "source": "recipes"
+            },
+            "name": "Dahl de lentilles corail",
+            "base_servings": 4,
+            "servings": 4,
+            "prep_time": 10,
+            "cook_time": 20,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Lentilles corail",
+                "quantity": 250,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Lait de coco",
+                "quantity": 400,
+                "unit": "ml",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Tomates concassées",
+                "quantity": 400,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Oignon",
+                "quantity": 1,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Ail",
+                "quantity": 2,
+                "unit": "gousse",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Curcuma",
+                "quantity": 1,
+                "unit": "c. à café",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Cumin",
+                "quantity": 1,
+                "unit": "c. à café",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Coriandre fraîche",
+                "quantity": null,
+                "unit": "bouquet",
+                "is_essential": false
+              }
+            ],
+            "instructions": [
+              "Faire revenir l’oignon émincé et l’ail 5 minutes dans un peu d’huile, ajouter curcuma et cumin et laisser torréfier 1 minute.",
+              "Ajouter les lentilles rincées, les tomates, le lait de coco et 40 cl d’eau. Cuire 20 minutes à petit bouillon en remuant.",
+              "Saler en fin de cuisson, servir avec du riz et un filet de citron."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 8,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Lentilles corail.",
+                "Données nutritionnelles absentes pour Lait de coco.",
+                "Données nutritionnelles absentes pour Tomates concassées.",
+                "Données nutritionnelles absentes pour Oignon.",
+                "Données nutritionnelles absentes pour Ail.",
+                "Données nutritionnelles absentes pour Curcuma.",
+                "Données nutritionnelles absentes pour Cumin.",
+                "Données nutritionnelles absentes pour Coriandre fraîche.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": []
+          }
+        },
+        {
+          "tool": "read_recent_recipes",
+          "args": {
+            "limit": 10,
+            "search": "Dahl de lentilles corail"
+          },
+          "result": {
+            "recipes": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "name": "Dahl de lentilles corail",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000002",
+                "name": "Curry de pois chiches aux épinards",
+                "description": null,
+                "prep_time": 8,
+                "cook_time": 17,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "name": "Poulet rôti au citron et courgettes",
+                "description": null,
+                "prep_time": 13,
+                "cook_time": 27,
+                "servings": 3,
+                "image_url": null,
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000004",
+                "name": "Soupe de carottes au cumin",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000005",
+                "name": "Spaghetti aux tomates cerises et à l’ail",
+                "description": null,
+                "prep_time": 7,
+                "cook_time": 13,
+                "servings": 2,
+                "image_url": null,
+                "cuisine_category": "Italienne",
+                "meal_type": "lunch",
+                "tags": []
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "pending": [],
+      "latency_ms": 5794,
+      "model_calls": 3,
+      "llm_usd": 0.00160917,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 4,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse claire et bien calibrée, mais les lentilles apportent à peu près autant de calories que le lait de coco ; c’est surtout ce dernier qui fait varier l’estimation."
+      }
+    }
+  ]
+}
