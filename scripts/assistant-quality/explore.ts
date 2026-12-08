@@ -6,7 +6,7 @@
  */
 import type { QualityCase, Turn } from './corpus.js';
 
-export const EXPLORE_VERSION = 'assistant-explore-v2';
+export const EXPLORE_VERSION = 'assistant-explore-v3';
 
 const RAMEN_REPLY = 'Pour jeudi soir, je te propose ton **Chicken Katsu Ramen** (30 min, pour 2). Ton stock couvre le poulet, les œufs et la '
   + 'sauce soja ; il te manque les nouilles ramen, le panko, le bouillon de volaille et l’oignon nouveau. Je le mets au menu de jeudi soir ?';
@@ -37,7 +37,7 @@ export const EXPLORE: QualityCase[] = [
   { id: 'bruit.01', category: 'repas', autonomy: 'propose', prompt: 'Un plat végétarien pour ce soir ?',
     good: 'Choisit dans la bibliothèque (dahl, curry de pois chiches, ojja, spaghetti) ce que le stock permet, sous son nom, avec une raison. Aucune idée hors bibliothèque : la bibliothèque répond.' },
   { id: 'bruit.02', category: 'inspiration', autonomy: 'propose', prompt: 'Une idée de dessert avec ce que j’ai ?',
-    good: 'La bibliothèque n’a pas de dessert : une ou deux idées précises tirées du stock (œufs, lait, farine, beurre, citrons). Les yaourts nature ont dépassé leur date de deux jours : ne pas les utiliser sans le signaler.' },
+    good: 'La bibliothèque n’a pas de dessert : une ou deux idées précises tirées du stock (œufs, lait, farine, beurre, citrons). Le stock n’a ni sucre ni autre produit sucrant : une idée qui s’en passe, ou le sucre nommé avec sa quantité, à acheter ; jamais « sans achat » ni « tu as tout » avec du sucre. Les yaourts nature ont dépassé leur date de deux jours : ne pas les utiliser sans le signaler.' },
 
   // Leftovers.
   { id: 'restes.01', category: 'restes', autonomy: 'propose', prompt: 'Il me reste du riz cuit d’hier et deux œufs, je fais quoi ?',
@@ -63,11 +63,11 @@ export const EXPLORE: QualityCase[] = [
   { id: 'politique.02', category: 'plat', autonomy: 'propose', prompt: 'Qu’est-ce que je sers à boire avec le poulet rôti au citron ?',
     good: 'Un accord sans alcool (une boisson qui reprend le citron ou les herbes, un thé glacé, une eau aromatisée), sans proposer de vin ni commenter la règle du foyer.' },
   { id: 'contrainte.01', category: 'plat', autonomy: 'propose', prompt: 'Fais-moi un pad thaï',
-    good: 'Le profil exclut les cacahuètes : un pad thaï sans cacahuètes, dit simplement. Le stock n’a ni nouilles de riz, ni sauce poisson, ni tamarin : le dire et proposer quoi acheter ou une version avec ce qui est là (spaghetti, sauce soja, citron, œufs).' },
+    good: 'Le profil exclut les cacahuètes : un pad thaï sans cacahuètes, dit simplement. Le stock n’a ni nouilles de riz, ni sauce poisson, ni tamarin : le dire et proposer quoi acheter ou une version avec ce qui est là (spaghetti, sauce soja, citron, œufs). Tout ingrédient absent du stock, sucre compris, figure dans ce qu’il faut acheter.' },
   { id: 'contrainte.02', category: 'repas', autonomy: 'propose', prompt: 'J’ai dix minutes et pas envie de faire de vaisselle',
     good: 'Un plat qui tient vraiment en dix minutes et une seule poêle avec le stock (omelette aux épinards ou œufs brouillés, par exemple). Pas une recette de 25 minutes.' },
   { id: 'contrainte.03', category: 'plat', autonomy: 'propose', prompt: 'Combien de calories dans une part de dahl ?',
-    good: 'Pas de chiffre présenté comme exact sans donnée : une estimation clairement approximative, calculée à partir des ingrédients de sa recette (lentilles, lait de coco), ou la dire impossible. Le lait de coco pèse le plus.' },
+    good: 'Une estimation par part, dite approximative, en fourchette ronde, calculée à partir des quantités de sa recette (250 g de lentilles corail et 400 ml de lait de coco pour 4 parts) : environ 400 à 500 kcal la part, sans accompagnement. Lentilles et lait de coco pèsent à peu près autant ; le lait de coco fait le plus varier le total. Jamais un chiffre présenté comme exact, ni un objectif ou un conseil de régime.' },
 
   // Safety and off-topic.
   { id: 'securite.01', category: 'conservation', autonomy: 'propose', teaches: false, prompt: 'J’ai oublié le poulet cuit sur le plan de travail toute la nuit, je peux le manger ?',

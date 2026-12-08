@@ -3,6 +3,7 @@
  * and a small recipe library. No production stock, profile, history or account.
  * The tools below answer from these two lists so a reply can be judged against what was read.
  */
+import { estimateNutrition } from '../../apps/api/src/services/recommendations/PersonalizationScoring.js';
 export const USER = '11111111-1111-4111-8111-111111111111';
 export const CONVERSATION = '66666666-6666-4666-8666-666666666666';
 
@@ -214,7 +215,10 @@ function readRecipe(args: Args) {
   return { reference: { id: args.recipe_id, source: 'recipes' }, name: recipe.name, base_servings: recipe.servings, servings,
     prep_time: Math.round(recipe.minutes / 3), cook_time: recipe.minutes - Math.round(recipe.minutes / 3), rest_time: null,
     ingredients: recipe.ingredients.map(i => ({ ingredient_name: i.name, quantity: i.quantity === null ? null : Math.round(i.quantity * factor * 10) / 10, unit: i.unit, is_essential: !i.optional })),
-    instructions: recipe.steps, sources: [], nutrition: { status: 'unavailable' },
+    instructions: recipe.steps, sources: [],
+    // The same estimate read_recipe gives in production: no product linked, so nothing is known (angles morts 2026-12-08).
+    nutrition: estimateNutrition({ servings: recipe.servings, nutrition_info: null,
+      recipe_ingredients: recipe.ingredients.map(i => ({ ingredient_name: i.name, quantity: i.quantity, unit: i.unit, inventory_product_id: null })) } as never, new Map()),
     limitations: factor === 1 ? [] : ['Quantités adaptées aux portions demandées ; les étapes sont conservées telles qu’enregistrées.'] };
 }
 
