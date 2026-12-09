@@ -29,8 +29,8 @@ export function useRecipeLifecycle(){
   const value=useContext(RecipeLifecycleContext);if(!value)throw new Error('RecipeLifecycleProvider requis');return value;
 }
 /** Only cards actually visible for a second count. Hidden rails and preloaded pages do not. */
-export function useRecipeExposure(owner:string|undefined,recipe:RecipeLifecycleCommand['recipe'],action:'shown'|'viewed'='shown',enabled=true){
-  const element=useRef<HTMLLIElement>(null);
+export function useRecipeExposure<T extends HTMLElement=HTMLLIElement>(owner:string|undefined,recipe:RecipeLifecycleCommand['recipe'],action:'shown'|'viewed'='shown',enabled=true){
+  const element=useRef<T>(null);
   const {id,source}=recipe;
   useEffect(()=>{
     if(!enabled||!owner)return;

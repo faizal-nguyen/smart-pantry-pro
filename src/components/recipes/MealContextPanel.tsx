@@ -3,16 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Stepper } from '@/components/ui/stepper';
-import { defaultMealContext, type MealContext } from '@/lib/mealContext';
+import { defaultMealContext, describeMeal, type MealContext, type MealDefaults } from '@/lib/mealContext';
 
-export interface MealDefaults { minutes?: number | null; servings?: number | null }
-
-/** What the ideas are chosen for (`details`, blank fields taking the profile), and with the meal (`summary`). */
-function describeMeal(value: MealContext, defaults?: MealDefaults) {
-  const minutes=value.minutes || defaults?.minutes,servings=value.servings || defaults?.servings;
-  const details = [minutes ? `${minutes} min` : null, servings ? `${servings} ${Number(servings)===1 ? 'personne' : 'personnes'}` : null, value.query || null, value.craving === 'warm' ? 'Chaud' : value.craving === 'fresh' ? 'Frais' : value.craving === 'comfort' ? 'Réconfortant' : null].filter((item): item is string => Boolean(item));
-  return { details, summary:[value.occasion === 'lunch' ? 'Ce midi' : value.occasion === 'snack' ? 'Collation' : 'Ce soir', ...details].join(' · ') };
-}
+export type { MealDefaults } from '@/lib/mealContext';
 
 /**
  * The line of the home (V10-03B « Choisir et cuisiner », home fix 2026-12-07): what the ideas are chosen
