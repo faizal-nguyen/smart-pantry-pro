@@ -7,6 +7,7 @@ import { registerInternalHandlers } from '../handlers/internal';
 import { ToolHandlerRegistry, type ToolExecutionContext, type ToolHandler } from '../handlers/types';
 import { ToolRegistry } from '../ToolRegistry';
 import { VoiceAgentService } from '../VoiceAgentService';
+import { AssistantSessionMessagesSchema } from '@smart/shared';
 
 const USER = '11111111-1111-1111-1111-111111111111';
 const ctx = { userId: USER, userClient: {}, adminClient: {}, productResolver: {} } as unknown as ToolExecutionContext;
@@ -34,6 +35,7 @@ function setup(replies: Reply[], history = '') {
       ...(reply.calls ? { tool_calls: reply.calls.map((call, n) => ({ id: `c${requests.length}-${n}`, ...call })) } : {}) };
   }) };
   const handlers = {
+    read_food_guidance: { execute: jest.fn(async () => ({ result: { found: false } })) },
     add_shopping_items: { execute: jest.fn(async () => ({ result: { added: 1 }, reversibleAction: { tool: '_undo_stock_command', args: { original_command_id: 'c' } } })) },
   };
   const registry = new ToolHandlerRegistry();
@@ -101,6 +103,26 @@ describe('a reply that says again what the last one said is rewritten once (owne
 
     expect(response.message).toBe(SECOND);
     expect(requests).toHaveLength(1);
+  });
+
+  test('the rewrite still fits after a tool round, as in production (iPhone 2026-12-09, 9 h 19)', async () => {
+    const { service, requests } = setup([{ content: '', calls: [{ name: 'read_food_guidance', arguments: JSON.stringify({ focus: 'kéfir' }) }] },
+      { content: SECOND }, { content: REWRITTEN }], HISTORY);
+
+    const response = await service.handleRequest({ ...input, text: 'Bienfait pour la santé ?' }, ctx);
+
+    expect(response.model_receipt?.limit_reason ?? null).toBeNull();
+    expect(response.model_receipt?.calls.map(call => call.purpose)).toEqual(['tool_selection', 'tool_followup', 'repeat_rewrite']);
+    expect(response.message).toBe(REWRITTEN);
+    expect(requests).toHaveLength(3);
+  });
+
+  test('history off, the app may send the whole previous reply back, up to 2 000 characters', () => {
+    // A reply of the strongest model runs to about 1 000 characters (iPhone 2026-12-09, 9 h 19).
+    const long = [FIRST, FIRST, FIRST].join('\n\n');
+    expect(long.length).toBeGreaterThan(1000);
+    expect(AssistantSessionMessagesSchema.safeParse([{ role: 'user', content: 'Kéfir ou lait ribot ?' }, { role: 'assistant', content: long }]).success).toBe(true);
+    expect(AssistantSessionMessagesSchema.safeParse([{ role: 'assistant', content: 'x'.repeat(2001) }]).success).toBe(false);
   });
 
   test('a failed rewrite keeps the reply', async () => {

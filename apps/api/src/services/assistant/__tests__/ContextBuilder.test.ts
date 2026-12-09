@@ -55,6 +55,23 @@ describe('the latest exchanges are never the ones cut (audit 2026-11-04)',()=>{
     expect(block.combinedText).toContain('3. Sale seulement à la fin.');
     expect(block.combinedText).not.toContain('FIN_ANCIENNE');
   });
+  test('a full profile, eight memories and a summary still leave room for the last reply and the question (iPhone 2026-12-09, kéfir)',async()=>{
+    const {service,builder}=stub(true);
+    // A profile near its 2 400-character limit, eight long memories and a summary filled the 8 000-character budget:
+    // the 1 000-character reply of the strongest model was dropped whole, so neither the model nor the repeat guard saw it.
+    service.modelMemories.mockResolvedValueOnce(Array.from({length:8},(_,i)=>memory({ id:'mem'+i,content:'Souvenir '+i+' '+'s'.repeat(460) })));
+    const reply='Je prendrais du lait ribot nature. '+'r'.repeat(950)+' FIN_REPONSE';
+    service.modelArtifacts.mockResolvedValueOnce({ messages:[message({ id:'q1',content:'Kéfir ou lait ribot ?' }),message({ id:'a1',role:'assistant',content:reply }),
+      message({ id:'q2',content:'Bienfait pour la santé ?' })],summary:summary({ summary:'Résumé '+'z'.repeat(1190) }),session:[session()],privateTerms:[] });
+    const heavy={ ...profile(true) };heavy.profile.settings={ ...heavy.profile.settings,dislikes:Array.from({length:60},(_,i)=>'ingrédient-'+i) } as typeof heavy.profile.settings;
+    const builder2=new ContextBuilder(service as unknown as MemoryService,async()=>heavy);
+    const block=await builder2.build(USER,CONV);
+    expect(block.combinedText).toContain('"allergies":["lait"]');
+    expect(block.recentMessagesText).toContain('FIN_REPONSE');
+    expect(block.recentMessagesText).toContain('user: Bienfait pour la santé ?');
+    expect(block.combinedText).toContain('FIN_REPONSE');
+    expect(block.combinedText.length).toBeLessThanOrEqual(CONTEXT_BUILDER_LIMITS.maxTokensEstimate*4);
+  });
   test('messages the summary covers are not repeated, the others are all there',async()=>{
     const {service,builder}=stub();
     service.modelArtifacts.mockResolvedValueOnce({ messages:Array.from({length:14},(_,i)=>message({ id:'m'+i,content:'Échange '+i })),

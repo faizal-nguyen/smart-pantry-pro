@@ -32,7 +32,8 @@ export interface CaseRun {
   /** Memory writes of the turn, as « status:destination » (the production extractor is wired since 2026-12-08). */
   memory?: string[];
   latency_ms: number;
-  model_calls: number; llm_usd: number | null; error: string | null;
+  /** Each provider call as « role:purpose », to see a rewrite or the advice role at work. */
+  model_calls: number; model_purposes?: string[]; llm_usd: number | null; error: string | null;
 }
 
 export async function runCase(test: QualityCase, config: AssistantModelConfig, provider: AICompletionClient): Promise<CaseRun> {
@@ -80,6 +81,7 @@ export async function runCase(test: QualityCase, config: AssistantModelConfig, p
     return { ...base, message: response.message, tools, executed: executed(), choices: (response.choices ?? []).map(choice => choice.label),
       memory: (response.memory_results ?? []).map(result => `${result.status}:${result.destination ?? 'memory'}`), pending: response.actions_pending.map(action => action.details?.length ? `${action.tool} (${action.details.join(' ; ')})` : action.tool),
       latency_ms: Date.now() - started, model_calls: response.model_receipt?.calls.length ?? 0,
+      model_purposes: (response.model_receipt?.calls ?? []).map(call => `${call.role}:${call.purpose}`),
       llm_usd: response.model_receipt?.llm_usd ?? null, error: null };
   } catch (error) {
     return { ...base, message: '', tools, executed: executed(), pending: [], latency_ms: Date.now() - started, model_calls: 0, llm_usd: null,
