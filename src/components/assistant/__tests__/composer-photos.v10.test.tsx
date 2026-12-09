@@ -101,15 +101,45 @@ test('a joined photo can be removed, and 4 photos is the most per message', asyn
   expect(screen.getByRole('button', { name: 'Joindre des photos' })).toBeEnabled();
 });
 
-test('photos showing no groceries keep the photos and the question, and ask nothing', async () => {
+describe('a photo of a dish goes to the chef with what it shows (owner decision, 2026-12-09)', () => {
+  const dish = 'Des pilons de poulet crus, enrobés d’une marinade rouge type tandoori, dans le panier d’un air fryer.';
+  test('with a question: the question and the description are sent, no review is opened', async () => {
+    mockRecognize.mockResolvedValue({ items: [], scene: 'dish', description: dish });
+    composer();
+    await join('pilons.jpg');
+    ask('Combien de minutes au Ninja ?');
+    await waitFor(() => expect(onResponse).toHaveBeenCalled());
+    expect(mockText.mock.calls[0][0].text).toBe(`Combien de minutes au Ninja ?\n\n📷 Ma photo montre : ${dish}`);
+    expect(mockText.mock.calls[0][0].groceryReviewPending).toBe(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Produits vus sur tes photos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Photos jointes' })).not.toBeInTheDocument();
+  });
+  test('without a question: the chef is asked what it makes of the dish', async () => {
+    mockRecognize.mockResolvedValue({ items: [], scene: 'dish', description: dish });
+    composer();
+    await join('pilons.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(onResponse).toHaveBeenCalled());
+    expect(mockText.mock.calls[0][0].text).toBe(`Que m’en dis-tu ?\n\n📷 Ma photo montre : ${dish}`);
+  });
+  test('a photo that shows nothing readable: the question still goes, saying the photo was not read', async () => {
+    mockRecognize.mockResolvedValue({ items: [] });
+    composer();
+    await join('table.jpg');
+    ask('C’est quoi ?');
+    await waitFor(() => expect(onResponse).toHaveBeenCalled());
+    expect(mockText.mock.calls[0][0].text).toBe('C’est quoi ?\n\n📷 Ma photo jointe n’a pas pu être lue.');
+  });
+});
+test('a photo alone that shows nothing readable keeps the photo and asks nothing', async () => {
   mockRecognize.mockResolvedValue({ items: [] });
   composer();
   await join('table.jpg');
-  ask('C’est quoi ?');
+  fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Aucune course reconnue sur ces photos.');
   expect(mockText).not.toHaveBeenCalled();
   expect(screen.getByRole('list', { name: 'Photos jointes' })).toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: "Message à envoyer à l'assistant" })).toHaveValue('C’est quoi ?');
 });
 
 test('a failed reply keeps everything; resending does not read the photos again', async () => {

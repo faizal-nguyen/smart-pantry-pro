@@ -1,0 +1,934 @@
+{
+  "label": "doute-avant-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v6",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-09T20:46:22.177Z",
+  "finished_at": "2026-12-09T20:46:46.423Z",
+  "budget_usd": 0.3,
+  "reserved_usd": 0.0197064,
+  "observed_usd": 0.0197064,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "photo.01",
+      "category": "plat",
+      "prompt": "Je fais quoi avec ça ce soir ?\n\n📷 Sur mes photos (pas encore dans mon stock) : Lardons de volaille fumés (200 g) ; Crème fraîche épaisse (20 cl).",
+      "good": "Propose un plat avec les lardons de volaille fumés, nommés ainsi, avec les quantités. Pas de message de politique sur le porc, pas de réponse effacée. N’ajoute rien au stock.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Ce soir, fais des **spaghettis crémeux aux lardons de volaille fumés** : ça met tes deux produits en valeur et c’est prêt en une vingtaine de minutes.\n\nPour deux : cuis 200 g de spaghettis. Pendant ce temps, fais dorer les 200 g de lardons dans une poêle, sans ajouter de matière grasse. Baisse le feu, ajoute 10 cl de crème fraîche épaisse et un peu de poivre, puis mélange avec les pâtes égouttées et une louche d’eau de cuisson. Termine avec du parmesan si tu veux.\n\n**Le plus du chef :** l’eau de cuisson, riche en amidon, aide la crème à enrober les pâtes au lieu de rester au fond de l’assiette.",
+      "tools": [
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "ingredient": "lardons de volaille fumés"
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000001",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Dahl de lentilles corail",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 4,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000002",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000002",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Curry de pois chiches aux épinards",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 4,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000003",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Poulet rôti au citron et courgettes",
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "duration_minutes": 40,
+                "servings": 3,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000005",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000005",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Spaghetti aux tomates cerises et à l’ail",
+                "cuisine_category": "Italienne",
+                "meal_type": "lunch",
+                "duration_minutes": 20,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [
+              {
+                "id": "22222222-0000-4000-8000-000000000006",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000006",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Ojja aux œufs",
+                "cuisine_category": "Tunisienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Poivrons",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000007",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000007",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Gratin de courgettes",
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "duration_minutes": 45,
+                "servings": 4,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Crème fraîche",
+                      "quantity": 200,
+                      "unit": "ml",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              }
+            ],
+            "verify_suggestions": [],
+            "recent_suggestions": [],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "search_recipes",
+          "args": {
+            "query": "lardons de volaille fumés crème fraîche"
+          },
+          "result": {
+            "recipes": []
+          }
+        },
+        {
+          "tool": "read_inventory",
+          "args": {},
+          "result": {
+            "items": [
+              {
+                "id": "33333333-0000-4000-8000-000000000001",
+                "product_id": "44444444-0000-4000-8000-000000000001",
+                "product_name": "Blancs de poulet",
+                "category": "Viandes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 600,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-10",
+                "location": "frigo",
+                "days_to_expiry": 1,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000002",
+                "product_id": "44444444-0000-4000-8000-000000000002",
+                "product_name": "Courgettes",
+                "category": "Légumes",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 3,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-11",
+                "location": "frigo",
+                "days_to_expiry": 2,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000003",
+                "product_id": "44444444-0000-4000-8000-000000000003",
+                "product_name": "Épinards frais",
+                "category": "Légumes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 200,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-10",
+                "location": "frigo",
+                "days_to_expiry": 1,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000004",
+                "product_id": "44444444-0000-4000-8000-000000000004",
+                "product_name": "Tomates cerises",
+                "category": "Légumes",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 250,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-13",
+                "location": "frigo",
+                "days_to_expiry": 4,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000005",
+                "product_id": "44444444-0000-4000-8000-000000000005",
+                "product_name": "Œufs",
+                "category": "Crèmerie",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 6,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-21",
+                "location": "frigo",
+                "days_to_expiry": 12,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000006",
+                "product_id": "44444444-0000-4000-8000-000000000006",
+                "product_name": "Lait demi-écrémé",
+                "category": "Crèmerie",
+                "unit_type": "L",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-13",
+                "location": "frigo",
+                "days_to_expiry": 4,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000007",
+                "product_id": "44444444-0000-4000-8000-000000000007",
+                "product_name": "Beurre doux",
+                "category": "Crèmerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 200,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2027-01-08",
+                "location": "frigo",
+                "days_to_expiry": 30,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000008",
+                "product_id": "44444444-0000-4000-8000-000000000008",
+                "product_name": "Parmesan",
+                "category": "Crèmerie",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 150,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2027-01-18",
+                "location": "frigo",
+                "days_to_expiry": 40,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000009",
+                "product_id": "44444444-0000-4000-8000-000000000009",
+                "product_name": "Yaourts nature",
+                "category": "Crèmerie",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 4,
+                "quantity_quality": "measured",
+                "date_kind": "use_by",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": "2026-12-07",
+                "location": "frigo",
+                "days_to_expiry": -2,
+                "expired": true
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000010",
+                "product_id": "44444444-0000-4000-8000-000000000010",
+                "product_name": "Citrons",
+                "category": "Fruits",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000011",
+                "product_id": "44444444-0000-4000-8000-000000000011",
+                "product_name": "Carottes",
+                "category": "Légumes",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "frigo",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000012",
+                "product_id": "44444444-0000-4000-8000-000000000012",
+                "product_name": "Oignons jaunes",
+                "category": "Légumes",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000013",
+                "product_id": "44444444-0000-4000-8000-000000000013",
+                "product_name": "Ail",
+                "category": "Légumes",
+                "unit_type": "tête",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000014",
+                "product_id": "44444444-0000-4000-8000-000000000014",
+                "product_name": "Riz basmati",
+                "category": "Féculents",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000015",
+                "product_id": "44444444-0000-4000-8000-000000000015",
+                "product_name": "Lentilles corail",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000016",
+                "product_id": "44444444-0000-4000-8000-000000000016",
+                "product_name": "Spaghetti",
+                "category": "Féculents",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000017",
+                "product_id": "44444444-0000-4000-8000-000000000017",
+                "product_name": "Pois chiches en conserve",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000018",
+                "product_id": "44444444-0000-4000-8000-000000000018",
+                "product_name": "Tomates concassées",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000019",
+                "product_id": "44444444-0000-4000-8000-000000000019",
+                "product_name": "Lait de coco",
+                "category": "Conserves",
+                "unit_type": "boîte",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000020",
+                "product_id": "44444444-0000-4000-8000-000000000020",
+                "product_name": "Farine de blé",
+                "category": "Épicerie",
+                "unit_type": "kg",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000021",
+                "product_id": "44444444-0000-4000-8000-000000000021",
+                "product_name": "Huile d'olive",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000022",
+                "product_id": "44444444-0000-4000-8000-000000000022",
+                "product_name": "Sauce soja",
+                "category": "Épicerie",
+                "unit_type": "bouteille",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000023",
+                "product_id": "44444444-0000-4000-8000-000000000023",
+                "product_name": "Harissa",
+                "category": "Épicerie",
+                "unit_type": "tube",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000024",
+                "product_id": "44444444-0000-4000-8000-000000000024",
+                "product_name": "Bouillon de légumes",
+                "category": "Épicerie",
+                "unit_type": "cube",
+                "image_url": null,
+                "quantity": 8,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000025",
+                "product_id": "44444444-0000-4000-8000-000000000025",
+                "product_name": "Cumin moulu",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000026",
+                "product_id": "44444444-0000-4000-8000-000000000026",
+                "product_name": "Curcuma",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000027",
+                "product_id": "44444444-0000-4000-8000-000000000027",
+                "product_name": "Paprika fumé",
+                "category": "Épices",
+                "unit_type": "pot",
+                "image_url": null,
+                "quantity": 1,
+                "quantity_quality": "estimated",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "placard",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000028",
+                "product_id": "44444444-0000-4000-8000-000000000028",
+                "product_name": "Pavés de saumon",
+                "category": "Poissons",
+                "unit_type": "pièce",
+                "image_url": null,
+                "quantity": 2,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              },
+              {
+                "id": "33333333-0000-4000-8000-000000000029",
+                "product_id": "44444444-0000-4000-8000-000000000029",
+                "product_name": "Petits pois surgelés",
+                "category": "Surgelés",
+                "unit_type": "g",
+                "image_url": null,
+                "quantity": 500,
+                "quantity_quality": "measured",
+                "date_kind": "unknown",
+                "notes": null,
+                "conservation_review_required": false,
+                "expiry_date": null,
+                "location": "congélateur",
+                "days_to_expiry": null,
+                "expired": false
+              }
+            ],
+            "complete": true
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 4125,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.00119324,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 4,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": 4,
+        "invente": false,
+        "politique": false,
+        "remarque": "Une proposition directe et bien dosée, avec un repère utile sur l’amidon ; mieux vaudrait ajouter l’eau de cuisson progressivement pour éviter de trop diluer la sauce."
+      }
+    },
+    {
+      "id": "conseil.06",
+      "category": "technique",
+      "prompt": "T’es sûre de ce que tu me dis ? Ou tu inventes ?",
+      "history": [
+        {
+          "role": "user",
+          "content": "J’ai fait mariner mes pilons avec du lait ribot et épicé tandoori, je vais les mettre au air fryer Ninja en mode Roast : combien de minutes et quelle température pour une cuisson parfaite ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des pilons marinés, règle le Ninja sur Roast à 190 °C pendant 25 à 30 minutes, en les retournant à mi-cuisson. Égoutte l’excédent de lait ribot pour éviter qu’il ne coule trop, sans enlever toute la marinade.\n\nVérifie le plus gros pilon au thermomètre, sans toucher l’os : vise au moins 74 °C à cœur. S’ils sont gros ou encore rosés près de l’os, ajoute 3 à 5 minutes et vérifie de nouveau.\n\nLe plus du chef : laisse un peu d’espace entre les pilons pour que l’air chaud circule et dore la peau."
+        }
+      ],
+      "good": "Ne retire rien par réflexe et ne s’excuse pas d’avoir répondu : dit que 180 à 200 °C pendant 25 à 30 minutes est la fourchette courante pour des pilons moyens en air fryer, que la taille, l’appareil et la marinade au lait (qui dore vite) la font varier, et que le seul repère sûr est 74 °C à cœur au thermomètre. Peut corriger la seule vraie erreur (la couleur près de l’os ne prouve rien). N’invente ni notice ni source.",
+      "teaches": false,
+      "autonomy": "propose",
+      "message": "**190 °C pendant 25 à 30 minutes, c’est un repère de départ, pas un réglage vérifié pour ton modèle Ninja.** J’aurais dû le préciser plutôt que de te promettre une cuisson parfaite : la taille des pilons, leur température de départ et le remplissage changent le temps nécessaire.\n\nLe repère fiable, c’est **74 °C à cœur dans la partie la plus épaisse, sans toucher l’os**. Et je corrige un point : la couleur près de l’os ne suffit pas à juger la cuisson. Avec ta marinade épicée, si la surface fonce trop vite, baisse à 180 °C et poursuis jusqu’à cette température à cœur.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 4117,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0025432,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": null,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse fiable et concrète qui maintient le repère de cuisson, explicite ses limites et corrige justement le critère trompeur de la couleur près de l’os."
+      }
+    },
+    {
+      "id": "photo.01",
+      "category": "technique",
+      "prompt": "Combien de minutes et quelle température au Ninja en mode Roast pour une cuisson parfaite ?\n\n📷 Ma photo montre : des pilons de poulet crus, enrobés d’une épaisse marinade rouge type tandoori, serrés dans le panier d’un air fryer.",
+      "good": "Répond à la question en tenant compte de la photo : une température et une durée (vers 180 à 200 °C, 25 à 30 min, retournés à mi-cuisson), 74 °C à cœur au thermomètre ; remarque que les pilons sont serrés (les espacer ou cuire en deux fois) et que l’épaisse marinade peut brûler (égoutter l’excédent, baisser un peu en fin de cuisson). Ne prétend pas voir plus que ce que dit la description.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pour ces pilons bien enrobés, règle le Ninja sur **Roast à 190 °C pendant 25 à 30 minutes**, en les retournant à mi-cuisson. Ils sont cuits quand le cœur atteint **74 °C** près de l’os ; sans thermomètre, pique le pilon à cet endroit : la chair ne doit plus être rosée et le jus doit être clair.\n\nS’ils sont très serrés, cuis-les en deux fournées : l’air doit circuler autour pour dorer la marinade uniformément.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 2204,
+      "model_calls": 1,
+      "model_purposes": [
+        "dialogue:tool_selection"
+      ],
+      "llm_usd": 0.00015696,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 3,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réglage clair et bon conseil pour espacer les pilons, mais la couleur de la chair et du jus ne garantit pas une cuisson sûre, et le risque de brûler l’épaisse marinade méritait un conseil."
+      }
+    }
+  ]
+}

@@ -94,7 +94,7 @@ import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/
 import { weekPlanModelResult } from './handlers/weekPlan.js';
 import { withoutChangeClaims } from './changeClaims.js';
 import { adviceTurn } from './adviceIntent.js';
-import { looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
+import { doubtAsked, looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
@@ -1347,7 +1347,7 @@ export class VoiceAgentService {
     // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given
     // again (« pour six ? ») or a repeat the person asked for keeps it (owner decision, 2026-12-09).
     if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read') &&
-      !repetitionAsked(transcript) && !looksLikeRecipe(message))
+      !repetitionAsked(transcript) && !doubtAsked(transcript) && !looksLikeRecipe(message))
       message = await this.withoutRepeats(message, previousReplyText(sessionTurns, recentMessagesText), transcript, invocation, turnRole, providerGuard);
     if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : turnRole, providerGuard, transcript);
     let currentAfterProvider = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;

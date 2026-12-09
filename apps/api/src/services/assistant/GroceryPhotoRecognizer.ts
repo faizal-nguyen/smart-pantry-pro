@@ -3,6 +3,11 @@
  * review before anything enters the stock. Writes nothing: the photos are
  * sent to the vision role (store:false at the provider) and dropped with
  * the request.
+ *
+ * A photo of a dish or of food being cooked is not an error: the same call
+ * describes it in a sentence, which goes with the person's question to the
+ * chef (owner decision, 2026-12-09: a photo of marinated drumsticks used to
+ * stop at « Aucune course reconnue » and the question was never sent).
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -21,7 +26,7 @@ const PROVIDER_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const PROMPT = `Tu lis des photos de courses alimentaires posees chez quelqu'un, pour remplir son stock.
 
-Reponds UNIQUEMENT en JSON : { "items": [{ "name": string, "quantity"?: number, "unit"?: string, "brand"?: string, "expiry_date"?: "AAAA-MM-JJ", "photo": number, "barcode"?: string, "confidence": "high" | "medium" | "low" }] }
+Reponds UNIQUEMENT en JSON : { "scene": "courses" | "plat" | "autre", "description"?: string, "items": [{ "name": string, "quantity"?: number, "unit"?: string, "brand"?: string, "expiry_date"?: "AAAA-MM-JJ", "photo": number, "barcode"?: string, "confidence": "high" | "medium" | "low" }] }
 
 REGLES :
 - Un element par produit distinct ; regroupe les exemplaires identiques et compte-les dans "quantity".
@@ -34,7 +39,9 @@ REGLES :
 - "barcode" : les chiffres imprimes sous le code-barres (8, 12 ou 13 chiffres), seulement s'ils sont TOUS lisibles. Sinon omets-le.
 - "confidence" : high si le produit et sa quantite sont nets, medium si l'un des deux est deduit, low si tu devines.
 - Ignore ce qui n'est pas alimentaire (sacs, ticket, ustensiles). N'invente aucun produit cache ou hors champ.
-- Si aucune course n'est visible, retourne { "items": [] }.`;
+- "scene" : "courses" si des produits a ranger sont visibles (emballages, fruits et legumes crus) ; "plat" si la photo montre un plat, une preparation ou des aliments en train d'etre cuisines (marinade, cuisson, assiette servie) ; "autre" sinon.
+- Pour "plat" ou "autre" : "items" vide, et "description" en une ou deux phrases en francais, 300 caracteres au plus, de ce qui est visible et utile pour cuisiner : les aliments, la preparation, l'etat de cuisson, l'ustensile ou l'appareil. Decris seulement ce qui se voit ; n'invente ni ingredient cache ni recette.
+- Pour "courses" : pas de "description".`;
 
 export type PhotoRecognitionErrorCode = 'NO_PHOTO' | 'TOO_MANY_PHOTOS' | 'UNSUPPORTED_IMAGE' | 'RECOGNITION_FAILED';
 export class PhotoRecognitionError extends Error {
@@ -53,8 +60,13 @@ export interface RecognizedGrocery {
   barcode: string | null;
   confidence: 'high' | 'medium' | 'low';
 }
+/** What the photos show: products to put away, a dish or food being cooked, or something else. */
+export type PhotoScene = 'groceries' | 'dish' | 'other';
 export interface GroceryPhotoRecognition {
   items: RecognizedGrocery[];
+  scene: PhotoScene;
+  /** A sentence on a dish or another scene, for the chef; null for groceries. */
+  description: string | null;
   model_receipt: AssistantModelReceipt;
   duration_ms: number;
 }
@@ -73,7 +85,15 @@ const ItemSchema = z.object({
   }),
   confidence: z.unknown().transform(value => value === 'high' || value === 'medium' ? value : 'low' as const),
 });
-const AnswerSchema = z.object({ items: z.array(z.unknown()) });
+const MAX_DESCRIPTION = 300;
+const AnswerSchema = z.object({ items: z.array(z.unknown()), scene: z.unknown().optional(), description: text(MAX_DESCRIPTION).optional() });
+
+/** Products seen make it groceries, whatever the scene says; a description only for a dish or another scene. */
+function sceneOf(answer: z.infer<typeof AnswerSchema>, itemCount: number): { scene: PhotoScene; description: string | null } {
+  if (itemCount > 0) return { scene: 'groceries', description: null };
+  const scene: PhotoScene = answer.scene === 'plat' ? 'dish' : answer.scene === 'courses' ? 'groceries' : 'other';
+  return { scene, description: scene === 'groceries' ? null : answer.description ?? null };
+}
 
 /** The photo number when it names one of the photos sent; the only photo otherwise. */
 function photoNumber(value: number | null, count: number): number | null {
@@ -100,7 +120,7 @@ export class GroceryPhotoRecognizer {
       const response = await invocation.complete('vision', {
         messages: [
           { role: 'system', content: PROMPT },
-          { role: 'user', content: 'Liste les courses visibles sur ces photos.', images },
+          { role: 'user', content: 'Lis ces photos : les courses visibles, ou le plat qu\'elles montrent.', images },
         ],
         response_format: { type: 'json_object' },
         temperature: 0,
@@ -123,6 +143,6 @@ export class GroceryPhotoRecognizer {
         confidence: parsed.data.confidence ?? 'low',
       }] : [])
       .slice(0, MAX_ITEMS);
-    return { items, model_receipt: invocation.receipt(), duration_ms: Date.now() - started };
+    return { items, ...sceneOf(answer, items.length), model_receipt: invocation.receipt(), duration_ms: Date.now() - started };
   }
 }

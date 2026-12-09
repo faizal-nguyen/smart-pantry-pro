@@ -310,6 +310,12 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
     expect(VOICE_REMINDER).toContain('rien de ce que tu as déjà dit dans les échanges précédents');
   });
 
+  it('a doubt does not make the chef take back what is established (owner decision, 2026-12-09, pilons au Ninja)', () => {
+    expect(ASSISTANT_VOICE).toContain('Quand la personne doute (« tu es sûr ? », « tu inventes ? »), ne retire rien par réflexe.');
+    expect(ASSISTANT_VOICE).toContain('Dis sur quoi repose chaque point : un repère de cuisine courant, une règle de sécurité ou une estimation.');
+    expect(ASSISTANT_VOICE).toContain('Ne t\'excuse que d\'une vraie erreur, et corrige-la.');
+  });
+
   it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
     expect(ASSISTANT_VOICE).toMatch(/Calories d'un plat[\s\S]*fourchette ronde[\s\S]*jamais un chiffre présenté comme exact/);
     expect(ASSISTANT_VOICE).toContain("Pour une recette enregistrée, lis d'abord ses quantités avec read_recipe");

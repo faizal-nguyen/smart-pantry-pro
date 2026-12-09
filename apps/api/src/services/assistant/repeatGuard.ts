@@ -27,6 +27,8 @@ const STOPWORDS = new Set([
 
 /** « redis-moi », « c'est quoi déjà ? »: the person asks to hear it again. */
 const REPEAT_ASKED = /\b(?:redire|redis|redit|repete|repeter|rappelle|rappeler|resume|resumer|encore une fois|c est quoi deja|deja \?)/u;
+// « T'es sûre ? Ou tu inventes ? »: the answer holds what is established, so it says part of it again (2026-12-09).
+const DOUBT_ASKED = /\b(?:t es sure?|tu es sure?|es[- ]tu sure?|t en es sure?|tu en es sure?|tu es certaine?|t es certaine?|tu inventes?|tu te trompes?|c est vrai \?|vraiment \?|ta source|tes sources|quelle source|d ou tu sors)/u;
 
 function plain(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/['’]/g, ' ');
@@ -55,6 +57,11 @@ export function looksLikeRecipe(reply: string): boolean {
 
 export function repetitionAsked(transcript: string): boolean {
   return REPEAT_ASKED.test(plain(transcript));
+}
+
+/** The person doubts what was just said: the answer may say again what it holds. */
+export function doubtAsked(transcript: string): boolean {
+  return DOUBT_ASKED.test(plain(transcript));
 }
 
 /**

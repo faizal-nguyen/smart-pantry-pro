@@ -41,9 +41,9 @@ import { DictationMicButton, DictationStatusLine } from './DictationControls';
 import GroceryReviewDialog from './GroceryReviewDialog';
 import { JoinedPhotosStrip, JoinPhotosButton, SeenGroceriesCard } from './ComposerPhotos';
 import { MAX_JOINED_PHOTOS, useJoinedPhotos, type JoinedPhoto } from '@/hooks/useJoinedPhotos';
-import { groceriesNote } from '@/lib/groceriesNote';
+import { DISH_PHOTO_QUESTION, dishPhotoNote, groceriesNote, UNREAD_PHOTO_NOTE } from '@/lib/groceriesNote';
 
-interface SeenGroceries { photos: Blob[]; items: RecognizedGrocery[]; requestId: string }
+interface SeenGroceries { photos: Blob[]; items: RecognizedGrocery[]; requestId: string; description: string | null }
 const NOTHING_SEEN = 'Aucune course reconnue sur ces photos. Étale les produits, étiquettes visibles, et réessaie.';
 
 interface AssistantComposerProps {
@@ -145,8 +145,8 @@ export default function AssistantComposer({
     setReading(true);
     try {
       const blobs = photos.map(photo => photo.blob);
-      const { items } = await postGroceryPhotos({ photos: blobs, expectedUserId });
-      const groceries = { photos: blobs, items, requestId: newClientRequestId() };
+      const { items, description } = await postGroceryPhotos({ photos: blobs, expectedUserId });
+      const groceries = { photos: blobs, items, requestId: newClientRequestId(), description: description ?? null };
       recognized.current = { photos, seen: groceries };
       return groceries;
     } finally {
@@ -161,17 +161,27 @@ export default function AssistantComposer({
     setSending(true);setError(null);
     try {
       let message = trimmed;
+      let shown = trimmed;
       let groceries: SeenGroceries | null = null;
+      let photoSent = false;
       if (photos.length > 0) {
-        groceries = await readPhotos(photos);
-        if (groceries.items.length === 0) { setError(NOTHING_SEEN); return; }
-        // Photos alone: straight to the list to review, nothing asked.
-        if (!trimmed) { openReview(groceries); joined.clear(); setSeen(groceries); return; }
-        message = `${trimmed}\n\n${groceriesNote(groceries.items)}`;
+        const read = await readPhotos(photos);
+        photoSent = true;
+        if (read.items.length > 0) {
+          groceries = read;
+          // Photos alone: straight to the list to review, nothing asked.
+          if (!trimmed) { openReview(groceries); joined.clear(); setSeen(groceries); return; }
+          message = `${trimmed}\n\n${groceriesNote(groceries.items)}`;
+        } else {
+          // A dish or food being cooked goes to the chef with what the photo shows; the question is never dropped.
+          if (!trimmed && !read.description) { setError(NOTHING_SEEN); return; }
+          shown = trimmed || DISH_PHOTO_QUESTION;
+          message = `${shown}\n\n${read.description ? dishPhotoNote(read.description) : UNREAD_PHOTO_NOTE}`;
+        }
       }
       if (!request.current || request.current.text !== message || request.current.conversationId !== conversationId)
         request.current = { id: newClientRequestId(), text: message, conversationId, choice };
-      onSending?.(trimmed);
+      onSending?.(shown);
       const response = await postAssistantText({
         text: message,
         clientRequestId: request.current.id, expectedUserId,
@@ -180,7 +190,8 @@ export default function AssistantComposer({
         groceryReviewPending: !!(groceries || seen),
       });
       if (!response.memory_results?.some(r => r.status === 'verification_required')) { setText(''); setDictated(false); request.current = null; }
-      if (groceries) { setSeen(groceries); joined.clear(); }
+      if (groceries) setSeen(groceries);
+      if (photoSent) joined.clear();
       onResponse?.(response);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Réponse non confirmée. Ta question est conservée ; tu peux réessayer.');
