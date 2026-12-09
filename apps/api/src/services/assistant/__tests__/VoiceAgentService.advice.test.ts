@@ -26,7 +26,7 @@ const HISTORY = ['user: Prendre du kéfir ou lait ribot au petit déj ? C’est 
 
 type Reply = Pick<AICompletionResponse, 'content'> & { calls?: Array<{ name: string; arguments: string }> };
 
-function setup(replies: Reply[], history = '') {
+function setup(replies: Reply[], history = '', combinedText = history) {
   const requests: AICompletionRequest[] = [];
   const ai: AICompletionClient = { complete: jest.fn(async request => {
     const reply = replies[requests.length] ?? { content: '' };
@@ -44,7 +44,7 @@ function setup(replies: Reply[], history = '') {
   const writer = { insertPlanned: async (row: Record<string, unknown>) => ({ id: 'log-' + String(row.step_index ?? 0), ...row }),
     markExecuted: async () => undefined, markFailed: async () => undefined, findByAudioSha: async () => null } as unknown as ActionLogWriter;
   const contextBuilder = history
-    ? { build: async () => ({ combinedText: history, recentMessagesText: history, shareProfileWithModel: true, profileVersion: 1, strictExclusions: [] }) } as unknown as ContextBuilder
+    ? { build: async () => ({ combinedText, recentMessagesText: history, shareProfileWithModel: true, profileVersion: 1, strictExclusions: [] }) } as unknown as ContextBuilder
     : undefined;
   const service = new VoiceAgentService(ai, { transcribe: async () => { throw new Error('no voice'); } } as never, new ToolRegistry(), registry, writer,
     new ConfirmationTokenSigner('a'.repeat(64)), { modelConfig: benchmarkConfig('luna'), now: () => new Date('2026-12-09T08:00:00Z'), contextBuilder });
@@ -123,6 +123,20 @@ describe('a reply that says again what the last one said is rewritten once (owne
     expect(long.length).toBeGreaterThan(1000);
     expect(AssistantSessionMessagesSchema.safeParse([{ role: 'user', content: 'Kéfir ou lait ribot ?' }, { role: 'assistant', content: long }]).success).toBe(true);
     expect(AssistantSessionMessagesSchema.safeParse([{ role: 'assistant', content: 'x'.repeat(2001) }]).success).toBe(false);
+  });
+
+  test('with a full memory block, the tool round, the answer and the rewrite all fit in the advice budget', async () => {
+    // 12 000 characters: the most ContextBuilder sends (a full profile, eight memories, a summary and the last exchange).
+    const full = `${'Profil confirmé : '.padEnd(2400, 'p')}\n${'Souvenirs : '.padEnd(5600, 's')}\n${'Résumé : '.padEnd(1200, 'r')}\nÉchanges autorisés :\n${HISTORY}`.padEnd(12000, ' ');
+    const { service, requests } = setup([{ content: '', calls: [{ name: 'read_food_guidance', arguments: JSON.stringify({ focus: 'kéfir' }) }] },
+      { content: SECOND }, { content: REWRITTEN }], HISTORY, full);
+
+    const response = await service.handleRequest({ ...input, text: 'Bienfait pour la santé ?' }, ctx);
+
+    expect(response.model_receipt?.limit_reason ?? null).toBeNull();
+    expect(response.model_receipt?.calls.map(call => call.purpose)).toEqual(['tool_selection', 'tool_followup', 'repeat_rewrite']);
+    expect(response.message).toBe(REWRITTEN);
+    expect(requests).toHaveLength(3);
   });
 
   test('a failed rewrite keeps the reply', async () => {

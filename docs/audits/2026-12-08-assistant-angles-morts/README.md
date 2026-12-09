@@ -222,3 +222,11 @@ Corrections :
 
 Coût du diagnostic : environ 0,06 USD.
 
+## La dernière réponse retirée par le filtre de confidentialité (9 décembre 2026, 20 h 44)
+
+Après le correctif du contexte, le propriétaire a rejoué l'échange sur le kéfir : la deuxième réponse redisait encore la première. Historique activé, profil non partagé avec l'assistant (la case de Réglages → Profil alimentaire était décochée, sa valeur par défaut).
+
+Cause : quand le profil n'est pas partagé, le serveur retire de l'historique tout message qui parle de santé (« santé », allergie, intolérance…) ou qui cite un ingrédient du profil privé. La première réponse de Sol disait « pas parce qu'il serait meilleur pour la santé » : elle était retirée entière, et ni le modèle ni le contrôle des redites ne la voyaient. Rejouée hors ligne, la détection trouve 3 phrases répétées sur 5.
+
+Correction, décidée par le propriétaire : la dernière réponse de l'assistant dans la conversation en cours passe outre le filtre de texte, puisque c'est ce que la personne vient de lire à l'écran. Elle doit toujours venir du bon compte, de la bonne révision de la politique de mémoire et ne pas avoir expiré. Les messages plus anciens, les autres conversations, les souvenirs et ce que la personne dit d'elle-même gardent le filtre. Le banc ne passe pas par cette lecture en base : la correction est prouvée par des tests du filtre et de la lecture.
+

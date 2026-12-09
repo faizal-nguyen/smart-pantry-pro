@@ -215,6 +215,8 @@ Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2
 
 - **Correctif du 9 décembre 2026 :** le dernier échange est toujours envoyé au modèle, et le budget du contexte passe à 3 000 tokens. Un profil et des souvenirs chargés faisaient tomber la réponse précédente de Sol, si bien que ni le modèle ni le contrôle des redites ne la voyaient.
 
+- **Décision du 9 décembre 2026 (soir) :** la dernière réponse de l'assistant passe outre le filtre de confidentialité de l'historique, puisque c'est ce que la personne vient de lire. Une réponse qui disait « santé » était retirée quand le profil n'était pas partagé, et le chef se répétait.
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

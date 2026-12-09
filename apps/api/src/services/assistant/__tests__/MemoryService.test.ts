@@ -37,6 +37,16 @@ test('authorized global search still rejects expired, revoked, foreign and unsha
   const result=await new MemoryService(f.client).searchAuthorizedHistory(USER,policy({historyFloor:3}),'soupe');
   expect(result).toHaveLength(1);expect(result[0].snippet).toBe('Une soupe');
 });
+test('the model reads the latest reply even when it speaks of health; the older one stays filtered (iPhone 2026-12-09, kéfir)', async () => {
+  const row = (id: string, role: string, content: string, at: string) => ({ id, role, content, user_id: USER, conversation_id: CONV, policy_revision: 4, created_at: at });
+  const f = clientFixture({ nutrition_profiles: { data: { settings: {} } }, assistant_messages: { data: [
+    row('a1', 'assistant', 'Le lait ribot, pas parce qu’il serait meilleur pour la santé.', '2026-12-09T19:44:02Z'),
+    row('q1', 'user', 'Kéfir ou lait ribot ?', '2026-12-09T19:44:00Z'),
+    row('a0', 'assistant', 'Rien de garanti pour la santé.', '2026-12-09T19:40:02Z'),
+    row('q0', 'user', 'Un yaourt ?', '2026-12-09T19:40:00Z')] } });
+  const artifacts = await new MemoryService(f.client).modelArtifacts(USER, policy(), CONV);
+  expect(artifacts.messages.map(m => m.id)).toEqual(['q0', 'q1', 'a1']);
+});
 test('authenticated command envelope is validated before RPC; no admin memory inserts', async () => {
   const admin = clientFixture(), user = clientFixture(); user.rpc.mockResolvedValueOnce({ data: receipt(), error: null });
   const service = new MemoryService(admin.client);
