@@ -93,7 +93,7 @@ import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanProm
 import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/weekPlanApply.js';
 import { weekPlanModelResult } from './handlers/weekPlan.js';
 import { withoutChangeClaims } from './changeClaims.js';
-import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, lastAssistantReply, menuChangeRequested, menuProposal, type MenuProposal } from './menuIntent.js';
+import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
@@ -653,8 +653,8 @@ export class VoiceAgentService {
 
     const chosen = input.choice && (input.choice.tool in RECIPE_WRITES || MENU_WRITE_TOOLS.has(input.choice.tool)) ? input.choice : null;
     // A wish changes no menu: its menu writes become a button under the reply (angles morts 2026-12-08).
-    const menuAsked = menuChangeRequested({ transcript, lastReply: lastAssistantReply(sessionTurns, recentMessagesText),
-      recipeAction: RECIPE_ACTION.test(transcript), chosen: !!chosen });
+    const lastReply = lastAssistantReply(sessionTurns, recentMessagesText);
+    const menuAsked = menuChangeRequested({ transcript, lastReply, recipeAction: RECIPE_ACTION.test(transcript), chosen: !!chosen });
     let menuOffer: MenuProposal | null = null;
     const canReadStock = scopedTools.some(tool => tool.function.name === 'read_inventory') && this.handlerRegistry.has('read_inventory');
     // PRP V11-07 E1: several meals of the coming days. The server reads the stock, the purchases not put
@@ -679,7 +679,9 @@ export class VoiceAgentService {
           this.handlerRegistry.has(tool.function.name))
       : modelTools;
     const mealTimeLimit = mealStock ? stockMealTimeLimit(transcript) : null;
-    const servingsAsked = askedServings(transcript);
+    // « Crispy Pad Thai » answering « Laquelle au menu ? » keeps the « on sera six » of the order before it (iPhone 2026-12-09).
+    const servingsAsked = askedServings(transcript)
+      ?? (answersMenuChoice(transcript, lastReply) ? askedServings(messageBeforeLastReply(sessionTurns, recentMessagesText)) : null);
     let ai1: AICompletionResponse;
     // A tapped choice already names its tool and recipe: the loop below prepares it as if
     // the model had called it, with the same checks, log, preview and confirmation.
@@ -1246,7 +1248,7 @@ export class VoiceAgentService {
     let message =
       activeResponse.content && activeResponse.content.trim().length > 0
         ? activeResponse.content.trim()
-        : synthesizeMessage(executed, pending);
+        : menuAddedMessage(executed, pending, today, resolvedRecipeNames) ?? synthesizeMessage(executed, pending);
     const uncited=webSources.filter(s=>!message.includes(s.url));
     if(uncited.length) message+='\n\nSources :\n'+uncited.map(s=>`- [${(s.title ?? 'Recette source').replace(/[[\]\n]/g,' ')}](${s.url})`).join('\n');
 
@@ -1971,6 +1973,15 @@ function ambiguityQuestion(ambiguous: AmbiguousRecipes, names: Map<string, strin
   const listed = ambiguous.recipeIds.map(id => names.get(id)).filter((name): name is string => !!name).slice(0, 6);
   return listed.length ? `Plusieurs recettes correspondent : ${listed.join(', ')}. ${RECIPE_WRITES[ambiguous.tool]} Touche son nom ci-dessous, ou redis-le-moi.`
     : `Plusieurs recettes correspondent. ${RECIPE_WRITES[ambiguous.tool]} Redis-le-moi avec son nom.`;
+}
+
+/** A menu add with no model reply (a tapped button) says where and for how many, not « 1 action exécutée » (iPhone 2026-12-09). */
+function menuAddedMessage(executed: ExecutedActionDescriptor[], pending: PendingActionDescriptor[], today: string,
+  names: Map<string, string>): string | null {
+  const changes = executed.filter(action => action.risk_tier !== 'read');
+  if (pending.length || changes.length !== 1 || changes[0].tool !== 'add_recipe_to_meal_plan') return null;
+  const result = (changes[0].result ?? {}) as MenuAddResult & { recipe_id?: unknown };
+  return menuAddedLine(result, today, names.get(String(result.recipe_id)) ?? '');
 }
 
 function synthesizeMessage(

@@ -1,5 +1,5 @@
 import { RECIPE_ACTION } from '../VoiceAgentService';
-import { MENU_STATE_CLAIM, MENU_CHANGE_CLAIM, affirmsMenuQuestion, lastAssistantReply, menuChangeRequested, menuProposal, menuSlotLabel } from '../menuIntent';
+import { MENU_STATE_CLAIM, MENU_CHANGE_CLAIM, affirmsMenuQuestion, answersMenuChoice, lastAssistantReply, menuAddedLine, menuChangeRequested, menuProposal, menuSlotLabel, messageBeforeLastReply } from '../menuIntent';
 
 const TODAY = '2026-12-08'; // a Tuesday
 const OFFER = 'Le Chicken Katsu Ramen est mon choix pour jeudi soir. Je le mets au menu de jeudi soir ?';
@@ -94,6 +94,38 @@ describe('a polite or misspelt planning order is an order (blind spots 2026-12-0
 
   test.each(['Tu peux me donner une idée pour jeudi ?', 'Qu’est-ce que je mets dans un dahl ?'])('« %s » is not', transcript => {
     expect(RECIPE_ACTION.test(transcript)).toBe(false);
+  });
+});
+
+describe('a recipe named in answer to our menu question is an order (iPhone 2026-12-09, Pad Thai)', () => {
+  const ASKED = 'J’ai trouvé trois recettes de pad thaï. Laquelle veux-tu mettre au menu samedi soir pour six : Crispy Pad Thai, Wagamama Pad Thai ou Pad Thai Authentique (Hot Thai Kitchen) ?';
+  test('the name of one answers it, and orders the menu change', () => {
+    expect(answersMenuChoice('Crispy Pad Thai', ASKED)).toBe(true);
+    expect(answersMenuChoice('Le Wagamama', ASKED)).toBe(true);
+    expect(asked('Crispy Pad Thai', ASKED)).toBe(true);
+  });
+  test.each(['Non, aucune', 'Laquelle est la plus rapide ?', 'En fait, plutôt un curry ce soir, tu as une idée de recette avec mes légumes du frigo ?'])('« %s » does not', transcript => {
+    expect(answersMenuChoice(transcript, ASKED)).toBe(false);
+  });
+  test('a question that is not about the menu is not answered by a name', () => {
+    expect(answersMenuChoice('Crispy Pad Thai', 'Laquelle veux-tu cuisiner ce soir : Crispy Pad Thai ou Wagamama Pad Thai ?')).toBe(false);
+  });
+  test('the message our last reply answered comes from this session first, else from the saved history', () => {
+    expect(messageBeforeLastReply([{ role: 'user', content: 'Mets Pad Thai au menu samedi soir, on sera six' }, { role: 'assistant', content: ASKED }], 'user: ancien')).toBe('Mets Pad Thai au menu samedi soir, on sera six');
+    expect(messageBeforeLastReply([], 'user: Mets Pad Thai au menu, on sera six\nassistant: Laquelle ?')).toBe('Mets Pad Thai au menu, on sera six');
+    expect(messageBeforeLastReply([], '')).toBe('');
+  });
+  test('the saved history may already end with the current message: it is not the order', () => {
+    expect(messageBeforeLastReply([], 'user: Mets Pad Thai au menu, on sera six\nassistant: Laquelle ?\nlignes de la réponse\nuser: Crispy Pad Thai')).toBe('Mets Pad Thai au menu, on sera six');
+  });
+});
+
+describe('a menu add the server ran says where and for how many (iPhone 2026-12-09: « 1 action exécutée. »)', () => {
+  test('the meal, its slot and its servings', () => {
+    expect(menuAddedLine({ recipe_name: 'Crispy Pad Thai', date: '2026-12-12', meal_type: 'dinner', servings: 6 }, TODAY)).toBe('Crispy Pad Thai est au menu samedi soir, pour 6 personnes.');
+    expect(menuAddedLine({ recipe_name: 'Dahl', date: '2026-12-09', meal_type: 'lunch' }, TODAY)).toBe('Dahl est au menu demain midi.');
+    expect(menuAddedLine({ recipe_name: '', date: '2026-12-09', meal_type: 'lunch' }, TODAY, 'Dahl de lentilles')).toBe('Dahl de lentilles est au menu demain midi.');
+    expect(menuAddedLine({ date: '2026-12-09' }, TODAY)).toBeNull();
   });
 });
 
