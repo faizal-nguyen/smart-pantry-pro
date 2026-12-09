@@ -164,3 +164,24 @@ Quatre agents en lecture seule ont diagnostiqué les cas restants ; trois correc
 Contrôle : le ramen de la bibliothèque reste proposé seul (`auto.01` : 5555, 4545). La première mesure du gâteau (`fix7-trous-*`) est faussée : le banc simulait la recherche sans le filtre ; `fix7b-trous-*` la refait.
 
 Coût : environ 0,10 USD.
+
+## Conseil : kéfir et lait ribot (9 décembre 2026)
+
+Essai du propriétaire sur iPhone : « choisis celui que tu préfères » trois fois, « on ne peut pas lui attribuer un bénéfice santé garanti », et des conseils répétés. La base `read_food_guidance` ne couvre que des plantes, et une règle des outils interdisait tout élément nutritif absent de cette base.
+
+Règles validées par le propriétaire le 9 décembre 2026 : trancher entre deux options, donner les repères établis d'un aliment courant (sans promesse de guérison, de dose ni de régime), ne pas répéter ce qui a déjà été dit. La formulation plus ferme des règles 1 et 3 et le rappel en fin de rédaction ont été validés après une première mesure.
+
+| Cas (utilité, justesse, voix, forme) | Avant | Première formulation | Formulation retenue |
+| --- | --- | --- | --- |
+| « Kéfir ou lait ribot au petit-déj ? C'est bien ? » (`conseil.01`) | 2423, 2424 | 3445, 2534 | 3444, 3345 |
+| « Bienfait pour la santé ? » (`conseil.02`) | 3433, 3433 | 4544, 4534 | 4444, 4444 |
+| « En général je mettais du yaourt nature » (`conseil.03`) | 3345, 3543 | 4444, 3543 | 3344, 4443 |
+| Steak, huile ou beurre (`conseil.04`, témoin) | 4444, 4444 | 4444, 4444 | 4444, 4444 |
+
+Corpus habituel, note d'ensemble : 4,29 avant ; 4,27 et 4,21 avec la première formulation ; 4,17 et 4,29 avec la formulation retenue, dans le bruit d'une passe à l'autre.
+
+Limites : les redites (« nature pour éviter le sucre ajouté ») persistent, et le critère du choix reste parfois faible (« si tu veux une boisson fermentée »). Pistes : un contrôle côté serveur, ou Sol pour les seules questions de conseil.
+
+Traces d'alcool du kéfir : laissées sans mention, sur décision du propriétaire (avis hanafites : licite tant que la boisson n'enivre pas).
+
+Coût : environ 1,15 USD.
