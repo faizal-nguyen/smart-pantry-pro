@@ -4,7 +4,7 @@
  * reconcile_receipt; then Courses opens with the notice and « Annuler », and its « Ranger mes achats »
  * takes the purchases in its draft.
  */
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import type { ReceiptScan, StockCommandResult } from '@smart/shared';
@@ -17,10 +17,20 @@ import { Button } from '@/components/ui/button';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useReceiptReview } from '@/hooks/useReceiptReview';
 import { useShoppingList } from '@/hooks/useShoppingList';
+import { useUiV2 } from '@/hooks/useUiVersion';
 import { describeShoppingChanges } from '@/lib/shoppingChanges';
 import { fetchReceipt } from '@/services/receipts';
 
+// Refonte 2026-12-09 : la nouvelle interface, chargée seulement quand elle est active.
+const ReceiptScanScreen = lazy(() => import('@/components/kitchen-ui/receipt/ReceiptScanScreen'));
+
 export default function ReceiptScanPage() {
+  const isUiV2 = useUiV2();
+  if (isUiV2) return <Suspense fallback={<p role="status" className="px-4 pt-6 text-k15 text-ink-3">Chargement…</p>}><ReceiptScanScreen /></Suspense>;
+  return <ReceiptScanPageCurrent />;
+}
+
+function ReceiptScanPageCurrent() {
   const user = useAuthenticatedUser();
   const navigate = useNavigate();
   const location = useLocation();

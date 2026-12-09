@@ -9,6 +9,7 @@ import type { ShoppingItem } from '@/hooks/useShoppingList';
 import type { LineEdit } from '@/hooks/useReceiptReview';
 import { formatShoppingQuantity } from '@/lib/shoppingChanges';
 import { rowName, rowUnit, type ReceiptTarget, type ReviewLine } from '@/lib/receiptMatching';
+import { checkReasons, targetValue, toTarget } from './receiptFormat';
 
 interface ReceiptLineCardProps {
   line: ReviewLine;
@@ -22,21 +23,10 @@ interface ReceiptLineCardProps {
   onTarget: (target: ReceiptTarget) => void;
 }
 
-function reasons(line: ReviewLine, read: ReceiptLine): string[] {
-  return [
-    read.confidence === 'low' && 'lecture incertaine',
-    line.match === 'close' && 'produit seulement proche',
-    !line.quantityEdited && line.quantitySource === 'list' && 'quantité de ta liste',
-    !line.quantityEdited && line.quantitySource === 'assumed' && line.target.kind !== 'skip' && (read.quantity === null ? '1 pièce supposée' : 'unité supposée'),
-  ].filter((reason): reason is string => !!reason);
-}
-const targetValue = (target: ReceiptTarget) => target.kind === 'list' ? `list:${target.shoppingId}` : target.kind;
-const toTarget = (value: string): ReceiptTarget => value.startsWith('list:') ? { kind: 'list', shoppingId: value.slice(5) } : { kind: value === 'skip' ? 'skip' : 'new' };
-
 export default function ReceiptLineCard({ line, read, rows, check, note, disabled, onEdit, onTarget }: ReceiptLineCardProps) {
   // A stable label for screen readers: the name as read, whatever is typed since.
   const label = read.name ?? read.raw_text;
-  const why = check ? reasons(line, read) : [];
+  const why = check ? checkReasons(line, read) : [];
   return <li className="kitchen-receipt-line" data-check={check && why.length > 0} data-target={line.target.kind}>
     <p className="kitchen-receipt-raw">{read.raw_text}</p>
     <div className="kitchen-receipt-line-head">
