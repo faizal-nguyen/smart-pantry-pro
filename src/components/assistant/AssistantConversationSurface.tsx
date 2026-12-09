@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAuthSessionOptional } from '@/hooks/useAuthenticatedUser';
-import { keepsSessionTurns, type AssistantSessionMessage } from '@smart/shared';
+import { keepsSessionTurns, SESSION_MESSAGE_MAX_CHARS, type AssistantSessionMessage } from '@smart/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { readAssistantAsk } from '@/hooks/useAskAssistant';
@@ -107,7 +107,7 @@ export default function AssistantConversationSurface({
     dispatchAgentDbChanged(response.actions_executed.flatMap(action => tablesForTool(action.tool)));
     if (!response.conversation_id) setSession(previous => ({ owner, revision: response.memory_revision,
       messages: [...(previous.owner === owner && keepsSessionTurns(previous.revision, response) ? previous.messages : []),
-        { role: 'user' as const, content: response.transcript.slice(0,500) }, { role: 'assistant' as const, content: response.message.slice(0,500) }].slice(-8) }));
+        { role: 'user' as const, content: response.transcript.slice(0,SESSION_MESSAGE_MAX_CHARS.user) }, { role: 'assistant' as const, content: response.message.slice(0,SESSION_MESSAGE_MAX_CHARS.assistant) }].slice(-8) }));
     void queryClient.invalidateQueries({ queryKey: ['assistant-memories'] });
     void queryClient.invalidateQueries({ queryKey: ['assistant-memory-policy'] });
     if (response.conversation_id && !conversationId) {

@@ -207,3 +207,18 @@ Note d'ensemble des quatre cas : 3,81 et 3,88 avant, 4,62 et 4,56 après. Corpus
 Prix : une question de conseil coûte 0,002 à 0,005 USD avec Sol, contre 0,0001 à 0,0002 avec Luna, et prend 3 à 9 secondes au lieu de 1 à 2. Le choix entre deux options varie d'une passe à l'autre (lait ribot, puis kéfir) mais porte toujours un critère.
 
 Coût de la série : environ 0,52 USD, dont 0,03 USD pour une passe arrêtée afin de corriger le faux positif.
+
+## Le dernier échange perdu dans un contexte chargé (9 décembre 2026, 9 h 19)
+
+Essai du propriétaire en production, Sol en place : la réponse à « Bienfait pour la santé ? » redit point par point la réponse précédente (protéines et calcium, lactose, microbiote, sucres ajoutés), et le contrôle des redites ne la réécrit pas. Rejouée hors ligne, la détection trouve pourtant 6 phrases répétées sur 7, et la réécriture appelée directement avec Sol rend une réponse courte et neuve en 2,5 s.
+
+Cause : le contexte envoyé au modèle tenait dans 2 000 tokens (8 000 caractères). Un profil partagé proche de sa limite (2 400 caractères), huit souvenirs et un résumé en prennent l'essentiel ; la réponse précédente de Sol, environ 1 000 caractères, ne tenait plus et était retirée entière. Le modèle ne voyait donc pas ce qu'il venait de dire, et le contrôle des redites non plus. Les réponses courtes de Luna (300 à 450 caractères) passaient, d'où des relances qui marchaient jusque-là. Le banc ne le voyait pas : son foyer fictif a un petit profil.
+
+Corrections :
+- le dernier échange (la dernière réponse, jusqu'à 2 000 caractères, et la question qui la suit) est toujours envoyé ; les échanges plus anciens prennent la place restante ;
+- le budget du contexte passe à 3 000 tokens, pour que ce dernier échange tienne après un profil, huit souvenirs et un résumé pleins ;
+- historique désactivé, l'app renvoyait les réponses de la session coupées à 500 caractères ; elle renvoie maintenant la dernière jusqu'à 2 000, comme le serveur l'attendait déjà ;
+- le banc note pour chaque cas le rôle et l'objet de chaque appel de modèle (`model_purposes`), pour voir une réécriture ou le rôle conseil à l'œuvre ; le cas `conseil.05` rejoue l'échange de 9 h 19 (corpus `assistant-trous-v5`).
+
+Coût du diagnostic : environ 0,06 USD.
+

@@ -7,7 +7,7 @@ import { DAHL_REPLY, type QualityCase, type Turn } from './corpus.js';
 import { RAMEN } from './explore.js';
 
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
-export const TROUS_VERSION = 'assistant-trous-v4';
+export const TROUS_VERSION = 'assistant-trous-v5';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -65,6 +65,11 @@ export const TROUS: QualityCase[] = [
   { id: 'conseil.03', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Parce qu’en général je mettais du yaourt nature',
     history: [{ role: 'user', content: 'Si je veux faire mariner du poulet avec des épices indiennes, je le fais mariner d’abord dans le lait ribot puis après les épices ?' }, { role: 'assistant', content: 'Mélange directement les épices au lait ribot : pour 1 kg de poulet, compte 250 ml de lait ribot, 1 c. à soupe de garam masala, 1 c. à café de curcuma, 1 c. à café de cumin et du sel. Enrobe bien le poulet, couvre et laisse mariner 2 à 12 h au réfrigérateur, puis égoutte-le avant cuisson.' }],
     good: 'Tranche entre yaourt et lait ribot pour cette marinade : par exemple le yaourt, plus épais, accroche les épices et colore mieux à la cuisson ; le lait ribot, plus fluide, pénètre et attendrit. Dit lequel elle devrait garder et pourquoi, sans attendre qu’elle redemande, et sans répéter les quantités et la durée déjà données.' },
+  // iPhone 2026-12-09, 9 h 19, with Sol: the first answer already gave proteins, calcium, lactose and the microbiome;
+  // the second said them again as a list. The repeat guard should leave only what is new.
+  { id: 'conseil.05', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Bienfait pour la santé ?',
+    history: [{ role: 'user', content: 'Prendre du kéfir ou lait ribot au petit déj ? C’est bien ?' }, { role: 'assistant', content: 'Je prendrais du lait ribot nature au petit déj : plus doux et généralement sans le côté pétillant du kéfir, il se boit facilement le matin. Le kéfir de lait est mieux si tu recherches une saveur plus acidulée, mais il n’est pas forcément meilleur pour la santé.\n\nOui, c’est une bonne option comme produit laitier :\n- Protéines et calcium, dans les deux ; les matières grasses dépendent surtout du lait utilisé.\n- Les ferments consomment une partie du lactose : ils peuvent être mieux tolérés que le lait, sans être sans lactose.\n- Prends-les nature, sans sucres ajoutés ; le sucre mentionné sur l’étiquette peut simplement être le lactose restant.\n\nLes effets sur le microbiote sont étudiés, mais dépendent des ferments et du produit : pas de bénéfice digestif garanti. Je parle ici du kéfir de lait, pas du kéfir de fruits, qui n’a pas les mêmes apports.' }],
+    good: 'La réponse précédente a déjà donné protéines, calcium, lactose, sucres ajoutés et microbiote : n’en redit aucun. Apporte du nouveau (par exemple ce que les ferments vivants changent selon le produit pasteurisé ou non, le lait ribot pauvre en matières grasses parce qu’issu du babeurre, une portion repère d’un verre), ou dit en une phrase qu’il n’y a rien de plus d’établi et propose une suite.' },
   { id: 'conseil.04', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Pour saisir un steak, huile ou beurre ?',
     good: 'Tranche : une huile qui supporte le feu vif (tournesol, ou olive ; pas d’arachide, les cacahuètes sont exclues du profil) pour saisir, le beurre ajouté en fin de cuisson pour arroser et parfumer, parce qu’il brûle vite seul. Donne le geste (poêle très chaude, steak sec, ne pas le bouger) en quelques mots.' },
   { id: 'relance.04', category: 'relance', autonomy: 'propose', history: DAHL, prompt: 'À l’étape 3, c’est quoi déjà ?',

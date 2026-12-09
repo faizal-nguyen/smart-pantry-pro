@@ -204,7 +204,10 @@ export interface ReliableMemoryMetadata {
   version: number; destination: MemoryDestination | null; payload: MemoryFactPayload | Record<string, never> | null;
   semantic_key: string | null; policy_revision: number | null; profile_version: number | null;
 }
+// History off, the app sends back this session's turns: a reply of the strongest model runs past 500 characters,
+// and the server reads the last one up to 2 000, as ContextBuilder does (iPhone 2026-12-09, kéfir).
+export const SESSION_MESSAGE_MAX_CHARS = { user: 500, assistant: 2000 } as const;
 export const AssistantSessionMessagesSchema = z.array(z.object({
-  role: z.enum(['user', 'assistant']), content: z.string().min(1).max(500),
+  role: z.enum(['user', 'assistant']), content: z.string().min(1).max(SESSION_MESSAGE_MAX_CHARS.assistant),
 }).strict()).max(8);
 export type AssistantSessionMessage = z.infer<typeof AssistantSessionMessagesSchema>[number];
