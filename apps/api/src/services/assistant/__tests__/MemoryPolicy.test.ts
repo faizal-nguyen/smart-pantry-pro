@@ -1,4 +1,4 @@
-import { allowedMemory, allowedMessage, allowedSummary, allowedSession, privateProfileTerms, sameMemoryPolicy } from '../MemoryPolicy.js';
+import { allowedMemory, allowedMessage, allowedSummary, allowedSession, modelHistoryMessages, privateProfileTerms, sameMemoryPolicy } from '../MemoryPolicy.js';
 import { memoryModelToolResult } from '../MemoryModelOutput.js';
 import { emptyNutritionProfile, keepsSessionTurns } from '@smart/shared';
 import { policy, memory, message, summary, session, OTHER, CONV } from '../__fixtures__/memory.js';
@@ -102,6 +102,27 @@ describe('the assistant keeps its thread (audit 2026-11-04)',()=>{
       const terms=privateProfileTerms({ ...emptyNutritionProfile(),consent:true,avoidedIngredients:[term] });
       expect(allowedMessage(message({ content }),policy(),terms)).toBe(false);
     });
+  describe('the latest reply reaches the model even when it speaks of health (owner decision, 2026-12-09)',()=>{
+    const thread=[message({ id:'q0',content:'J’ai une allergie aux arachides' }),message({ id:'a0',role:'assistant',content:'Pas forcément meilleur pour la santé.' }),
+      message({ id:'q1',content:'Kéfir ou lait ribot ?' }),message({ id:'a1',role:'assistant',content:'Le lait ribot, pas parce qu’il serait meilleur pour la santé.' }),
+      message({ id:'q2',content:'Bienfait pour la santé ?' })];
+    test('profile unshared: only the latest reply skips the text filter',()=>{
+      expect(modelHistoryMessages(thread,policy()).map(row=>row.id)).toEqual(['q1','a1']);
+    });
+    test('an unshared profile term in the latest reply does not hide it either',()=>{
+      const terms=privateProfileTerms({ ...emptyNutritionProfile(),consent:true,avoidedIngredients:['arachide'] });
+      const rows=[message({ id:'q',content:'Une sauce satay ?' }),message({ id:'a',role:'assistant',content:'Une satay sans arachides, au tahini.' })];
+      expect(modelHistoryMessages(rows,policy(),terms).map(row=>row.id)).toEqual(['q','a']);
+    });
+    test('the latest reply still needs the right owner, revision and expiry',()=>{
+      for(const late of [message({ id:'a',role:'assistant',content:'Santé',policy_revision:3 }),message({ id:'a',role:'assistant',content:'Santé',user_id:OTHER }),
+        message({ id:'a',role:'assistant',content:'Santé',expires_at:'2000-01-01' })])
+        expect(modelHistoryMessages([message({ id:'q' }),late],policy()).map(row=>row.id)).toEqual(['q']);
+    });
+    test('profile shared: nothing changes, every message passes',()=>{
+      expect(modelHistoryMessages(thread,policy({ shareProfile:true })).map(row=>row.id)).toEqual(['q0','a0','q1','a1','q2']);
+    });
+  });
   test('client session turns survive a new memory, not a revocation; older APIs keep the old rule',()=>{
     expect(keepsSessionTurns(4,{ memory_revision:5,history_floor:2 })).toBe(true);
     expect(keepsSessionTurns(4,{ memory_revision:5,history_floor:5 })).toBe(false);

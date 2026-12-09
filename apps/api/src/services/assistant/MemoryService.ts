@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/supabase.js';
 import { assistantConversationTitle,MemoryCommandSchema, MemoryPolicySchema, MemoryWriteResultSchema, type MemoryCommand, type MemoryWriteResult, type MemoryPolicy, type ReliableMemoryMetadata, classifyMemoryFact, normalizeMemoryText, NutritionProfileSettingsSchema } from '@smart/shared';
 import { memoryRpc } from './memoryRpc.js';
-import { allowedMemory, allowedMessage, allowedSummary, allowedSession, privateProfileTerms } from './MemoryPolicy.js';
+import { allowedMemory, allowedMessage, allowedSummary, allowedSession, modelHistoryMessages, privateProfileTerms } from './MemoryPolicy.js';
 
 type Tables = Database['public']['Tables'];
 type ConversationRow = Tables['assistant_conversations']['Row'] & { policy_revision?: number | null; expires_at?: string | null };
@@ -674,7 +674,7 @@ export class MemoryService {
       this.getRecentMessages(conversationId, userId, 100), this.getLatestSummary(conversationId, userId),
       this.getActiveSessionContext(userId, { conversationId }),
     ]);
-    return { messages: messages.filter(row => allowedMessage(row, policy, terms)).slice(-limit),
+    return { messages: modelHistoryMessages(messages, policy, terms).slice(-limit),
       summary: summary && allowedSummary(summary, policy, terms) ? summary : null,
       session: session.filter(row => allowedSession(row, policy, conversationId, terms)), privateTerms: terms };
   }

@@ -55,12 +55,27 @@ export function durablePreferenceText(text: string): boolean {
   if (fact && !['session', 'feedback'].includes(fact.destination)) return true;
   return fact?.destination !== 'session' && /\b(souviens|retiens|memorise|prefer\w*|aime\w*|habitude\w*|habituellement)\b/.test(normalizeMemoryText(text));
 }
-export function allowedMessage(row: AssistantMessage, policy: MemoryPolicy, terms: string[] = []): boolean {
+/** Owner, revision, expiry and role: what every message must pass, whatever it says. */
+function allowedMessageRow(row: AssistantMessage, policy: MemoryPolicy): boolean {
   if (row.expires_at && (!Number.isFinite(Date.parse(row.expires_at)) || Date.parse(row.expires_at) <= Date.now())) return false;
   if (classifyMemoryFact(row.content)?.destination === 'session' &&
     (!Number.isFinite(Date.parse(row.created_at)) || Date.parse(row.created_at) < Date.now() - 24 * 3600 * 1000)) return false;
   return policy.saveHistory && row.user_id === policy.userId && withinMemoryHistory(policy, row.policy_revision) &&
-    ['user', 'assistant'].includes(row.role) && allowedHistoryText(row.content, policy, terms);
+    ['user', 'assistant'].includes(row.role);
+}
+export function allowedMessage(row: AssistantMessage, policy: MemoryPolicy, terms: string[] = []): boolean {
+  return allowedMessageRow(row, policy) && allowedHistoryText(row.content, policy, terms);
+}
+/**
+ * The messages of one conversation the model may read, oldest first.
+ * The assistant's latest reply skips the text filter (owner decision, 2026-12-09): it is what the person just read
+ * on screen. Dropped because it said « santé », it left the model and the repeat guard blind to what had just been
+ * said, and the next answer started over. Older messages, other conversations, memories and what the person says
+ * about themselves keep the filter.
+ */
+export function modelHistoryMessages<T extends AssistantMessage>(rows: T[], policy: MemoryPolicy, terms: string[] = []): T[] {
+  const latestReply = [...rows].reverse().find(row => row.role === 'assistant');
+  return rows.filter(row => row === latestReply ? allowedMessageRow(row, policy) : allowedMessage(row, policy, terms));
 }
 export function allowedSummary(row: AssistantConversationSummary, policy: MemoryPolicy, terms: string[] = []): boolean {
   return policy.saveHistory && row.user_id === policy.userId && withinMemoryHistory(policy, row.policy_revision) &&
