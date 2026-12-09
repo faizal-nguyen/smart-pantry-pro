@@ -1,11 +1,14 @@
 /**
- * Refonte 2026-12-08 : la nouvelle interface (prototype kitchen-ui) est derrière un interrupteur
- * jusqu'à la fin de la phase 1. « v1 » est l'interface actuelle, « v2 » la nouvelle.
- * Le choix est gardé sur l'appareil ; `?ui=v2` ou `?ui=v1` dans l'adresse le change.
+ * Refonte 2026-12-08 : « v1 » est l'ancienne interface, « v2 » la nouvelle (prototype kitchen-ui).
+ * Depuis la fin de la phase 1 (2026-12-09), la nouvelle est celle par défaut ; l'ancienne reste
+ * accessible depuis Profil → Apparence. Le choix est gardé sur l'appareil ; `?ui=v2` ou `?ui=v1`
+ * dans l'adresse le change.
  */
 export type UiVersion = 'v1' | 'v2';
 
 export const UI_VERSION_STORAGE_KEY = 'kitchen-ui-version';
+/** L'interface d'un appareil qui n'a rien choisi. */
+export const DEFAULT_UI_VERSION: UiVersion = 'v2';
 const UI_VERSION_EVENT = 'kitchen-ui-version-change';
 const UI_VERSION_PARAM = 'ui';
 
@@ -24,7 +27,7 @@ export function readUiVersion(): UiVersion {
   } catch {
     /* Stockage refusé : le choix fait pendant cette visite s'applique. */
   }
-  return fallbackVersion ?? 'v1';
+  return fallbackVersion ?? DEFAULT_UI_VERSION;
 }
 
 export function setUiVersion(version: UiVersion): void {

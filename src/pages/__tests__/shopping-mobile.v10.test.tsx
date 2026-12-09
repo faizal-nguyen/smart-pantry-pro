@@ -5,6 +5,8 @@ import SmartShoppingList from '../SmartShoppingList';
 const owner='00000000-0000-4000-8000-000000000001';
 const mockAdd=jest.fn(),mockToggle=jest.fn(),mockUndo=jest.fn(),mockAdopt=jest.fn();
 let mockPending=false,mockChange:{ commandId:string;message:string }|null=null;
+// Ce test couvre l'ancienne interface : la nouvelle est celle par défaut depuis le 2026-12-09.
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:owner }) }));
 const FLOUR={ id:'line',product:{ name:'Farine' },quantity:1,unit:'kg',is_purchased:false };
 let mockList:Record<string,unknown>[]=[FLOUR],mockOrder:string[]|null=null,mockLoading=false,mockPreferencesLoading=false;

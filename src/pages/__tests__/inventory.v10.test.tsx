@@ -21,6 +21,8 @@ const stock = {
   adjustLots: jest.fn().mockResolvedValue({ command_id: 'cmd-bulk' }), consumeItem: jest.fn(),
   removeInventoryItem: jest.fn().mockResolvedValue({ command_id: 'cmd-remove' }),
 };
+// Ce test couvre l'ancienne interface : la nouvelle est celle par défaut depuis le 2026-12-09.
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/hooks/useInventory', () => ({ useInventory: () => stock }));
 const mockAddShopping = jest.fn();

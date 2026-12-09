@@ -6,6 +6,8 @@ function Probe({ label }: { label: string }) {
   return <button onClick={toggleTheme}>{label}: {theme}</button>;
 }
 afterEach(()=>jest.restoreAllMocks());
+// Le thème ne compte que dans l'ancienne interface (la nouvelle n'existe qu'en clair pour l'instant).
+jest.mock('@/lib/uiVersion', () => ({ ...jest.requireActual('@/lib/uiVersion'), readUiVersion: () => 'v1' }));
 // Colorize 2026-12-07: with nothing chosen, the theme follows the device; a choice made in the app wins.
 function deviceDark(matches:boolean) {
   const listeners:(()=>void)[]=[];

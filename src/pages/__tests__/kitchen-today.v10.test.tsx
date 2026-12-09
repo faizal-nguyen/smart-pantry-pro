@@ -21,6 +21,8 @@ const stock = { inventory: [] as unknown[], loading: false, error: null as Error
 const shopping = { getPurchasedCount: () => 0, pendingTransfer: null as unknown, error: null as Error | null, refetch: jest.fn().mockResolvedValue(undefined) };
 let share: unknown = null;
 
+// Ce test couvre l'ancienne interface : la nouvelle est celle par défaut depuis le 2026-12-09.
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/hooks/useInventory', () => ({ useInventory: () => stock }));
 jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => shopping }));
