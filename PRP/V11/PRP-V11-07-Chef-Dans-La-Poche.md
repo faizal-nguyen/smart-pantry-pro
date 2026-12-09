@@ -200,6 +200,13 @@ Mesures : la série « trous » (20 cas) passe de 2,99 à 4,04 et 3,85 ; la non-
 
 Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
 
+### 6.7 Réalisé : questions de conseil (9 décembre 2026)
+
+- **Trancher :** entre deux produits ou deux façons de faire, le chef donne son choix, le critère et quand l'autre est meilleur ; jamais « choisis celui que tu préfères ».
+- **Repères établis :** protéines, calcium, matières grasses, sucres ajoutés, fibres, ce que la fabrication change ; ce qui est seulement étudié en une phrase ; ni guérison, ni dose, ni régime. La règle des outils n'interdit plus les éléments nutritifs absents de `read_food_guidance`.
+- **Pas de redite :** ni conseil, ni quantité, ni durée déjà donnés.
+- Validé par le propriétaire le 9 décembre 2026, formulation ferme comprise. Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

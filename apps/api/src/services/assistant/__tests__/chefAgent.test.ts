@@ -29,7 +29,7 @@ import {
   postcheckChefOutput,
   type AssistantStreamEvent,
 } from '../chefAgent';
-import { ASSISTANT_VOICE } from '../assistantVoice';
+import { ASSISTANT_VOICE, VOICE_REMINDER } from '../assistantVoice';
 import { WEEK_PLAN_PROMPT } from '../weekPlan/weekPlanPrompt';
 
 describe('chefAgent — isRecipeTool', () => {
@@ -302,11 +302,12 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
   });
 
   it('the advice rules validated on 2026-12-09 (iPhone, kéfir): decide, give established food facts, never repeat', () => {
-    expect(ASSISTANT_VOICE).toContain('Quand la personne hésite entre deux produits ou deux façons de faire, tranche dès la première réponse');
-    expect(ASSISTANT_VOICE).toContain('Jamais « choisis celui que tu préfères ».');
+    expect(ASSISTANT_VOICE).toContain('Quand la personne hésite entre deux produits ou deux façons de faire (« kéfir ou lait ribot ? », « en général je mettais du yaourt »), tranche dès la première réponse');
+    expect(ASSISTANT_VOICE).toContain('Jamais « choisis celui que tu préfères », « celui que tu aimes » ni « les deux marchent » sans choix.');
     expect(ASSISTANT_VOICE).toMatch(/Pour un aliment courant, donne les repères établis \(protéines, calcium, matières grasses, sucres ajoutés, fibres\)/);
     expect(ASSISTANT_VOICE).toContain('Jamais de promesse de guérison, de dose ni de régime.');
-    expect(ASSISTANT_VOICE).toContain('Ne répète pas un conseil déjà donné dans cette conversation : avance.');
+    expect(ASSISTANT_VOICE).toContain('Ne répète pas un conseil, une quantité ou une durée déjà donnés dans les échanges précédents : avance avec ce qui est nouveau.');
+    expect(VOICE_REMINDER).toContain('rien de ce que tu as déjà dit dans les échanges précédents');
   });
 
   it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
