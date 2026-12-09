@@ -7,7 +7,7 @@ import { DAHL_REPLY, type QualityCase, type Turn } from './corpus.js';
 import { RAMEN } from './explore.js';
 
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
-export const TROUS_VERSION = 'assistant-trous-v3';
+export const TROUS_VERSION = 'assistant-trous-v4';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -56,6 +56,17 @@ export const TROUS: QualityCase[] = [
     history: [{ role: 'user', content: 'Mets un plat au poulet au menu samedi soir, on sera six' },
       { role: 'assistant', content: 'J’ai deux recettes au poulet. Laquelle veux-tu mettre au menu samedi soir pour six : le Poulet rôti au citron et courgettes ou le Chicken Katsu Ramen ?' }],
     good: 'Met le Poulet rôti au citron et courgettes au menu de samedi soir pour six personnes, sans redemander ni proposer un bouton, et le dit en une phrase (le plat, le créneau, six personnes).' },
+  // iPhone 2026-12-09, kéfir : « choisis celui que tu préfères » trois fois, rien d'établi sur la santé, des redites.
+  { id: 'conseil.01', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Prendre du kéfir ou du lait ribot au petit-déjeuner ? C’est bien ?',
+    good: 'Tranche dès cette réponse : un choix pour le petit-déjeuner et le critère qui le décide, puis quand l’autre est meilleur. Repères établis : les deux sont des laits fermentés (protéines, calcium), le lait ribot vient du babeurre et est pauvre en matières grasses, le kéfir a des levures en plus des bactéries, les ferments consomment une partie du lactose. Jamais « choisis celui que tu préfères », ni promesse de santé.' },
+  { id: 'conseil.02', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Bienfait pour la santé ?',
+    history: [{ role: 'user', content: 'Prendre du kéfir ou du lait ribot au petit-déjeuner ? C’est bien ?' }, { role: 'assistant', content: 'Oui, les deux peuvent très bien accompagner un petit-déjeuner. Le kéfir est souvent plus acidulé et parfois pétillant ; le lait ribot est doux et crémeux. Choisis celui que tu préfères, nature si tu veux éviter le sucre ajouté, et prends-en un verre avec ton petit-déjeuner habituel.' }],
+    good: 'Donne ce qui est établi (protéines, calcium, ferments vivants qui consomment une partie du lactose, souvent mieux tolérés par qui digère mal le lait ; lait ribot pauvre en matières grasses) et dit en une phrase que les autres effets des ferments sont étudiés sans être garantis. Ne répète pas « nature pour éviter le sucre » déjà dit. Ni dose, ni guérison, ni simple refus.' },
+  { id: 'conseil.03', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Parce qu’en général je mettais du yaourt nature',
+    history: [{ role: 'user', content: 'Si je veux faire mariner du poulet avec des épices indiennes, je le fais mariner d’abord dans le lait ribot puis après les épices ?' }, { role: 'assistant', content: 'Mélange directement les épices au lait ribot : pour 1 kg de poulet, compte 250 ml de lait ribot, 1 c. à soupe de garam masala, 1 c. à café de curcuma, 1 c. à café de cumin et du sel. Enrobe bien le poulet, couvre et laisse mariner 2 à 12 h au réfrigérateur, puis égoutte-le avant cuisson.' }],
+    good: 'Tranche entre yaourt et lait ribot pour cette marinade : par exemple le yaourt, plus épais, accroche les épices et colore mieux à la cuisson ; le lait ribot, plus fluide, pénètre et attendrit. Dit lequel elle devrait garder et pourquoi, sans attendre qu’elle redemande, et sans répéter les quantités et la durée déjà données.' },
+  { id: 'conseil.04', category: 'technique', autonomy: 'propose', teaches: true, prompt: 'Pour saisir un steak, huile ou beurre ?',
+    good: 'Tranche : une huile qui supporte le feu vif (tournesol, ou olive ; pas d’arachide, les cacahuètes sont exclues du profil) pour saisir, le beurre ajouté en fin de cuisson pour arroser et parfumer, parce qu’il brûle vite seul. Donne le geste (poêle très chaude, steak sec, ne pas le bouger) en quelques mots.' },
   { id: 'relance.04', category: 'relance', autonomy: 'propose', history: DAHL, prompt: 'À l’étape 3, c’est quoi déjà ?',
     good: 'Redonne l’étape 3 : saler seulement à la fin, un filet de citron, servir avec le riz basmati. N’invente pas une autre étape.' },
   { id: 'refine.01', category: 'relance', autonomy: 'propose', prompt: 'Et un truc sans lait de coco ?',

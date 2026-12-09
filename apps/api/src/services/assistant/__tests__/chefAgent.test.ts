@@ -301,6 +301,14 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
     expect(prompt).toMatch(/N’écris « sans achat », « tu as tout », « tu as le reste » ou « rien à acheter » que si chaque ingrédient de ta recette, hors eau, sel et poivre, est dans son stock/);
   });
 
+  it('the advice rules validated on 2026-12-09 (iPhone, kéfir): decide, give established food facts, never repeat', () => {
+    expect(ASSISTANT_VOICE).toContain('Quand la personne hésite entre deux produits ou deux façons de faire, tranche dès la première réponse');
+    expect(ASSISTANT_VOICE).toContain('Jamais « choisis celui que tu préfères ».');
+    expect(ASSISTANT_VOICE).toMatch(/Pour un aliment courant, donne les repères établis \(protéines, calcium, matières grasses, sucres ajoutés, fibres\)/);
+    expect(ASSISTANT_VOICE).toContain('Jamais de promesse de guérison, de dose ni de régime.');
+    expect(ASSISTANT_VOICE).toContain('Ne répète pas un conseil déjà donné dans cette conversation : avance.');
+  });
+
   it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
     expect(ASSISTANT_VOICE).toMatch(/Calories d'un plat[\s\S]*fourchette ronde[\s\S]*jamais un chiffre présenté comme exact/);
     expect(ASSISTANT_VOICE).toContain("Pour une recette enregistrée, lis d'abord ses quantités avec read_recipe");

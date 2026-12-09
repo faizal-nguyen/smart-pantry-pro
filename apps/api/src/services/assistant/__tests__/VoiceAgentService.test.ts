@@ -1676,6 +1676,14 @@ describe('assistant reliability (audit 2026-11-07)',()=>{
     return new VoiceAgentService(ai,mockTranscriber,new ToolRegistry(),registry,writer as unknown as ActionLogWriter,
       new ConfirmationTokenSigner(SECRET),{modelConfig:benchmarkConfig('baseline'),now:()=>now});
   }
+  it('established food facts are not forbidden when read_food_guidance has nothing on the food (iPhone 2026-12-09, kéfir)',async()=>{
+    const {ai,requests}=scripted([{content:'ok'}]);
+    await serviceAt(new Date(),ai).handleRequest({...input,text:'Le kéfir, c’est bien ?'},makeCtx());
+    const system=String(requests[0].messages[0].content);
+    expect(system).toContain('No invented medical claims, cures or doses.');
+    expect(system).toContain('even when read_food_guidance has nothing on it');
+    expect(system).not.toContain('No invented medical claims, nutrients, cures or doses.');
+  });
   it('recipe commands search the recipe first, and past dates are said as past (iPhone 2026-11-07)',async()=>{
     const {ai,requests}=scripted([{content:'ok'}]);
     await serviceAt(new Date(),ai).handleRequest({...input,text:'Bonjour'},makeCtx());
