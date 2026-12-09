@@ -31,6 +31,8 @@ interface EditShoppingItemDialogProps {
     linePrice?: number | null;
     storeSection?: string;
   }) => Promise<unknown>;
+  /** Refonte 2026-12-09 : « Retirer des courses » dans la fiche, quand l'écran n'offre pas d'autre accès au clavier. */
+  onRemove?: () => void;
 }
 
 const CATEGORIES = [
@@ -71,7 +73,8 @@ const EditShoppingItemDialog = ({
   item, 
   open, 
   onOpenChange, 
-  onSave 
+  onSave,
+  onRemove,
 }: EditShoppingItemDialogProps) => {
   const [saving,setSaving] = useState(false);
   const [saveError,setSaveError] = useState<string|null>(null);
@@ -222,6 +225,12 @@ const EditShoppingItemDialog = ({
           </div>
 
           <DialogFooter>
+            {onRemove && (
+              <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={saving}
+                onClick={() => { onOpenChange(false); onRemove(); }}>
+                Retirer des courses
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Annuler
             </Button>
