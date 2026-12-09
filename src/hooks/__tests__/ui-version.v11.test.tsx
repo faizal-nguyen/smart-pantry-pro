@@ -3,7 +3,7 @@ import { applyUiVersionFromUrl, consumeUiVersionParam, readUiVersion, setUiVersi
 import { useUiV2 } from '../useUiVersion';
 import { useTheme } from '../useTheme';
 
-// Refonte 2026-12-08 : la nouvelle interface reste derrière un interrupteur jusqu'à la fin de la phase 1.
+// Refonte 2026-12-08 : la nouvelle interface est derrière un interrupteur ; elle est celle par défaut depuis le 2026-12-09.
 function Probe() {
   const isV2 = useUiV2();
   const { theme } = useTheme();
@@ -15,21 +15,21 @@ beforeEach(() => {
   document.documentElement.className = '';
 });
 
-test("l'interface actuelle reste celle par défaut", () => {
-  expect(readUiVersion()).toBe('v1');
+test("la nouvelle interface est celle par défaut d'un appareil qui n'a rien choisi", () => {
+  expect(readUiVersion()).toBe('v2');
   render(<Probe />);
-  expect(screen.getByText(/^actuelle/)).toBeInTheDocument();
-  expect(document.documentElement).not.toHaveClass('ui-v2');
-});
-
-test("l'interrupteur active la nouvelle interface partout et garde le choix", () => {
-  render(<Probe />);
-  act(() => setUiVersion('v2'));
   expect(screen.getByText(/^nouvelle/)).toBeInTheDocument();
   expect(document.documentElement).toHaveClass('ui-v2');
-  expect(localStorage.getItem('kitchen-ui-version')).toBe('v2');
+});
+
+test("l'interrupteur rend l'ancienne interface partout et garde le choix", () => {
+  render(<Probe />);
   act(() => setUiVersion('v1'));
+  expect(screen.getByText(/^actuelle/)).toBeInTheDocument();
   expect(document.documentElement).not.toHaveClass('ui-v2');
+  expect(localStorage.getItem('kitchen-ui-version')).toBe('v1');
+  act(() => setUiVersion('v2'));
+  expect(document.documentElement).toHaveClass('ui-v2');
 });
 
 test("?ui=v2 dans l'adresse active la nouvelle interface, ?ui=v1 la retire, le reste est ignoré", () => {
@@ -74,7 +74,13 @@ test('avant le premier affichage, la nouvelle interface est posée en clair (pub
   expect(window.location.search).toBe('');
   expect(document.documentElement).toHaveClass('ui-v2');
   expect(document.documentElement).not.toHaveClass('dark');
+  // Rien de choisi : la nouvelle interface, en clair.
   localStorage.removeItem('kitchen-ui-version');
+  new Function(boot)();
+  expect(document.documentElement).toHaveClass('ui-v2');
+  expect(document.documentElement).not.toHaveClass('dark');
+  // L'ancienne interface choisie : le thème sombre de l'appareil revient.
+  localStorage.setItem('kitchen-ui-version', 'v1');
   new Function(boot)();
   expect(document.documentElement).not.toHaveClass('ui-v2');
   expect(document.documentElement).toHaveClass('dark');

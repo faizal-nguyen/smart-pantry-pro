@@ -5,6 +5,7 @@
   try {
     var saved = localStorage.getItem('theme');
     // Refonte 2026-12-08 : la nouvelle interface (src/lib/uiVersion.ts) n'existe qu'en clair ;
+    // elle est celle par défaut depuis le 2026-12-09 (seul « v1 » enregistré rend l'ancienne).
     // `?ui=v2` ou `?ui=v1` dans l'adresse la change avant le premier affichage.
     var params = new URLSearchParams(window.location.search);
     var requested = params.get('ui');
@@ -15,7 +16,7 @@
       var query = params.toString();
       history.replaceState(history.state, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
     }
-    var uiV2 = localStorage.getItem('kitchen-ui-version') === 'v2';
+    var uiV2 = localStorage.getItem('kitchen-ui-version') !== 'v1';
     var dark = !uiV2 && (saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches));
     var root = document.documentElement;
     root.classList.toggle('dark', dark);

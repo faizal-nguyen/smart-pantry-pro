@@ -8,6 +8,8 @@ import { fetchReceipt, fetchReceiptHistory, pendingReceipt, reconcileReceipt, sc
 // V11-01 E5b: « Scanner le ticket »: a photo read, reviewed against the list, applied once, then Courses.
 const OWNER = '00000000-0000-4000-8000-000000000001';
 const SCAN = '70000000-0000-4000-8000-000000000001';
+// Ce test couvre l'ancienne interface : la nouvelle est celle par défaut depuis le 2026-12-09.
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: OWNER }) }));
 jest.mock('@/lib/api', () => ({ ApiError: class extends Error {
   status: number; code?: string;

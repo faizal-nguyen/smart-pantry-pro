@@ -56,7 +56,7 @@ export default function AppearanceSection() {
 
   const chooseInterface = (next: boolean) => {
     setUiVersion(next ? 'v2' : 'v1');
-    toast(next ? 'Nouvelle interface activée' : 'Interface actuelle rétablie', {
+    toast(next ? 'Nouvelle interface activée' : 'Ancienne interface rétablie', {
       description: next ? 'Elle s’applique à tout l’appareil. Tu peux revenir en arrière ici.' : undefined,
     });
   };
@@ -81,8 +81,8 @@ export default function AppearanceSection() {
         <CardContent>
           <div className="mb-5 flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <label htmlFor="ui-v2-switch" className="text-sm font-medium">Nouvelle interface (aperçu)</label>
-              <p id="ui-v2-switch-hint" className="text-sm text-muted-foreground">La refonte en cours de Kitchen OS, sur cet appareil seulement.</p>
+              <label htmlFor="ui-v2-switch" className="text-sm font-medium">Nouvelle interface</label>
+              <p id="ui-v2-switch-hint" className="text-sm text-muted-foreground">Celle par défaut. Éteins-la pour retrouver l’ancienne interface, sur cet appareil seulement.</p>
             </div>
             <Switch id="ui-v2-switch" aria-describedby="ui-v2-switch-hint" checked={isUiV2} onCheckedChange={chooseInterface} className="relative mt-0.5 !min-h-0 after:absolute after:-inset-3 after:content-['']" />
           </div>

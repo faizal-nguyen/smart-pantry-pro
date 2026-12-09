@@ -12,18 +12,18 @@ beforeEach(() => {
   document.documentElement.className = '';
 });
 
-test("l'interrupteur active la nouvelle interface, et le choix du thème attend son thème sombre", () => {
+test("la nouvelle interface est allumée par défaut ; l'éteindre rend l'ancienne et le choix du thème", () => {
   render(<AppearanceSection />);
-  const toggle = screen.getByRole('switch', { name: 'Nouvelle interface (aperçu)' });
-  expect(toggle).toHaveAttribute('aria-checked', 'false');
-  expect(screen.getByRole('radio', { name: 'Sombre' })).toBeEnabled();
-
-  fireEvent.click(toggle);
+  const toggle = screen.getByRole('switch', { name: 'Nouvelle interface' });
   expect(toggle).toHaveAttribute('aria-checked', 'true');
-  expect(localStorage.getItem('kitchen-ui-version')).toBe('v2');
   expect(screen.getByRole('radio', { name: 'Sombre' })).toBeDisabled();
   expect(screen.getByText(/La nouvelle interface existe pour l’instant en clair/)).toBeInTheDocument();
 
   fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
   expect(localStorage.getItem('kitchen-ui-version')).toBe('v1');
+  expect(screen.getByRole('radio', { name: 'Sombre' })).toBeEnabled();
+
+  fireEvent.click(toggle);
+  expect(localStorage.getItem('kitchen-ui-version')).toBe('v2');
 });
