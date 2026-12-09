@@ -2,7 +2,7 @@
  * Refonte 2026-12-08 — ce que montre une ligne du nouveau « Mon stock » : la fraîcheur d'un lot en
  * un mot, l'icône 3D du produit et le geste rapide. Pur : les données viennent de useInventory.
  */
-import { APP_LOCALE, calendarDate, calendarDaysUntil } from '@smart/shared';
+import { APP_LOCALE, calendarDate, calendarDaysUntil, formatDate } from '@smart/shared';
 import { USE_SOON_DAYS } from '@/lib/stockOrder';
 import { categorizeProduct } from '@/lib/stockCategories';
 import { stepsFor, type StockStep } from '@/lib/stockSteps';
@@ -18,11 +18,9 @@ export interface LotFreshness {
   days: number | null;
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat(APP_LOCALE, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-/** « 2 déc. » : un jour AAAA-MM-JJ, court. */
+/** « 2 déc. » : un jour AAAA-MM-JJ, court, par le format partagé. */
 export function shortDate(day: string): string {
-  return SHORT_DATE.format(new Date(`${day}T12:00:00Z`));
+  return formatDate(day, 'dayMonthShort');
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import { AnimateNumber } from 'motion-plus/react';
 import { Check, RotateCw } from 'lucide-react';
-import { formatNumber } from '@smart/shared';
+import { APP_LOCALE, formatNumber } from '@smart/shared';
 import type { StockStep } from '@/lib/stockSteps';
 import { Emoji } from '../Emoji';
 import { FreshChip } from '../FreshChip';
@@ -155,7 +155,7 @@ export function StockLotRow({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-k16 font-semibold text-ink">{name}</span>
             <span className="mt-0.5 flex items-center gap-1 text-k14 text-ink-3">
-              <AnimateNumber locales="fr-FR" className="tabular-nums">{quantity}</AnimateNumber>
+              <AnimateNumber locales={APP_LOCALE} className="tabular-nums">{quantity}</AnimateNumber>
               <span>{unitText(quantity, unit)}</span>
               {note && <span className="truncate">· {note}</span>}
               {pending && <span className="ml-1 size-1.5 shrink-0 rounded-full bg-soon" aria-hidden="true" />}

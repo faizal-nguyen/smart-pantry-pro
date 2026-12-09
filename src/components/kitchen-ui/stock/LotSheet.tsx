@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimateNumber } from 'motion-plus/react';
 import { CalendarDays, ChevronRight, Minus, Pencil, Plus } from 'lucide-react';
-import { calendarDate, formatNumber } from '@smart/shared';
+import { APP_LOCALE, calendarDate, formatNumber } from '@smart/shared';
 import type { InventoryItem } from '@/hooks/useInventory';
 import type { StockStep } from '@/lib/stockSteps';
 import { cn } from '@/lib/utils';
@@ -133,7 +133,7 @@ function QuantityCard({ quantity, unit, steps, disabled, onStep, onCorrect }:
         : <Pressable aria-label="Garder la moitié" disabled={disabled || !steps.includes('half') || quantity <= 0} onClick={() => onStep('half')} className={cn(side, 'text-k20 font-bold')}>½</Pressable>}
       <div className="flex items-baseline gap-1.5">
         <span aria-hidden="true" className="flex items-baseline gap-1.5">
-          <AnimateNumber locales="fr-FR" className="text-k40 font-extrabold tracking-[-0.04em] tabular-nums text-ink">{quantity}</AnimateNumber>
+          <AnimateNumber locales={APP_LOCALE} className="text-k40 font-extrabold tracking-[-0.04em] tabular-nums text-ink">{quantity}</AnimateNumber>
           <span className="text-k17 font-semibold text-ink-3">{unitText(quantity, unit)}</span>
         </span>
         {/* La quantité dite une fois, à chaque changement ; les rouleaux de chiffres restent muets. */}
