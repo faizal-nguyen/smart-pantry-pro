@@ -1,5 +1,5 @@
 import { readShareCapture } from '@/services/shareCaptures';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import KitchenWeekPreview from '@/components/meal-planning/KitchenWeekPreview';
 import { formatDate, calendarWeekStart, produceReview } from '@smart/shared';
@@ -28,13 +28,23 @@ import UseSoonStrip from '@/components/kitchen/today/UseSoonStrip';
 import ToCheckFold from '@/components/kitchen/today/ToCheckFold';
 import CookingCheck from '@/components/kitchen/today/CookingCheck';
 import LazyFold from '@/components/kitchen/today/LazyFold';
+import { useUiV2 } from '@/hooks/useUiVersion';
+
+const TodayScreen = lazy(() => import('@/components/kitchen-ui/today/TodayScreen'));
+
+/** « Aujourd'hui » : la nouvelle interface quand elle est activée (refonte, derrière l'interrupteur), l'actuelle sinon. */
+export default function KitchenDashboard() {
+  const isUiV2 = useUiV2();
+  if (isUiV2) return <Suspense fallback={<p role="status" className="px-4 pt-6 text-k15 text-ink-3">Chargement…</p>}><TodayScreen /></Suspense>;
+  return <KitchenDashboardCurrent />;
+}
 
 /**
  * The home (PRP V11-06, section 8): resume, one alert, the meal of tonight (planned, else suggested) with
  * the settings of its ideas, kept for the day,
  * the week on a computer, the stock to use soon, then what is left to check and the advice, folded.
  */
-export default function KitchenDashboard() {
+function KitchenDashboardCurrent() {
   const user = useAuthenticatedUser(), stock = useInventory(), shopping = useShoppingList(), preferences = useRoutinePreferences(), now = useCalendarNow();
   const week = calendarWeekStart(now)!, menu = useWeeklyMenu(week);
   // The days to come run on into next week near the weekend: it is read then, and only then.

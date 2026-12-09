@@ -1,20 +1,17 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AnimateNumber } from 'motion-plus/react';
 import { ChevronDown, Plus, Search } from 'lucide-react';
-import { APP_LOCALE, calendarDate, conservationHint, type ConservationHint } from '@smart/shared';
+import { APP_LOCALE, calendarDate } from '@smart/shared';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useCalendarNow } from '@/hooks/useCalendarNow';
-import { useConservationSettings } from '@/hooks/useConservationSettings';
 import { useInventory, type InventoryItem } from '@/hooks/useInventory';
 import { useProductPhotos } from '@/hooks/useProductPhotos';
 import { useShoppingList } from '@/hooks/useShoppingList';
-import { useStorageLocations } from '@/hooks/useStorageLocations';
 import { hintLabel, openedLabel } from '@/lib/conservationText';
 import { hasReviewInProgress } from '@/lib/inventoryReview';
 import { useOwnedValue } from '@/lib/ownedStorage';
-import { lotLocationKind } from '@/lib/stockConservation';
 import { groupByLocation, isUseSoon, sortLots } from '@/lib/stockOrder';
 import { stepsFor } from '@/lib/stockSteps';
 import { inZone, zoneOptions } from '@/lib/stockZones';
@@ -36,6 +33,7 @@ import { SelectionBar } from './SelectionBar';
 import { StaleCheck } from './StaleCheck';
 import { StockLotRow } from './StockLotRow';
 import { emojiForProduct, lotFreshness, quickStep } from './stockLook';
+import { useLotEstimates } from './useLotEstimates';
 import { useStockActions } from './useStockActions';
 
 const AddProductDialog = lazy(() => import('@/components/inventory/AddProductDialog'));
@@ -57,8 +55,6 @@ export default function StockScreen() {
   const { addToShoppingList, shoppingList = [], loading: shoppingLoading, error: shoppingError } = useShoppingList({ notify: false });
   const actions = useStockActions(stock, user.id, addToShoppingList);
   const photos = useProductPhotos(stock.inventory.map(lot => lot.product_id));
-  const { custom } = useStorageLocations();
-  const conservation = useConservationSettings();
 
   const [query, setQuery] = useState('');
   const [zone, setZone] = useState('all');
@@ -77,20 +73,7 @@ export default function StockScreen() {
   const [formOpen, setFormOpen] = useState<'form' | 'scanner' | null>(null);
 
   // Le repère de conservation d'un lot sans date : une estimation, jamais écrite comme une date.
-  const hints = useMemo(() => {
-    const found = new Map<string, ConservationHint>();
-    if (!conservation.ready) return found;
-    for (const lot of actions.inventory) {
-      if (!(lot.quantity > 0)) continue;
-      const hint = conservationHint(lot, { locationKind: lotLocationKind(lot.location, custom), settings: conservation.settings.get(lot.product_id) });
-      if (hint) found.set(lot.id, hint);
-    }
-    return found;
-  }, [actions.inventory, custom, conservation.ready, conservation.settings]);
-  const estimate = useCallback((lot: InventoryItem) => {
-    const hint = hints.get(lot.id);
-    return hint && hint.start.kind !== 'added' ? hint.from : null;
-  }, [hints]);
+  const { hints, estimate } = useLotEstimates(actions.inventory);
 
   // Un lien vers un produit (depuis « À utiliser bientôt », par exemple) ouvre sa fiche, une fois.
   const linked = useRef<string | null>(null);
