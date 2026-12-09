@@ -32,6 +32,26 @@ test('sends the photos to the vision role and returns a clean French list', asyn
   expect(result.model_receipt.calls[0]).toMatchObject({ role: 'vision', purpose: 'grocery_photo', status: 'completed' });
 });
 
+describe('a photo of a dish is described for the chef instead of failing (owner decision, 2026-12-09)', () => {
+  test('a dish: no products, a short description, and the prompt says how to tell them apart', async () => {
+    const { ai, service } = recognizer(JSON.stringify({ scene: 'plat', items: [],
+      description: ' Des pilons de poulet crus, enrobés d’une marinade rouge type tandoori, dans le panier d’un air fryer. ' }));
+    const result = await service.recognize([{ buffer: JPEG }]);
+    expect(result).toMatchObject({ items: [], scene: 'dish',
+      description: 'Des pilons de poulet crus, enrobés d’une marinade rouge type tandoori, dans le panier d’un air fryer.' });
+    expect(ai.complete.mock.calls[0][0].messages[0].content).toContain('"plat" si la photo montre un plat');
+  });
+  test('products seen make it groceries, and a grocery photo carries no description', async () => {
+    const { service } = recognizer(JSON.stringify({ scene: 'plat', description: 'Une table', items: [{ name: 'Pommes', confidence: 'high' }] }));
+    expect(await service.recognize([{ buffer: JPEG }])).toMatchObject({ scene: 'groceries', description: null });
+  });
+  test('an older answer without a scene, or nothing seen, is « other » without a description; a long one is cut', async () => {
+    expect(await recognizer(JSON.stringify({ items: [] })).service.recognize([{ buffer: JPEG }])).toMatchObject({ scene: 'other', description: null });
+    const long = await recognizer(JSON.stringify({ scene: 'autre', items: [], description: 'x'.repeat(400) })).service.recognize([{ buffer: JPEG }]);
+    expect(long.description).toHaveLength(300);
+  });
+});
+
 test('each product names the photo it is seen on and keeps a barcode only with a right check digit', async () => {
   const { service } = recognizer(JSON.stringify({ items: [
     { name: 'Mayonnaise', brand: 'Kewpie', quantity: 310, unit: 'ml', photo: 2, barcode: '3017620422003', confidence: 'high' },

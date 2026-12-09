@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@jest/globals';
-import { looksLikeRecipe, repeatedSentences, repetitionAsked, repetitionRewriteInstruction, previousReplyText } from '../repeatGuard';
+import { doubtAsked, looksLikeRecipe, repeatedSentences, repetitionAsked, repetitionRewriteInstruction, previousReplyText } from '../repeatGuard';
 
 // iPhone 2026-12-09, after the advice rules: the second answer said again what the first had said.
 const FIRST = 'Au petit-déj, je choisirais le kéfir : il est fermenté et contient des protéines et du calcium, comme le lait ribot. '
@@ -63,6 +63,15 @@ describe('a reply that says again what the last one said (repeat guard, 2026-12-
 
   test.each(['Bienfait pour la santé ?', 'Donc lait ribot ou yaourt nature ?', 'Et pour le dîner ?'])('« %s » does not ask for a repeat', transcript => {
     expect(repetitionAsked(transcript)).toBe(false);
+  });
+
+  test.each(['T’es sûre de ce que tu me dis ? Ou tu inventes ?', 'Tu es sûr ?', 'Es-tu sûr de la température ?', 'C’est vrai ?', 'Tu te trompes pas ?', 'Quelle source ?'])(
+    '« %s » doubts the last answer: the guard stays out of it', transcript => {
+      expect(doubtAsked(transcript)).toBe(true);
+    });
+
+  test.each(['Bienfait pour la santé ?', 'Je suis sûr que j’ai du riz', 'Et pour le dîner ?', 'Une sauce sûre pour un bébé ?'])('« %s » is not a doubt', transcript => {
+    expect(doubtAsked(transcript)).toBe(false);
   });
 
   test('a recipe given again (« pour six ça donne quoi ? ») is recognised by its ingredient lines or numbered steps', () => {

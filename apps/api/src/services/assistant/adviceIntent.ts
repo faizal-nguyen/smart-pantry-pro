@@ -14,7 +14,9 @@ const KNOW_HOW = new RegExp([
   '\\b(?:difference entre|vaut[ -]il mieux|vaut mieux|bienfaits?|sante|nutritif|nutrition|proteines?|vitamines?|astuces?|conseils?)\\b',
   '\\bc est (?:bien|bon|mieux|sain|grave|normal)\\b',
   '\\best[ -]ce (?:bien|bon|grave|normal|sain)\\b',
-  '\\bcombien de temps\\b.*\\b(?:garde|conserve|cuire|cuisson|repos|mariner|cuit)',
+  '\\bcombien de (?:temps|minutes)\\b.*\\b(?:garde|conserve|cuire|cuisson|repos|mariner|cuit)',
+  // « combien de minutes et quelle température au Ninja ? » (iPhone, 2026-12-09)
+  '\\b(?:quelle|a quelle) temperatures?\\b',
 ].join('|'), 'u');
 /** A cooking gesture asked as a question: « je le fais mariner d'abord dans le lait ribot ? ». */
 const GESTURE_QUESTION = /\b(?:mariner|marinade|saisir|blanchir|dorer|reposer|decongeler|congeler|saler|braiser|mijoter|frire|emulsionner|fouetter|petrir|attendrir)\b[^?]*\?/u;
@@ -30,8 +32,10 @@ const NOT_ADVICE = new RegExp([
 const MAX_FOLLOW_UP_CHARS = 120;
 
 function plain(text: string): string {
+  // A « 📷 » line describes a joined photo (a dish, groceries): its words are not the question (2026-12-09).
+  const question = text.split('\n').filter(line => !line.trim().startsWith('📷')).join('\n');
   // « où » is not « ou »: « dis-moi où je range le beurre ? » offers no choice.
-  return text.replace(/\bo[ùÙ]/gu, 'lieu').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/['’]/g, ' ').trim();
+  return question.replace(/\bo[ùÙ]/gu, 'lieu').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/['’]/g, ' ').trim();
 }
 
 export function isAdviceQuestion(transcript: string): boolean {

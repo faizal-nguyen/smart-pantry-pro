@@ -50,3 +50,17 @@ describe('advice and know-how questions go to the advice role (owner decision, 2
     expect(adviceTurn('Parce qu’en général je mettais du yaourt nature', 'Ajoute du lait à ma liste')).toBe(false);
   });
 });
+
+describe('a joined photo line does not decide the role (2026-12-09)', () => {
+  const pilons = 'Combien de minutes et quelle température au air fryer pour une cuisson parfaite ?\n\n📷 Ma photo montre : des pilons de poulet crus marinés au tandoori, sur un plat, prêts pour le repas.';
+  test.each(['Combien de minutes pour cuire des pilons au air fryer ?', 'À quelle température je saisis un magret ?'])('« %s » is a cooking question', question => {
+    expect(isAdviceQuestion(question)).toBe(true);
+  });
+  test('the question decides, not the words of the photo description (« plat », « repas »)', () => {
+    expect(isAdviceQuestion(pilons)).toBe(true);
+    expect(isAdviceQuestion('Mets-le au menu samedi\n\n📷 Ma photo montre : un gratin doré.')).toBe(false);
+  });
+  test('a short follow-up still counts with a photo line', () => {
+    expect(adviceTurn('Et à 180 °C ?\n\n📷 Ma photo montre : des pilons bien dorés dans un air fryer, prêts pour le dîner.', pilons)).toBe(true);
+  });
+});

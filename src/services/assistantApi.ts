@@ -163,7 +163,9 @@ export interface RecognizedGrocery {
 }
 
 /** Grocery photos (already resized) → the products seen. Nothing is written. */
-export async function postGroceryPhotos(input: { photos: Blob[]; expectedUserId?: string; signal?: AbortSignal }): Promise<{ items: RecognizedGrocery[] }> {
+/** What the photos show: products to review, or a sentence on a dish for the chef (older APIs send only items). */
+export interface GroceryPhotoReading { items: RecognizedGrocery[]; scene?: 'groceries' | 'dish' | 'other'; description?: string | null }
+export async function postGroceryPhotos(input: { photos: Blob[]; expectedUserId?: string; signal?: AbortSignal }): Promise<GroceryPhotoReading> {
   const form = new FormData();
   input.photos.forEach((photo, index) => form.append('photos', photo, `photo-${index + 1}.jpg`));
   const res = await fetch(`${resolveApiBase()}${ASSISTANT_BASE}/photos/recognize`, {
@@ -172,7 +174,7 @@ export async function postGroceryPhotos(input: { photos: Blob[]; expectedUserId?
     body: form,
     signal: input.signal,
   });
-  return unwrapAssistant<{ items: RecognizedGrocery[] }>(res);
+  return unwrapAssistant<GroceryPhotoReading>(res);
 }
 
 export interface KeptGrocery {

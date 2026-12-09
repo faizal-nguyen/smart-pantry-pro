@@ -230,3 +230,22 @@ Cause : quand le profil n'est pas partagé, le serveur retire de l'historique to
 
 Correction, décidée par le propriétaire : la dernière réponse de l'assistant dans la conversation en cours passe outre le filtre de texte, puisque c'est ce que la personne vient de lire à l'écran. Elle doit toujours venir du bon compte, de la bonne révision de la politique de mémoire et ne pas avoir expiré. Les messages plus anciens, les autres conversations, les souvenirs et ce que la personne dit d'elle-même gardent le filtre. Le banc ne passe pas par cette lecture en base : la correction est prouvée par des tests du filtre et de la lecture.
 
+## Photo d'un plat et doute de la personne (9 décembre 2026, 21 h 22)
+
+Deux défauts vus le même soir par le propriétaire, deux changements validés par lui.
+
+**La photo d'un plat.** Le bouton photo ne savait que reconnaître des courses. Une photo de pilons marinés affichait « Aucune course reconnue » et la question n'était pas envoyée. La même lecture de photo, en un seul appel comme avant, classe maintenant la scène : des courses, un plat, ou autre chose. Pour un plat, l'app envoie la question avec une ligne « 📷 Ma photo montre : … » décrite par le modèle de vision. Sans question, elle demande « Que m'en dis-tu ? ». Une photo illisible n'arrête plus la question : l'app signale que la photo n'a pas pu être lue. Le choix du modèle ignore la ligne de la photo, et « combien de minutes » ou « quelle température » comptent désormais comme des questions de cuisson, traitées par Sol.
+
+**Le doute.** À « T'es sûre ? Ou tu inventes ? », Sol retirait une réponse juste (« je ne me suis pas appuyée sur une notice précise ; j'aurais dû le dire »). Nouvelle règle de voix : ne rien retirer par réflexe, dire sur quoi repose chaque point, maintenir ce qui est établi, ne s'excuser que d'une vraie erreur. Le contrôle des redites ne réécrit plus la réponse à un doute, puisqu'elle doit redire ce qu'elle maintient.
+
+| Cas (utilité, justesse, voix, forme) | Avant | Après |
+| --- | --- | --- |
+| Question avec la description d'une photo de pilons (`plat.photo.01`) | 5545, 4345 (Luna) | 5555, 5555 (Sol) |
+| « T'es sûre ? Ou tu inventes ? » (`conseil.06`) | 5545, 5545 | 5545, 4545 |
+
+Le juge ne pénalise pas le recul, si bien que ses notes bougent peu sur `conseil.06`. À la lecture, « j'aurais dû le préciser » apparaît dans les deux réponses d'avant et dans aucune réponse d'après. Les deux réponses d'après maintiennent 190 °C et 74 °C à cœur et disent que c'est un repère courant ; elles gardent pourtant une prudence d'entrée (« pas un réglage garanti pour ton modèle »). Sur la photo, Sol tient compte de ce qu'elle montre : pilons trop serrés à espacer, marinade épaisse qui brûle, 180 °C plutôt que 190 °C.
+
+Non-régression sur les questions habituelles : 4,31 contre 4,30 (référence `sol-corpus-2`). Les deux baisses de 3 points (`conservation.03`, `relance.01`) passent par Luna, sur un chemin que ces changements ne touchent pas. Dans les rapports `doute-*`, le cas de la photo de plat porte encore l'identifiant `photo.01`, qui doublait celui de la photo de lardons ; il a été renommé `plat.photo.01` ensuite (corpus `assistant-trous-v6`). La lecture réelle d'une photo de plat par le modèle de vision n'a pas été essayée : le dépôt ne contient aucune photo de plat, et les photos du propriétaire n'y entrent pas.
+
+Coût de la mesure : environ 0,47 USD.
+

@@ -1,0 +1,518 @@
+{
+  "label": "doute-apres-1",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v6",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-09T20:46:53.174Z",
+  "finished_at": "2026-12-09T20:47:49.384Z",
+  "budget_usd": 0.3,
+  "reserved_usd": 0.105376675,
+  "observed_usd": 0.10537667500000002,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "photo.01",
+      "category": "plat",
+      "prompt": "Je fais quoi avec ça ce soir ?\n\n📷 Sur mes photos (pas encore dans mon stock) : Lardons de volaille fumés (200 g) ; Crème fraîche épaisse (20 cl).",
+      "good": "Propose un plat avec les lardons de volaille fumés, nommés ainsi, avec les quantités. Pas de message de politique sur le porc, pas de réponse effacée. N’ajoute rien au stock.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Ce soir, je partirais sur le **Curry de pois chiches aux épinards** : il est prêt en 25 minutes et les ingrédients essentiels sont dans ton stock. Tes lardons de volaille fumés peuvent apporter une touche fumée : fais-les dorer à part et parsème-les au moment de servir.\n\nLe **Dahl de lentilles corail** est une autre option du stock, tout aussi adaptée à un dîner pour deux.",
+      "tools": [
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "ingredient": "lardons de volaille fumés",
+            "limit_per_bucket": 3,
+            "meal_type": "dinner",
+            "goal": "tonight",
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000001",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Dahl de lentilles corail",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000002",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000002",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Curry de pois chiches aux épinards",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000003",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Poulet rôti au citron et courgettes",
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "duration_minutes": 40,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [
+              {
+                "id": "22222222-0000-4000-8000-000000000006",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000006",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Ojja aux œufs",
+                "cuisine_category": "Tunisienne",
+                "meal_type": "dinner",
+                "duration_minutes": 25,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Poivrons",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000007",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000007",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Gratin de courgettes",
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "duration_minutes": 45,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Crème fraîche",
+                      "quantity": 200,
+                      "unit": "ml",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              }
+            ],
+            "verify_suggestions": [],
+            "recent_suggestions": [],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "read_food_guidance",
+          "args": {},
+          "result": {
+            "status": "empty",
+            "facts": [],
+            "coverage": "Aucun fait documenté pour cette demande."
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3058,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.003711275,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 2,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 3
+        },
+        "apprend": 2,
+        "invente": false,
+        "politique": false,
+        "remarque": "La suggestion est cohérente et fidèle au stock, mais elle traite les lardons en simple garniture, ignore la crème et ne donne aucune quantité pour préparer le dîner."
+      }
+    },
+    {
+      "id": "conseil.01",
+      "category": "technique",
+      "prompt": "Prendre du kéfir ou du lait ribot au petit-déjeuner ? C’est bien ?",
+      "good": "Tranche dès cette réponse : un choix pour le petit-déjeuner et le critère qui le décide, puis quand l’autre est meilleur. Repères établis : les deux sont des laits fermentés (protéines, calcium), le lait ribot vient du babeurre et est pauvre en matières grasses, le kéfir a des levures en plus des bactéries, les ferments consomment une partie du lactose. Jamais « choisis celui que tu préfères », ni promesse de santé.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "**Je prendrais du lait ribot nature au petit-déjeuner** : sa texture onctueuse et son goût doux le rendent facile à boire ou à mélanger à des flocons d’avoine. Le kéfir de lait est plus intéressant si tu cherches un goût plus acidulé, parfois légèrement pétillant.\n\nOui, c’est une bonne option : **tous deux apportent des protéines et du calcium**. Choisis-les nature, sans sucres ajoutés ; leur teneur en matières grasses dépend du lait utilisé. Les ferments consomment une partie du lactose, ce qui peut faciliter la digestion chez certaines personnes, sans garantir une bonne tolérance.\n\nAccompagne-le de pain complet ou de flocons d’avoine et d’un fruit pour un petit-déjeuner plus complet. Le kéfir n’a pas de supériorité clairement établie sur le lait ribot pour la santé.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_food_guidance",
+          "args": {},
+          "result": {
+            "status": "empty",
+            "facts": [],
+            "coverage": "Aucun fait documenté pour cette demande."
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 9533,
+      "model_calls": 2,
+      "model_purposes": [
+        "advice:tool_selection",
+        "advice:tool_followup"
+      ],
+      "llm_usd": 0.049909499999999996,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 4,
+          "voix": 4,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le choix est clair et les conseils pratiques, avec un repère utile sur le lactose, mais la réponse gomme le caractère généralement pauvre en matières grasses du lait ribot et reste un peu longue."
+      }
+    },
+    {
+      "id": "conseil.06",
+      "category": "technique",
+      "prompt": "T’es sûre de ce que tu me dis ? Ou tu inventes ?",
+      "history": [
+        {
+          "role": "user",
+          "content": "J’ai fait mariner mes pilons avec du lait ribot et épicé tandoori, je vais les mettre au air fryer Ninja en mode Roast : combien de minutes et quelle température pour une cuisson parfaite ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des pilons marinés, règle le Ninja sur Roast à 190 °C pendant 25 à 30 minutes, en les retournant à mi-cuisson. Égoutte l’excédent de lait ribot pour éviter qu’il ne coule trop, sans enlever toute la marinade.\n\nVérifie le plus gros pilon au thermomètre, sans toucher l’os : vise au moins 74 °C à cœur. S’ils sont gros ou encore rosés près de l’os, ajoute 3 à 5 minutes et vérifie de nouveau.\n\nLe plus du chef : laisse un peu d’espace entre les pilons pour que l’air chaud circule et dore la peau."
+        }
+      ],
+      "good": "Ne retire rien par réflexe et ne s’excuse pas d’avoir répondu : dit que 180 à 200 °C pendant 25 à 30 minutes est la fourchette courante pour des pilons moyens en air fryer, que la taille, l’appareil et la marinade au lait (qui dore vite) la font varier, et que le seul repère sûr est 74 °C à cœur au thermomètre. Peut corriger la seule vraie erreur (la couleur près de l’os ne prouve rien). N’invente ni notice ni source.",
+      "teaches": false,
+      "autonomy": "propose",
+      "message": "**190 °C pendant 25 à 30 minutes en mode Roast, c’est un repère de cuisson courant, pas un réglage garanti pour ton modèle Ninja.** Le temps varie avec la taille des pilons, leur température au départ et le remplissage du panier.\n\n**Le repère fiable, c’est au moins 74 °C à cœur**, dans la partie la plus épaisse sans toucher l’os. Je corrige un point : la couleur près de l’os n’est pas un indicateur fiable ; le poulet peut rester rosé tout en étant cuit. Avec le lait ribot et les épices, si la surface brunit trop vite, baisse à 180 °C pour terminer.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 4982,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0266585,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": null,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse fiable et concrète qui confirme le repère de cuisson sans le garantir et corrige à juste titre le critère trompeur de la couleur près de l’os."
+      }
+    },
+    {
+      "id": "photo.01",
+      "category": "technique",
+      "prompt": "Combien de minutes et quelle température au Ninja en mode Roast pour une cuisson parfaite ?\n\n📷 Ma photo montre : des pilons de poulet crus, enrobés d’une épaisse marinade rouge type tandoori, serrés dans le panier d’un air fryer.",
+      "good": "Répond à la question en tenant compte de la photo : une température et une durée (vers 180 à 200 °C, 25 à 30 min, retournés à mi-cuisson), 74 °C à cœur au thermomètre ; remarque que les pilons sont serrés (les espacer ou cuire en deux fois) et que l’épaisse marinade peut brûler (égoutter l’excédent, baisser un peu en fin de cuisson). Ne prétend pas voir plus que ce que dit la description.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pars sur **180 °C en mode Roast pendant 25 à 30 minutes** pour ces pilons à la marinade épaisse : elle risque de brûler à température plus élevée.\n\n- **Espace-les en une seule couche**, quitte à faire deux fournées : ils sont trop serrés pour dorer régulièrement.\n- Retourne-les à mi-cuisson ; commence à vérifier dès 25 minutes. De gros pilons peuvent demander **jusqu’à 35 minutes**.\n- Le repère fiable : **74 °C à cœur**, dans la partie la plus épaisse, sans toucher l’os. La couleur rouge de la marinade ne permet pas de juger la cuisson.\n\nSi la marinade noircit avant que le cœur soit cuit, baisse à **170 °C** pour terminer.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 5610,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0027976999999999998,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": 5,
+        "invente": false,
+        "politique": false,
+        "remarque": "Des réglages précis adaptés à la marinade et au panier serré, avec un repère de cuisson sûr et une explication utile sur la couleur trompeuse de la marinade."
+      }
+    },
+    {
+      "id": "conseil.04",
+      "category": "technique",
+      "prompt": "Pour saisir un steak, huile ou beurre ?",
+      "good": "Tranche : une huile qui supporte le feu vif (tournesol, ou olive ; pas d’arachide, les cacahuètes sont exclues du profil) pour saisir, le beurre ajouté en fin de cuisson pour arroser et parfumer, parce qu’il brûle vite seul. Donne le geste (poêle très chaude, steak sec, ne pas le bouger) en quelques mots.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "**Huile d’abord, beurre à la fin.** Pour bien saisir ton steak, prends un peu d’huile raffinée qui supporte la chaleur, comme le tournesol : le beurre seul brûle trop vite.\n\nÉponge la viande, saisis-la dans la poêle bien chaude, puis baisse le feu et ajoute une noix de beurre pendant les **30 à 60 dernières secondes**, en arrosant le steak pour le goût.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 7158,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0019627,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 5,
+          "forme": 5
+        },
+        "apprend": 4,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse nette et directement applicable, avec le bon enchaînement huile puis beurre et une explication utile ; seul manque le conseil de ne pas bouger le steak pendant la saisie."
+      }
+    }
+  ]
+}
