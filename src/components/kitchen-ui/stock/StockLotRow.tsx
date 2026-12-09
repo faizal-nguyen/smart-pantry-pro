@@ -9,11 +9,21 @@ import { FreshChip } from '../FreshChip';
 import { spring } from '../motion';
 import { quickStepLabel, unitText, type LotFreshness } from './stockLook';
 
-/** Largeur des deux actions révélées par le glissement. */
-const ACTION_WIDTH = 168;
-/** Au-delà de ce déplacement ou de cette vitesse vers la gauche, la ligne reste ouverte. */
-const OPEN_OFFSET_PX = 60;
+/** Largeur d'une action révélée par le glissement, de chaque côté de la ligne. */
+const ACTION_WIDTH = 92;
+/** Au-delà de ce déplacement ou de cette vitesse, la ligne reste ouverte sur son action. */
+const OPEN_OFFSET_PX = 56;
 const OPEN_VELOCITY = 400;
+/** Un glissement au-delà de cette part de la largeur fait l'action tout de suite, comme dans Mail. */
+const FULL_SWIPE_RATIO = 0.5;
+/** Après un grand glissement, le temps laissé à la ligne pour quitter la liste avant de revenir en place. */
+const RESET_AFTER_FULL_SWIPE_MS = 600;
+/** Un doigt qui a bougé de plus que cela entre l'appui et le relâché glissait : ce n'est pas un appui. */
+const TAP_SLOP_PX = 8;
+/** Largeur supposée tant que la ligne n'a pas été mesurée. */
+const FALLBACK_WIDTH = 360;
+
+type Side = 'leading' | 'trailing';
 
 export interface StockLotRowProps {
   id: string;
@@ -43,8 +53,9 @@ export interface StockLotRowProps {
 
 /**
  * Un lot du nouveau « Mon stock » : l'icône, le nom, ce qui reste et la fraîcheur, rien d'autre.
- * Un glissement vers la gauche révèle le geste rapide et « Fini » ; un appui ouvre la fiche, qui
- * offre les mêmes actions à VoiceOver et au clavier.
+ * Comme Mail sur iPhone : vers la droite, le geste rapide (−1 ou ½) ; vers la gauche, « Fini ».
+ * Un grand glissement fait l'action sans toucher le bouton. Un appui ouvre la fiche, qui offre les
+ * mêmes actions à VoiceOver et au clavier.
  */
 export function StockLotRow({
   id, name, quantity, unit, note, freshness, emoji, photoUrl, step, pending, failed, disabled, onStep, onFinish, onOpen, onRetry,
@@ -52,28 +63,61 @@ export function StockLotRow({
 }: StockLotRowProps) {
   // Un lot épuisé n'a plus rien à retirer : ni geste rapide ni « Fini », seulement sa fiche.
   const swipeable = quantity > 0 && !selecting;
+  const hasLeading = swipeable && step !== null;
+  const rowRef = useRef<HTMLLIElement>(null);
   const x = useMotionValue(0);
-  // Les actions restent invisibles tant que la ligne n'a pas bougé : sinon leur rouge déborde aux coins arrondis.
-  const actionsOpacity = useTransform(x, [-12, 0], [1, 0]);
-  const [revealed, setRevealed] = useState(false);
+  // Chaque côté reste invisible tant que la ligne n'a pas bougé vers lui : sinon sa couleur déborde aux coins arrondis.
+  const leadingOpacity = useTransform(x, [0, 12], [0, 1]);
+  const trailingOpacity = useTransform(x, [-12, 0], [1, 0]);
+  // Passé le seuil du grand glissement, l'action grossit : lâcher la fera.
+  const widthOf = () => rowRef.current?.offsetWidth || FALLBACK_WIDTH;
+  const leadingScale = useTransform(x, value => (value > widthOf() * FULL_SWIPE_RATIO ? 1.15 : 1));
+  const trailingScale = useTransform(x, value => (value < -widthOf() * FULL_SWIPE_RATIO ? 1.15 : 1));
+  const [revealed, setRevealed] = useState<Side | null>(null);
   const dragged = useRef(false);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
 
+  const close = () => {
+    setRevealed(null);
+    animate(x, 0, spring);
+  };
   const settle = (_: unknown, info: PanInfo) => {
-    const open = info.offset.x < -OPEN_OFFSET_PX || info.velocity.x < -OPEN_VELOCITY;
-    setRevealed(open);
-    animate(x, open ? -ACTION_WIDTH : 0, spring);
+    const at = x.get();
+    const full = widthOf() * FULL_SWIPE_RATIO;
+    if (at < -full) {
+      // La ligne part à gauche puis se vide ; si l'écriture est refusée, elle revient en place.
+      setRevealed(null);
+      void animate(x, -widthOf(), { type: 'tween', duration: 0.16 }).then(() => {
+        onFinish();
+        // Le lot vidé quitte la liste pendant ce temps ; une ligne restée là (écriture refusée) revient en place.
+        window.setTimeout(() => { animate(x, 0, spring); }, RESET_AFTER_FULL_SWIPE_MS);
+      });
+      return;
+    }
+    if (hasLeading && step && at > full) {
+      close();
+      onStep(step);
+      return;
+    }
+    if (at < -OPEN_OFFSET_PX || (at < 0 && info.velocity.x < -OPEN_VELOCITY)) {
+      setRevealed('trailing');
+      animate(x, -ACTION_WIDTH, spring);
+      return;
+    }
+    if (hasLeading && (at > OPEN_OFFSET_PX || (at > 0 && info.velocity.x > OPEN_VELOCITY))) {
+      setRevealed('leading');
+      animate(x, ACTION_WIDTH, spring);
+      return;
+    }
+    close();
   };
   useEffect(() => {
     // Une ligne ne reste pas ouverte quand ses actions deviennent indisponibles : elle ne pourrait plus se refermer au doigt.
     if ((disabled || !swipeable) && revealed) {
-      setRevealed(false);
+      setRevealed(null);
       animate(x, 0, spring);
     }
   }, [disabled, swipeable, revealed, x]);
-  const close = () => {
-    setRevealed(false);
-    animate(x, 0, spring);
-  };
   const act = (action: () => void) => () => {
     close();
     action();
@@ -81,6 +125,7 @@ export function StockLotRow({
 
   return (
     <motion.li
+      ref={rowRef}
       layout
       id={`stock-${id}`}
       initial={{ opacity: 0, height: 0 }}
@@ -89,35 +134,41 @@ export function StockLotRow({
       transition={{ ...spring, opacity: { duration: 0.2 } }}
       className="relative overflow-hidden border-b border-line last:border-0"
     >
-      {swipeable && <motion.div className="absolute inset-y-0 right-0 flex" style={{ width: ACTION_WIDTH, opacity: actionsOpacity }} aria-hidden={!revealed}>
-        {step && (
-          <button
+      {hasLeading && step && (
+        <motion.div className={`absolute inset-0 flex justify-start bg-[#e4e4ea] ${revealed === 'leading' ? '' : 'pointer-events-none'}`} style={{ opacity: leadingOpacity }} aria-hidden={revealed !== 'leading'}>
+          <motion.button
             type="button"
-            tabIndex={revealed ? 0 : -1}
+            tabIndex={revealed === 'leading' ? 0 : -1}
             disabled={disabled}
             onClick={act(() => onStep(step))}
-            className="flex flex-1 flex-col items-center justify-center gap-0.5 bg-[#e4e4ea] text-k13 font-semibold text-ink"
+            style={{ width: ACTION_WIDTH, scale: leadingScale }}
+            className="flex flex-col items-center justify-center gap-0.5 text-k13 font-semibold text-ink"
           >
             <span className="text-k20 font-bold leading-none">{quickStepLabel(step)}</span>
             {step === 'half' ? 'la moitié' : unit}
-          </button>
-        )}
-        <button
-          type="button"
-          tabIndex={revealed ? 0 : -1}
-          disabled={disabled}
-          onClick={act(onFinish)}
-          className="flex flex-1 flex-col items-center justify-center gap-1 bg-[#ff3b30] text-k13 font-semibold text-white"
-        >
-          <Emoji name="check" size={22} />
-          Fini
-        </button>
-      </motion.div>}
+          </motion.button>
+        </motion.div>
+      )}
+      {swipeable && (
+        <motion.div className={`absolute inset-0 flex justify-end bg-[#ff3b30] ${revealed === 'trailing' ? '' : 'pointer-events-none'}`} style={{ opacity: trailingOpacity }} aria-hidden={revealed !== 'trailing'}>
+          <motion.button
+            type="button"
+            tabIndex={revealed === 'trailing' ? 0 : -1}
+            disabled={disabled}
+            onClick={act(onFinish)}
+            style={{ width: ACTION_WIDTH, scale: trailingScale }}
+            className="flex flex-col items-center justify-center gap-1 text-k13 font-semibold text-white"
+          >
+            <Emoji name="check" size={22} />
+            Fini
+          </motion.button>
+        </motion.div>
+      )}
       <motion.div
         drag={disabled || !swipeable ? false : 'x'}
         dragDirectionLock
-        dragConstraints={{ left: -ACTION_WIDTH, right: 0 }}
-        dragElastic={{ left: 0.15, right: 0 }}
+        dragConstraints={{ left: -widthOf(), right: hasLeading ? widthOf() : 0 }}
+        dragElastic={{ left: 0.08, right: hasLeading ? 0.08 : 0 }}
         onDragStart={() => { dragged.current = true; }}
         onDragEnd={settle}
         style={{ x }}
@@ -126,11 +177,16 @@ export function StockLotRow({
         <button
           type="button"
           aria-label={[`${name}, ${formatNumber(quantity)} ${unitText(quantity, unit)}`, note, freshness.label, pending && 'envoi en cours', failed && 'correction à renvoyer'].filter(Boolean).join(', ')}
-          onPointerDown={() => { dragged.current = false; }}
+          onPointerDown={event => { dragged.current = false; downAt.current = { x: event.clientX, y: event.clientY }; }}
           aria-pressed={selecting ? selected : undefined}
-          onClick={() => {
-            // Le clic qui termine un glissement ne compte pas ; le drapeau est consommé, pour que le clavier et VoiceOver ouvrent toujours la fiche.
-            const wasDrag = dragged.current;
+          onClick={event => {
+            // Le clic qui termine un glissement ne compte pas. Un glissement rapide déclenche le clic avant que Motion
+            // n'annonce le glissement (il le traite à l'image suivante) : la distance parcourue par le doigt tranche aussi.
+            // Le clavier et VoiceOver (detail 0, sans appui) ouvrent toujours la fiche.
+            const start = downAt.current;
+            downAt.current = null;
+            const moved = start !== null && event.detail > 0 && Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP_PX;
+            const wasDrag = dragged.current || moved;
             dragged.current = false;
             if (wasDrag) return;
             if (selecting) onToggle?.();
