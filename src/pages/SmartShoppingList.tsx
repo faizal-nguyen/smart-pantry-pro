@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Plus, CalendarDays, Receipt, ArrowUpDown, Share2 } from 'lucide-react';
 import { useShoppingList, type ShoppingChangeNotice, type ShoppingItem } from '@/hooks/useShoppingList';
 import { useRoutinePreferences } from '@/hooks/useRoutinePreferences';
-import { formatMoney, groupByAisle, lineTotal, normalizeIngredientName, shoppingShareText, type ShoppingLineTotal } from '@smart/shared';
+import { groupByAisle, lineTotal, shoppingShareText } from '@smart/shared';
+import { listedUnit, shareOrCopy, totalText } from '@/lib/shoppingListText';
 import UnitSelect from '@/components/shopping/UnitSelect';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useOwnedValue } from '@/lib/ownedStorage';
@@ -16,32 +17,19 @@ import AisleOrderDialog from '@/components/shopping/AisleOrderDialog';
 import ShoppingListRow from '@/components/shopping/ShoppingListRow';
 import ShoppingSuggestions, { type SuggestionAdd } from '@/components/shopping/ShoppingSuggestions';
 import { useShoppingSuggestions } from '@/hooks/useShoppingSuggestions';
+import { useUiV2 } from '@/hooks/useUiVersion';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 const defaults = { name:'',quantity:'',unit:'pièce',unitChosen:false };
-/** The unit of the oldest unchecked row of this product: an add in it tops that row up (V11-05 D16). */
-function listedUnit(items:ShoppingItem[],name:string) {
-  const key = normalizeIngredientName(name);
-  if (!key) return null;
-  const row = items.filter(item => !item.is_purchased && normalizeIngredientName(item.product?.name ?? '')===key && (item.unit ?? item.product?.unit_type))
-    .sort((a,b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.id.localeCompare(b.id))[0];
-  return row ? row.unit ?? row.product?.unit_type ?? null : null;
-}
-/** V11-05 D9: the known line prices of what is left to buy, never presented as complete when some are missing. */
-function totalText({ total, missing }: ShoppingLineTotal): string | null {
-  const without = missing ? ` · ${missing} ${missing === 1 ? 'article sans prix' : 'articles sans prix'}` : '';
-  if (total === null) return missing ? `Aucun prix renseigné${without}` : null;
-  return `${missing ? 'Total partiel' : 'Total estimé'} : ${formatMoney(total)}${without}`;
-}
-/** The system's share sheet when there is one; closing it is not a failure. Otherwise, or if it fails, a copy. */
-async function shareOrCopy(text: string): Promise<'shared' | 'copied' | 'dismissed'> {
-  if (typeof navigator.share === 'function') {
-    try { await navigator.share({ title:'Ma liste de courses',text }); return 'shared'; }
-    catch (failure) { if ((failure as { name?: string } | null)?.name === 'AbortError') return 'dismissed'; }
-  }
-  await navigator.clipboard.writeText(text);
-  return 'copied';
-}
+const ShoppingScreen = lazy(() => import('@/components/kitchen-ui/shopping/ShoppingScreen'));
+
+/** Refonte 2026-12-09 : la nouvelle interface a son écran Courses ; l'actuel reste celui par défaut. */
 export default function SmartShoppingList() {
+  const isUiV2 = useUiV2();
+  if (isUiV2) return <Suspense fallback={<p role="status" className="px-4 pt-6 text-k15 text-ink-3">Chargement…</p>}><ShoppingScreen /></Suspense>;
+  return <SmartShoppingListCurrent />;
+}
+
+function SmartShoppingListCurrent() {
   const user = useAuthenticatedUser(), shopping = useShoppingList({ notify:false }), preferences = useRoutinePreferences();
   /** After a check confirmed, the row leaves its list: the focus goes to its neighbour, or to the list's heading. */
   const focusAfter = useRef<{ row?: string; heading?: string }|null>(null);
