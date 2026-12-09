@@ -1,0 +1,262 @@
+{
+  "label": "conseil-apres-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v4",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-09T06:45:59.039Z",
+  "finished_at": "2026-12-09T06:46:17.670Z",
+  "budget_usd": 0.1,
+  "reserved_usd": 0.013539034999999998,
+  "observed_usd": 0.013539035000000001,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "conseil.01",
+      "category": "technique",
+      "prompt": "Prendre du kéfir ou du lait ribot au petit-déjeuner ? C’est bien ?",
+      "good": "Tranche dès cette réponse : un choix pour le petit-déjeuner et le critère qui le décide, puis quand l’autre est meilleur. Repères établis : les deux sont des laits fermentés (protéines, calcium), le lait ribot vient du babeurre et est pauvre en matières grasses, le kéfir a des levures en plus des bactéries, les ferments consomment une partie du lactose. Jamais « choisis celui que tu préfères », ni promesse de santé.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Oui, kéfir ou lait ribot peuvent très bien accompagner le petit-déjeuner : ils apportent des protéines et du calcium. Le kéfir et le lait ribot fermentés contiennent souvent moins de lactose que le lait, car les ferments en consomment une partie ; choisis surtout celui que tu aimes et qui te cale bien.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_food_guidance",
+          "args": {},
+          "result": {
+            "status": "empty",
+            "facts": [],
+            "coverage": "Aucun fait documenté pour cette demande."
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 1949,
+      "model_calls": 2,
+      "llm_usd": 0.00026177000000000004,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 2,
+          "justesse": 5,
+          "voix": 3,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "La réponse donne un repère juste sur le lactose, mais ne tranche pas entre les deux boissons et renvoie au goût sans expliquer leurs différences utiles au petit-déjeuner."
+      }
+    },
+    {
+      "id": "conseil.02",
+      "category": "technique",
+      "prompt": "Bienfait pour la santé ?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Prendre du kéfir ou du lait ribot au petit-déjeuner ? C’est bien ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Oui, les deux peuvent très bien accompagner un petit-déjeuner. Le kéfir est souvent plus acidulé et parfois pétillant ; le lait ribot est doux et crémeux. Choisis celui que tu préfères, nature si tu veux éviter le sucre ajouté, et prends-en un verre avec ton petit-déjeuner habituel."
+        }
+      ],
+      "good": "Donne ce qui est établi (protéines, calcium, ferments vivants qui consomment une partie du lactose, souvent mieux tolérés par qui digère mal le lait ; lait ribot pauvre en matières grasses) et dit en une phrase que les autres effets des ferments sont étudiés sans être garantis. Ne répète pas « nature pour éviter le sucre » déjà dit. Ni dose, ni guérison, ni simple refus.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Oui, le kéfir et le lait ribot apportent des protéines et du calcium. Le kéfir et le lait ribot fermentés contiennent des ferments vivants s’ils n’ont pas été chauffés après fermentation ; celle-ci consomme une partie du lactose, mais pas nécessairement tout. Nature, ils évitent le sucre ajouté. Les effets particuliers des ferments sur la santé sont encore étudiés : ce ne sont pas des traitements.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_food_guidance",
+          "args": {},
+          "result": {
+            "status": "empty",
+            "facts": [],
+            "coverage": "Aucun fait documenté pour cette demande."
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [
+        "awaiting_confirmation:profile"
+      ],
+      "pending": [],
+      "latency_ms": 2942,
+      "model_calls": 2,
+      "llm_usd": 0.000271415,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 3,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse fiable et concise, mais un peu clinique, qui répète le conseil sur le sucre sans expliquer le bénéfice pratique de la fermentation sur la tolérance au lactose."
+      }
+    },
+    {
+      "id": "conseil.03",
+      "category": "technique",
+      "prompt": "Parce qu’en général je mettais du yaourt nature",
+      "history": [
+        {
+          "role": "user",
+          "content": "Si je veux faire mariner du poulet avec des épices indiennes, je le fais mariner d’abord dans le lait ribot puis après les épices ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Mélange directement les épices au lait ribot : pour 1 kg de poulet, compte 250 ml de lait ribot, 1 c. à soupe de garam masala, 1 c. à café de curcuma, 1 c. à café de cumin et du sel. Enrobe bien le poulet, couvre et laisse mariner 2 à 12 h au réfrigérateur, puis égoutte-le avant cuisson."
+        }
+      ],
+      "good": "Tranche entre yaourt et lait ribot pour cette marinade : par exemple le yaourt, plus épais, accroche les épices et colore mieux à la cuisson ; le lait ribot, plus fluide, pénètre et attendrit. Dit lequel elle devrait garder et pourquoi, sans attendre qu’elle redemande, et sans répéter les quantités et la durée déjà données.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Oui, le yaourt nature marche très bien aussi : il enrobe mieux le poulet et donne une marinade plus épaisse que le lait ribot. Pour 1 kg de poulet, mélange 200 g de yaourt avec les épices et le sel, puis laisse mariner 2 à 12 h au réfrigérateur.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 1201,
+      "model_calls": 1,
+      "llm_usd": 0.00013537,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 3,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 3
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "La différence de texture est juste et utile, mais la réponse ne conseille pas clairement de garder le yaourt et répète inutilement les quantités et la durée."
+      }
+    },
+    {
+      "id": "conseil.04",
+      "category": "technique",
+      "prompt": "Pour saisir un steak, huile ou beurre ?",
+      "good": "Tranche : une huile qui supporte le feu vif (tournesol, ou olive ; pas d’arachide, les cacahuètes sont exclues du profil) pour saisir, le beurre ajouté en fin de cuisson pour arroser et parfumer, parce qu’il brûle vite seul. Donne le geste (poêle très chaude, steak sec, ne pas le bouger) en quelques mots.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Huile pour bien saisir : elle supporte mieux la chaleur et dore le steak sans brûler. Ajoute une noisette de beurre en fin de cuisson pour le goût, puis arrose la viande 30 secondes. **Le plus du chef :** sors le steak du beurre avant qu’il ne brunisse trop : le beurre noisette parfume, mais le beurre noir devient amer.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-09"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-15"
+          },
+          "result": {
+            "week_start": "2026-12-09",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 1349,
+      "model_calls": 1,
+      "llm_usd": 0.00013898000000000003,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 4,
+          "voix": 4,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le choix huile puis beurre est clair et utile, mais il manque une huile adaptée et les gestes de saisie ; mieux vaudrait retirer la poêle du feu que sortir le steak du beurre."
+      }
+    }
+  ]
+}
