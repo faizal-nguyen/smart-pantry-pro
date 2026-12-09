@@ -58,7 +58,10 @@ function configFor(name: string): AssistantModelConfig {
   if (name !== 'sol') return benchmarkConfig(name as AssistantModelConfig['preset']);
   const base = benchmarkConfig('luna-sol');
   return freezeConfig({ ...base, version: base.version + '+sol-everywhere', roles: { ...base.roles, dialogue: { ...base.roles.culinary } },
-    limits: { ...base.limits, maxUsd: SOL_EVERYWHERE_MAX_USD } });
+    // The week plan's own cap may not sit under the request cap (ModelConfig, ASSISTANT_MODEL_INVALID_LIMITS).
+    limits: { ...base.limits, maxUsd: SOL_EVERYWHERE_MAX_USD,
+      planning: { ...base.limits.planning, maxUsd: Math.max(base.limits.planning.maxUsd, SOL_EVERYWHERE_MAX_USD) },
+      advice: { ...base.limits.advice, maxUsd: Math.max(base.limits.advice.maxUsd, SOL_EVERYWHERE_MAX_USD) } } });
 }
 const config = configFor(preset);
 const report: Report = { label, mode: live ? 'live' : 'offline', is_fictitious: true, corpus_version: holes ? TROUS_VERSION : exploring ? EXPLORE_VERSION : CORPUS_VERSION,

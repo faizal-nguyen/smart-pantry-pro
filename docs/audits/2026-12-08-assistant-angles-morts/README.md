@@ -185,3 +185,25 @@ Limites : les redites (« nature pour éviter le sucre ajouté ») persistent, e
 Traces d'alcool du kéfir : laissées sans mention, sur décision du propriétaire (avis hanafites : licite tant que la boisson n'enivre pas).
 
 Coût : environ 1,15 USD.
+
+## Conseil : Sol et contrôle des redites (9 décembre 2026, suite)
+
+Deuxième essai du propriétaire, après les règles de conseil : le chef choisit le kéfir parce qu'il est « fermenté » (le lait ribot l'est aussi), puis sa réponse à « Bienfait pour la santé ? » redit protéines, calcium et lactose. Un essai de Sol partout (`conseil-sol-*`) tranchait mieux mais se répétait aussi. Deux décisions du propriétaire, le 9 décembre 2026 :
+
+- **Sol pour les questions de conseil et de savoir-faire** : nouveau rôle `advice` (gpt-6.1-sol, 2 000 tokens, 30 s), réservation jusqu'à 0,60 USD et 60 s par tour. La détection (`adviceIntent.ts`) retient « X ou Y ? », pourquoi, bienfaits et santé, « c'est bien », différence, astuce, durée de conservation ou de cuisson, geste de cuisine posé en question, et la relance courte d'une telle question. Ordres, repas, recettes, menus, listes et calories restent sur Luna.
+- **Contrôle des redites** (`repeatGuard.ts`) : une réponse dont au moins 30 % des phrases redisent la réponse précédente est réécrite une fois, par le même modèle, avec la consigne validée : « Ta réponse redit des points de ta réponse précédente : « … ». Réécris-la en gardant seulement ce qui est nouveau pour la personne : une précision, un repère, un geste ou une suite. Si tu n'as rien de neuf, réponds en une phrase et propose une piste. » Il ne s'applique ni après une modification, ni à une action à confirmer, ni à une recette redonnée (liste d'ingrédients ou étapes numérotées), ni quand la personne demande de redire, ni au plan de semaine. Une phrase qui apporte un nombre nouveau, ou qui reprend les mots de la question, n'est pas une redite.
+
+Faux positifs : rejoué sur les 308 réponses archivées qui ont un historique, la première version prenait pour une redite la réponse à « Et si je n'ai pas de lait de coco ? » (« remplace le lait de coco par 400 ml de lait… ») et à « je mets un couvercle ? ». Corrigé avant mesure : il ne reste que des redites réelles (`conseil.02`, `conseil.03`, et deux `relance.02` qui recopiaient les étapes du dahl déjà données).
+
+| Cas (utilité, justesse, voix, forme) | Luna, règles retenues | Sol (`sol-conseil-*`) |
+| --- | --- | --- |
+| « Kéfir ou lait ribot au petit-déj ? C'est bien ? » (`conseil.01`) | 3444, 3345 | 5454, 4544 |
+| « Bienfait pour la santé ? » (`conseil.02`) | 4444, 4444 | 4444, 4543 |
+| « En général je mettais du yaourt nature » (`conseil.03`) | 3344, 4443 | 5555, 5555 |
+| Steak, huile ou beurre (`conseil.04`) | 4444, 4444 | 5555, 5555 |
+
+Note d'ensemble des quatre cas : 3,81 et 3,88 avant, 4,62 et 4,56 après. Corpus habituel (`sol-corpus-*`) : 4,16 et 4,29 avant, 4,29 et 4,30 après. Les cinq questions du corpus confiées à Sol (`technique.01`, `.02`, `.04`, `substitution.03`, `conservation.02`) gagnent 12 points sur les deux passes ; `plat.01` (« Comment je fais mon dahl ? ») reste une recette, sur Luna. Les baisses ailleurs (`inspiration.01`, `relance.02` : l'eau laissée à 40 cl pour six) touchent des cas restés sur Luna.
+
+Prix : une question de conseil coûte 0,002 à 0,005 USD avec Sol, contre 0,0001 à 0,0002 avec Luna, et prend 3 à 9 secondes au lieu de 1 à 2. Le choix entre deux options varie d'une passe à l'autre (lait ribot, puis kéfir) mais porte toujours un critère.
+
+Coût de la série : environ 0,52 USD, dont 0,03 USD pour une passe arrêtée afin de corriger le faux positif.

@@ -3,7 +3,7 @@ import { useAuthSessionOptional } from '@/hooks/useAuthenticatedUser';
 import { getAssistantModels } from '@/services/assistantApi';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@smart/shared';
-const labels={dialogue:'Dialogue et choix des outils',culinary:'Synthèse complexe et correction',summary:'Résumé des conversations',vision:'Lecture des photos de courses',planning:'Plan de la semaine'};
+const labels={dialogue:'Dialogue et choix des outils',culinary:'Synthèse complexe et correction',summary:'Résumé des conversations',vision:'Lecture des photos de courses',planning:'Plan de la semaine',advice:'Conseils et savoir-faire'};
 export default function AssistantModelsSection() {
   const owner=useAuthSessionOptional().user?.id;
   const query=useQuery({queryKey:['assistant-models',owner],queryFn:()=>getAssistantModels(owner!),enabled:!!owner,retry:false});

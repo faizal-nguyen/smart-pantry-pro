@@ -1104,7 +1104,8 @@ describe('V10-03C provider and write boundaries',()=>{
     const context={build:async()=>({policy:p,combinedText:''})} as unknown as ContextBuilder;
     const result=await serviceFor(serviceMemory,ai,context).handleRequest({...input,text:'Comment cuire la soupe ?',conversationId:CONV},makeCtx());
     expect(ai.complete).toHaveBeenCalledTimes(2);expect(persist).toHaveBeenCalled();expect(record).toHaveBeenCalled();expect(result.summary_status).toBe('saved');
-    expect(result.model_receipt?.calls.map(c=>c.role)).toEqual(['dialogue','summary']);
+    // « Comment cuire… ? » is a know-how question: the advice role answers it (owner decision, 2026-12-09).
+    expect(result.model_receipt?.calls.map(c=>c.role)).toEqual(['advice','summary']);
     expect(memory.messages.find(m=>m.role==='assistant')?.metadata.model_receipt).toMatchObject({calls:expect.arrayContaining([expect.objectContaining({role:'summary'})])});
   });
   it('revocation during the summary also suppresses the final text and assistant history',async()=>{
