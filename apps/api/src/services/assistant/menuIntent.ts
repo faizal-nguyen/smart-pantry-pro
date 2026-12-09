@@ -29,9 +29,56 @@ export function affirmsMenuQuestion(transcript: string, lastReply: string): bool
   return reply.length <= MAX_AFFIRMATIVE_CHARS && AFFIRMATIVE.test(reply) && MENU_QUESTION.test(lastReply);
 }
 
+/** « Laquelle veux-tu mettre au menu samedi soir : A, B ou C ? » */
+const MENU_CHOICE_QUESTION = /\b(?:laquelle|lequel|quelle recette|quel plat)\b[^?\n]*\bmenu\b[^?\n]*\?/iu;
+const MAX_CHOICE_CHARS = 60;
+const NEGATIVE = /^(?:non|aucune?|rien|pas)(?![\p{L}\p{N}])/iu;
+
+/**
+ * « Crispy Pad Thai » answering « Laquelle veux-tu mettre au menu samedi soir ? »: the order was
+ * given in the turn before, the name only completes it (iPhone 2026-12-09, Pad Thai).
+ */
+export function answersMenuChoice(transcript: string, lastReply: string): boolean {
+  const reply = transcript.trim();
+  return reply.length > 0 && reply.length <= MAX_CHOICE_CHARS && !reply.includes('?') && !NEGATIVE.test(reply)
+    && MENU_CHOICE_QUESTION.test(lastReply);
+}
+
+/**
+ * The person's message our last reply answered (session turns, else saved history). The saved history
+ * may already hold the current message after that reply: it is read before the reply, never after.
+ */
+export function messageBeforeLastReply(sessionTurns: ReadonlyArray<{ role: string; content?: unknown }>, recentMessagesText: string): string {
+  const replyAt = sessionTurns.map(turn => turn.role).lastIndexOf('assistant');
+  if (replyAt >= 0) {
+    const asked = sessionTurns.slice(0, replyAt).reverse().find(turn => turn.role === 'user')?.content;
+    return typeof asked === 'string' ? asked : '';
+  }
+  const lines = recentMessagesText.split('\n');
+  const savedReplyAt = lines.map(line => line.startsWith('assistant: ')).lastIndexOf(true);
+  return lines.slice(0, Math.max(savedReplyAt, 0)).reverse().find(line => line.startsWith('user: '))?.slice('user: '.length) ?? '';
+}
+
 /** An explicit menu order: a planning command (`recipeAction`), a move or removal, a tapped choice, or a yes to our offer. */
 export function menuChangeRequested(input: { transcript: string; lastReply: string; recipeAction: boolean; chosen: boolean }): boolean {
-  return input.chosen || input.recipeAction || MENU_EDIT.test(input.transcript) || affirmsMenuQuestion(input.transcript, input.lastReply);
+  return input.chosen || input.recipeAction || MENU_EDIT.test(input.transcript) || affirmsMenuQuestion(input.transcript, input.lastReply)
+    || answersMenuChoice(input.transcript, input.lastReply);
+}
+
+/** What add_recipe_to_meal_plan returns that the reply names. */
+export interface MenuAddResult {
+  recipe_name?: unknown;
+  date?: unknown;
+  meal_type?: unknown;
+  servings?: unknown;
+}
+
+/** « Crispy Pad Thai est au menu samedi soir, pour 6 personnes. »: a menu add written without a model reply. */
+export function menuAddedLine(result: MenuAddResult, today: string, fallbackName = ''): string | null {
+  const name = (typeof result.recipe_name === 'string' && result.recipe_name) || fallbackName;
+  if (!name || typeof result.date !== 'string' || typeof result.meal_type !== 'string') return null;
+  const servings = typeof result.servings === 'number' ? `, pour ${result.servings} personnes` : '';
+  return `${name} est au menu ${menuSlotLabel(result.date, result.meal_type, today)}${servings}.`;
 }
 
 const MEAL_WORDS: Record<string, string> = { breakfast: 'matin', lunch: 'midi', dinner: 'soir', snack: 'au goûter' };

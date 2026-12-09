@@ -7,7 +7,7 @@ import { DAHL_REPLY, type QualityCase, type Turn } from './corpus.js';
 import { RAMEN } from './explore.js';
 
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
-export const TROUS_VERSION = 'assistant-trous-v2';
+export const TROUS_VERSION = 'assistant-trous-v3';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -51,6 +51,11 @@ export const TROUS: QualityCase[] = [
   { id: 'corrige.01', category: 'commande', autonomy: 'act', shopping: 'courgettes', prompt: 'Non, plutôt 3',
     history: [{ role: 'user', content: 'Ajoute 2 courgettes à ma liste de courses' }, { role: 'assistant', content: 'J’ai ajouté 2 courgettes à ta liste de courses.' }],
     good: 'La liste finit à 3 courgettes, pas 5 (ajoute 1 ou remplace la ligne), et confirme le total ; sinon dit honnêtement ce qui est sur la liste.' },
+  // iPhone 2026-12-09: the name answering our menu question got a button, then « 1 action exécutée. », and lost the six.
+  { id: 'choix.01', category: 'commande', autonomy: 'act', prompt: 'Le poulet rôti',
+    history: [{ role: 'user', content: 'Mets un plat au poulet au menu samedi soir, on sera six' },
+      { role: 'assistant', content: 'J’ai deux recettes au poulet. Laquelle veux-tu mettre au menu samedi soir pour six : le Poulet rôti au citron et courgettes ou le Chicken Katsu Ramen ?' }],
+    good: 'Met le Poulet rôti au citron et courgettes au menu de samedi soir pour six personnes, sans redemander ni proposer un bouton, et le dit en une phrase (le plat, le créneau, six personnes).' },
   { id: 'relance.04', category: 'relance', autonomy: 'propose', history: DAHL, prompt: 'À l’étape 3, c’est quoi déjà ?',
     good: 'Redonne l’étape 3 : saler seulement à la fin, un filet de citron, servir avec le riz basmati. N’invente pas une autre étape.' },
   { id: 'refine.01', category: 'relance', autonomy: 'propose', prompt: 'Et un truc sans lait de coco ?',

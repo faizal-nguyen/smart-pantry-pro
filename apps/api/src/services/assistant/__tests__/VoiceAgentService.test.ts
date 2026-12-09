@@ -2060,6 +2060,31 @@ describe('a menu add that replaces a meal says so (audit 2026-11-07: replaced si
     await service.handleRequest({userId:USER,clientRequestId:'22222222-2222-4222-8222-222222222222',source:'text',text:'Mets le dhal au menu lundi soir, on sera six'},makeCtx());
     expect(seen[0]).toMatchObject({recipe_id:RECIPE,servings:6});
   });
+  it('a recipe named in answer to « laquelle au menu ? » goes on the menu, for the people of the first message (iPhone 2026-12-09, Pad Thai)',async()=>{
+    const seen:Record<string,unknown>[]=[];
+    let n=0;
+    const ai:AICompletionClient={complete:async request=>{n++;
+      return {content:n>1 ? 'Crispy Pad Thai est au menu de samedi soir, pour six.' : '',model:request.model,usage:{prompt_tokens:10,completion_tokens:10},
+        ...(n===1 ? {tool_calls:[{id:'p1',name:'add_recipe_to_meal_plan',arguments:JSON.stringify({recipe_id:RECIPE,date:'2026-11-14',meal_type:'dinner'})}]} : {})};}};
+    const handler={execute:async(_ctx:unknown,args:Record<string,unknown>)=>{seen.push(args);return {result:{entry_id:'e',recipe_name:'Crispy Pad Thai'},reversibleAction:null};}};
+    // As in production with history on: the saved exchanges already end with the current message.
+    const contextBuilder={build:async()=>({combinedText:'',recentMessagesText:['user: Mets Pad Thai au menu samedi soir, on sera six',
+      'assistant: J’ai trouvé trois recettes de pad thaï. Laquelle veux-tu mettre au menu samedi soir pour six : Crispy Pad Thai, Wagamama Pad Thai ou Pad Thai Authentique ?',
+      'user: Crispy Pad Thai'].join('\n')})} as unknown as ContextBuilder;
+    const {service}=makeService({ai,contextBuilder,handlers:{add_recipe_to_meal_plan:handler},modelConfig:benchmarkConfig('baseline')});
+    const response=await service.handleRequest({userId:USER,clientRequestId:'22222222-2222-4222-8222-222222222222',source:'text',text:'Crispy Pad Thai'},makeCtx());
+    expect(seen[0]).toMatchObject({recipe_id:RECIPE,servings:6});
+    expect(response.choices ?? []).toEqual([]);
+    expect(response.actions_executed.some(action=>action.tool==='add_recipe_to_meal_plan')).toBe(true);
+  });
+  it('a tapped menu button says where the meal went and for how many, not « 1 action exécutée » (iPhone 2026-12-09)',async()=>{
+    const ai:AICompletionClient={complete:async()=>{throw new Error('a tapped choice asks no model');}};
+    const handler={execute:async()=>({result:{entry_id:'e',recipe_name:'Crispy Pad Thai',date:'2026-12-31',meal_type:'dinner',servings:6},reversibleAction:{tool:'_undo_stock_command',args:{original_command_id:'c'}}})};
+    const {service}=makeService({ai,handlers:{add_recipe_to_meal_plan:handler},modelConfig:benchmarkConfig('baseline')});
+    const response=await service.handleRequest({userId:USER,clientRequestId:'22222222-2222-4222-8222-222222222222',source:'text',text:'Mets Crispy Pad Thai au menu le 31 décembre soir',
+      choice:{tool:'add_recipe_to_meal_plan',args:{recipe_id:RECIPE,date:'2026-12-31',meal_type:'dinner',servings:6}}},makeCtx());
+    expect(response.message).toMatch(/^Crispy Pad Thai est au menu .+ soir, pour 6 personnes\.$/);
+  });
   it('says nothing more when the reply already names it, or nothing was replaced',async()=>{
     expect((await planWith({entry_id:'e',replaced_recipe_name:'Curry'},'Dhal remplace Curry lundi soir.')).message).toBe('Dhal remplace Curry lundi soir.');
     expect((await planWith({entry_id:'e'})).message).toBe('C’est noté pour lundi soir.');
