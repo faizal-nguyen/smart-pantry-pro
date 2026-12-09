@@ -3,13 +3,12 @@
  * included) and read by the API. The reading may take half a minute: it can be cancelled. A failure
  * says what to do (the server's words): take the photo again, or check the purchases by hand.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, ImageUp } from 'lucide-react';
 import type { ReceiptScan } from '@smart/shared';
 import { Button } from '@/components/ui/button';
-import { RECEIPT_PHOTO_SIDE, resizePhoto } from '@/lib/photoResize';
-import { scanReceipt } from '@/services/receipts';
+import { useReceiptCapture } from '@/hooks/useReceiptCapture';
 
 interface ReceiptCaptureProps {
   owner: string;
@@ -17,32 +16,9 @@ interface ReceiptCaptureProps {
 }
 
 export default function ReceiptCapture({ owner, onScanned }: ReceiptCaptureProps) {
-  const [reading, setReading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const controller = useRef<AbortController | null>(null);
+  const { reading, error, cancel, picked } = useReceiptCapture(owner, onScanned);
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-
-  const read = async (file: File | undefined) => {
-    if (!file || controller.current) return;
-    const mine = new AbortController();
-    controller.current = mine;
-    setReading(true); setError(null);
-    try {
-      const photo = await resizePhoto(file, RECEIPT_PHOTO_SIDE, 0.85);
-      if (mine.signal.aborted) return;
-      const scan = await scanReceipt(owner, photo, mine.signal);
-      if (!mine.signal.aborted) onScanned(scan);
-    } catch (failure) {
-      if (mine.signal.aborted) return;
-      setError(failure instanceof Error ? failure.message : 'La lecture du ticket a échoué. Réessaie.');
-    } finally {
-      if (controller.current === mine) { controller.current = null; setReading(false); }
-    }
-  };
-  const cancel = () => { controller.current?.abort(); controller.current = null; setReading(false); };
-  const picked = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ''; void read(file); };
 
   return <section className="kitchen-receipt-capture" aria-labelledby="receipt-capture-title">
     <h2 id="receipt-capture-title">Photographie ton ticket</h2>

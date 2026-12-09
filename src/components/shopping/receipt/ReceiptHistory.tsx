@@ -2,20 +2,12 @@
  * V11-01 E5b — the account's last receipts (read or applied, newest first). A receipt read but not
  * applied can be taken up again; it is kept 7 days after its reading.
  */
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { ReceiptScanSummary } from '@smart/shared';
-import { fetchReceiptHistory } from '@/services/receipts';
+import { useReceiptHistory } from '@/hooks/useReceiptHistory';
 import { receiptAmount, receiptDay } from './receiptFormat';
 
 export default function ReceiptHistory({ owner }: { owner: string }) {
-  const [items, setItems] = useState<ReceiptScanSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchReceiptHistory(owner, controller.signal).then(setItems).catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, [owner]);
+  const { items, failed } = useReceiptHistory(owner);
 
   if (failed) return <p className="text-sm text-muted-foreground">L’historique des tickets ne peut pas être lu pour le moment.</p>;
   if (!items?.length) return null;
