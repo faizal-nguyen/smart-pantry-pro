@@ -80,13 +80,13 @@ export default function StockScreen() {
   const hints = useMemo(() => {
     const found = new Map<string, ConservationHint>();
     if (!conservation.ready) return found;
-    for (const lot of stock.inventory) {
+    for (const lot of actions.inventory) {
       if (!(lot.quantity > 0)) continue;
       const hint = conservationHint(lot, { locationKind: lotLocationKind(lot.location, custom), settings: conservation.settings.get(lot.product_id) });
       if (hint) found.set(lot.id, hint);
     }
     return found;
-  }, [stock.inventory, custom, conservation.ready, conservation.settings]);
+  }, [actions.inventory, custom, conservation.ready, conservation.settings]);
   const estimate = useCallback((lot: InventoryItem) => {
     const hint = hints.get(lot.id);
     return hint && hint.start.kind !== 'added' ? hint.from : null;
@@ -109,15 +109,16 @@ export default function StockScreen() {
   const matches = (lot: InventoryItem) =>
     (!query || `${nameOf(lot)} ${lot.location ?? ''}`.toLocaleLowerCase(APP_LOCALE).includes(query.trim().toLocaleLowerCase(APP_LOCALE)))
     && inZone(lot.location, zone);
-  const available = stock.inventory.filter(lot => lot.quantity > 0);
+  const available = actions.inventory.filter(lot => lot.quantity > 0);
   const zones = zoneOptions(available.map(lot => lot.location), zone);
   const shown = sortLots(available.filter(matches), 'use_first', now, estimate);
   const urgent = shown.filter(lot => isUseSoon(lot, now, estimate(lot)));
   const groups = groupByLocation(sortLots(shown.filter(lot => !isUseSoon(lot, now, estimate(lot))), 'name', now));
-  const empties = stock.inventory.filter(lot => !(lot.quantity > 0) && matches(lot));
+  const empties = actions.inventory.filter(lot => !(lot.quantity > 0) && matches(lot));
   const zoneCount = (key: string) => available.filter(lot => inZone(lot.location, key)).length;
 
-  const busy = actions.undoing || stock.isSyncing;
+  // Seule une annulation bloque l'écran : les autres écritures partent en file, l'écran les montre déjà faites.
+  const busy = actions.undoing;
   const row = (lot: InventoryItem) => {
     const quantity = actions.steps.shown(lot);
     return (
@@ -160,7 +161,7 @@ export default function StockScreen() {
     });
   };
 
-  const sheetLot = stock.inventory.find(lot => lot.id === sheetId) ?? null;
+  const sheetLot = actions.inventory.find(lot => lot.id === sheetId) ?? null;
   // Un lot disparu (supprimé ailleurs) ferme sa fiche pour de bon : elle ne se rouvrira pas s'il revient.
   useEffect(() => {
     if (sheetId && !sheetLot && !stock.loading) setSheetId(null);
@@ -259,7 +260,7 @@ export default function StockScreen() {
             </AnimatePresence>
 
             {!stock.error && !query && zone === 'all' && !selecting && (
-              <StaleCheck items={stock.inventory} now={now} disabled={busy}
+              <StaleCheck items={actions.inventory} now={now} disabled={busy}
                 onKeep={lot => actions.confirmPresence(lot)} onCheck={lot => setSheetId(lot.id)} />
             )}
 

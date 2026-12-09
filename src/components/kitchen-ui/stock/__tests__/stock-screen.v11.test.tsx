@@ -59,7 +59,11 @@ const renderScreen = () => render(<MemoryRouter><StockScreen /></MemoryRouter>);
 const rowNames = (container: HTMLElement) => within(container).getAllByRole('button', { name: /, / }).map(button => button.getAttribute('aria-label')!.split(',')[0]);
 
 // Motion mesure la page pendant ses animations de mise en page ; jsdom ne sait pas défiler.
-beforeAll(() => { window.scrollTo = jest.fn() as unknown as typeof window.scrollTo; });
+beforeAll(() => {
+  window.scrollTo = jest.fn() as unknown as typeof window.scrollTo;
+  // jsdom n'a pas PointerEvent : sans lui, la position du doigt (clientX) est perdue à l'appui.
+  if (!('PointerEvent' in window)) (window as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class extends MouseEvent {};
+});
 beforeEach(() => {
   localStorage.clear();
   jest.clearAllMocks();
@@ -105,7 +109,10 @@ test('« C’est fini » vide le lot sur sa version et propose d’annuler', asy
   fireEvent.click(within(sheet).getByRole('button', { name: 'C’est fini' }));
   await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledWith('beurre', { quantity: 0 }, { expectedVersion: 4, reportError: false }));
   await waitFor(() => expect(toast).toHaveBeenCalledWith('Beurre : il n’en reste plus.', expect.objectContaining({ action: expect.objectContaining({ label: 'Annuler' }) })));
-  const { action } = (toast as unknown as jest.Mock).mock.calls[0][1] as { action: { onClick: () => void } };
+  // L'annonce part au geste ; « Annuler » s'y ajoute quand le serveur a confirmé.
+  expect(toast).toHaveBeenCalledWith('Beurre : il n’en reste plus.');
+  const call = (toast as unknown as jest.Mock).mock.calls.find(args => (args[1] as { action?: unknown } | undefined)?.action);
+  const { action } = call![1] as { action: { onClick: () => void } };
   action.onClick();
   await waitFor(() => expect(undoStockCommand).toHaveBeenCalledWith('cmd-1'));
 });
@@ -127,16 +134,19 @@ test('déplacer un lot passe par la confirmation existante', async () => {
   expect(screen.queryByRole('dialog', { name: 'Riz' })).toBeNull();
 });
 
-test('« Encore là ? » confirme un produit frais en un geste, ou ouvre sa fiche', async () => {
+test('« Il en reste » confirme un produit frais en un geste : il quitte « Encore là ? » sans attendre le serveur', async () => {
   renderScreen();
   const stale = screen.getByRole('region', { name: 'Encore là ?' });
   expect(within(stale).getByText('Revu il y a 5 j')).toBeTruthy();
   fireEvent.click(within(stale).getByRole('button', { name: 'Il en reste : Salade' }));
+  expect(screen.queryByRole('button', { name: 'Il en reste : Salade' })).toBeNull();
   await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledWith('salade', {}, { expectedVersion: 2, reportError: false }));
-  // Les deux choix attendent que la confirmation soit partie.
-  const check = within(stale).getByRole('button', { name: /^Vérifier Salade/ });
-  await waitFor(() => expect((check as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(check);
+});
+
+test('« Encore là ? » ouvre la fiche du produit à vérifier', () => {
+  renderScreen();
+  const stale = screen.getByRole('region', { name: 'Encore là ?' });
+  fireEvent.click(within(stale).getByRole('button', { name: /^Vérifier Salade/ }));
   expect(screen.getByRole('dialog', { name: 'Salade' })).toBeTruthy();
 });
 
@@ -159,6 +169,49 @@ test('« Fini » révélé par le glissement vide le lot ; un double appui n’�
   await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledWith('riz', { quantity: 0 }, { expectedVersion: 1, reportError: false }));
   await waitFor(() => expect(toast).toHaveBeenCalled());
   expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1);
+});
+
+test('« Fini » retire le produit tout de suite, sans attendre la réponse du serveur', async () => {
+  let answer: (value: { command_id: string }) => void = () => undefined;
+  stock.updateInventoryItem.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  renderScreen();
+  fireEvent.click(within(document.getElementById('stock-riz')!).getByText('Fini').closest('button')!);
+  await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1));
+  // Le serveur n'a pas encore répondu : le riz a déjà quitté le placard et l'annonce est faite.
+  const live = () => screen.getAllByRole('button', { name: /, / }).filter(button => !button.closest('[inert]'));
+  await waitFor(() => expect(live().map(button => button.getAttribute('aria-label')!.split(',')[0])).not.toContain('Riz'));
+  expect(toast).toHaveBeenCalledWith('Riz : il n’en reste plus.');
+  answer({ command_id: 'cmd-1' });
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Riz : il n’en reste plus.', expect.objectContaining({ action: expect.objectContaining({ label: 'Annuler' }) })));
+});
+
+test('une deuxième action n’attend pas la première : elle part dans la file, l’écran reste utilisable', async () => {
+  let answer: (value: { command_id: string }) => void = () => undefined;
+  stock.updateInventoryItem.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  renderScreen();
+  fireEvent.click(within(document.getElementById('stock-riz')!).getByText('Fini').closest('button')!);
+  await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1));
+  const beurre = within(document.getElementById('stock-beurre')!).getByText('Fini').closest('button')! as HTMLButtonElement;
+  expect(beurre.disabled).toBe(false);
+  fireEvent.click(beurre);
+  // Une écriture à la fois : la seconde part quand la première a répondu.
+  expect(stock.updateInventoryItem).toHaveBeenCalledTimes(1);
+  answer({ command_id: 'cmd-1' });
+  await waitFor(() => expect(stock.updateInventoryItem).toHaveBeenCalledTimes(2));
+  expect(stock.updateInventoryItem).toHaveBeenLastCalledWith('beurre', { quantity: 0 }, { expectedVersion: 4, reportError: false });
+});
+
+test('un glissement rapide n’ouvre pas la fiche : le clic arrivé avant le glissement est ignoré', () => {
+  renderScreen();
+  const riz = screen.getByRole('button', { name: /^Riz,/ });
+  // Le doigt part à 40 px et se relève à 300 px : c'était un glissement, pas un appui.
+  fireEvent.pointerDown(riz, { clientX: 40, clientY: 20 });
+  fireEvent.click(riz, { clientX: 300, clientY: 22, detail: 1 });
+  expect(screen.queryByRole('dialog', { name: 'Riz' })).toBeNull();
+  // Un vrai appui ouvre la fiche ; le clavier aussi (detail 0).
+  fireEvent.pointerDown(riz, { clientX: 40, clientY: 20 });
+  fireEvent.click(riz, { clientX: 42, clientY: 21, detail: 1 });
+  expect(screen.getByRole('dialog', { name: 'Riz' })).toBeTruthy();
 });
 
 test('un refus de version sur « Fini » relit le stock et le dit', async () => {
