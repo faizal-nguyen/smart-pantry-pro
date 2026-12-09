@@ -26,6 +26,8 @@ export class ModelInvocation {
   constructor(readonly id:string,readonly config:AssistantModelConfig,private readonly ai:AICompletionClient,private readonly start=Date.now()) { this.deadline=start+config.limits.deadlineMs;this.maxUsd=config.limits.maxUsd; }
   /** A week plan (PRP V11-07, D5): this invocation may last and spend what the planning limits allow. */
   usePlanningLimits() { this.deadline=this.start+this.config.limits.planning.deadlineMs;this.maxUsd=this.config.limits.planning.maxUsd; }
+  /** An advice question written by the strongest model (owner decision, 2026-12-09). */
+  useAdviceLimits() { this.deadline=this.start+this.config.limits.advice.deadlineMs;this.maxUsd=this.config.limits.advice.maxUsd; }
   checkWork() { if(Date.now()>=this.deadline) {this.limitReason='deadline';throw new Error('INVOCATION_DEADLINE');} }
   addToolCost(actionId:string,tool:string,usd:number|null) {
     const value=typeof usd==='number'&&Number.isFinite(usd)&&usd>=0 ? usd : null;

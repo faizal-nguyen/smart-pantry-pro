@@ -93,6 +93,8 @@ import { WEEK_PLAN_INSTRUCTION, WEEK_PLAN_PROMPT } from './weekPlan/weekPlanProm
 import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/weekPlanApply.js';
 import { weekPlanModelResult } from './handlers/weekPlan.js';
 import { withoutChangeClaims } from './changeClaims.js';
+import { adviceTurn } from './adviceIntent.js';
+import { looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
@@ -386,7 +388,7 @@ export class VoiceAgentService {
     this.modelConfig = freezeConfig({ ...base, limits:{...base.limits}, roles:{
       dialogue:{...base.roles.dialogue, ...(options.model ? {model:options.model} : {})},
       culinary:{...base.roles.culinary, ...(options.fallbackModel ? {model:options.fallbackModel} : {})}, summary:{...base.roles.summary},
-      vision:{...base.roles.vision}, planning:{...base.roles.planning},
+      vision:{...base.roles.vision}, planning:{...base.roles.planning}, advice:{...base.roles.advice},
     } });
     this.maxToolCalls = Math.min(options.maxToolCalls ?? DEFAULT_MAX_TOOL_CALLS,this.modelConfig.limits.maxTools);
     this.confirmationTtlMs = options.confirmationTtlMs ?? DEFAULT_CONFIRMATION_TTL_MS;
@@ -483,6 +485,23 @@ export class VoiceAgentService {
       ], [], guard, 'stock_claim_rewrite');
       const text = rewrite.content?.trim() ?? '';
       return text && !unsupportedStockClaims(text, executed).length ? text : message;
+    } catch {
+      return message;
+    }
+  }
+
+  /** A reply that says again what the previous one said is rewritten once; a failed rewrite keeps it (owner decision, 2026-12-09). */
+  private async withoutRepeats(message: string, previous: string, transcript: string, invocation: ModelInvocation, role: AssistantRole,
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
+    const repeated = repeatedSentences(message, previous, transcript);
+    if (!repeated.length) return message;
+    console.warn('[assistant.repeat_guard] rewriting', { sentences: repeated.length });
+    try {
+      const rewrite = await this.callLLMSafe(invocation, role, [
+        { role: 'system', content: `Tu réécris une réponse de l’assistant culinaire, au tutoiement et dans la langue de la personne.\n\nTa réponse précédente :\n${previous}` },
+        { role: 'user', content: `${repetitionRewriteInstruction(repeated)}\n\nRéponse à réécrire :\n${message}` },
+      ], [], guard, 'repeat_rewrite');
+      return rewrite.content?.trim() || message;
     } catch {
       return message;
     }
@@ -679,6 +698,12 @@ export class VoiceAgentService {
           this.handlerRegistry.has(tool.function.name))
       : modelTools;
     const mealTimeLimit = mealStock ? stockMealTimeLimit(transcript) : null;
+    // An advice or know-how question is answered by the strongest model, under its own cost cap (owner decision,
+    // 2026-12-09). Meals, menus, lists and every order keep the everyday model.
+    const advice = !chosen && !weekPlan && !mealStock && !groceryReviewPending && !menuAsked && !RECIPE_ACTION.test(transcript) &&
+      adviceTurn(transcript, messageBeforeLastReply(sessionTurns, recentMessagesText));
+    const turnRole: AssistantRole = advice ? 'advice' : 'dialogue';
+    if (advice) invocation.useAdviceLimits();
     // « Crispy Pad Thai » answering « Laquelle au menu ? » keeps the « on sera six » of the order before it (iPhone 2026-12-09).
     const servingsAsked = askedServings(transcript)
       ?? (answersMenuChoice(transcript, lastReply) ? askedServings(messageBeforeLastReply(sessionTurns, recentMessagesText)) : null);
@@ -708,7 +733,7 @@ export class VoiceAgentService {
       ai1 = { content: '', model: '', usage: { prompt_tokens: 0, completion_tokens: 0 },
         tool_calls: [{ id: 'meal-stock', name: 'read_inventory', arguments: '{}' }] };
     }
-    else try { ai1 = await this.callLLMSafe(invocation, 'dialogue', aiMessages, tools, providerGuard, 'tool_selection'); }
+    else try { ai1 = await this.callLLMSafe(invocation, turnRole, aiMessages, tools, providerGuard, 'tool_selection'); }
     catch {
       const receipt=invocation.receipt();
       return {session_id:sessionId,transcript,detected_language:detectedLanguage,
@@ -819,8 +844,8 @@ export class VoiceAgentService {
             },
           ];
           let ai2: AICompletionResponse;
-          // Reformatting JSON needs no culinary model.
-          try { ai2 = await this.callLLMSafe(invocation, 'dialogue', retryMessages, tools.filter(t=>t.function.name===tc.name), providerGuard, 'argument_repair'); }
+          // Reformatting JSON needs no culinary model; an advice turn keeps its own, whose response it continues.
+          try { ai2 = await this.callLLMSafe(invocation, turnRole, retryMessages, tools.filter(t=>t.function.name===tc.name), providerGuard, 'argument_repair'); }
           catch { toolIssue=true; break; }
           if (this.memoryService && !sameMemoryPolicy(lastProviderPolicy, await this.memoryService.readPolicySafe(input.userId))) {
             activeResponse = { ...ai2, content: 'Tes réglages ont changé pendant cet échange. Relance ta demande.', tool_calls: [] };
@@ -1038,7 +1063,7 @@ export class VoiceAgentService {
           toolCalls.length<this.maxToolCalls && invocation.calls.length<this.modelConfig.limits.maxCalls-1) {
         followupUsed=true;
         const policy=this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
-        const continuation=pantryRecipes ? [] : continuationFor(activeResponse,'dialogue',policy);
+        const continuation=pantryRecipes ? [] : continuationFor(activeResponse,turnRole,policy);
         const receipts=toolCalls.filter(call=>outcomes.has(call.id)).map(call=>'• '+call.name+' → '+serializeToolReceipt(call.name,modelOutcome(call,policy)));
         const messages:AICompletionRequest['messages']=[
           {role:'system',content:pantryRecipes ? `${systemContent}\n\n${chefSystemPrompt(false, mealTimeLimit, true)}` : systemContent},...aiMessages.slice(1),
@@ -1063,7 +1088,7 @@ export class VoiceAgentService {
           return this.toolRegistry.get(name).defaultRiskTier!=='read' || isRecipeTool(name) || name==='read_food_guidance';
         });
         try {
-          const next=await this.callLLMSafe(invocation,'dialogue',messages,followupTools,providerGuard,'tool_followup',continuation,pantryRecipes);
+          const next=await this.callLLMSafe(invocation,turnRole,messages,followupTools,providerGuard,'tool_followup',continuation,pantryRecipes);
           if(this.memoryService&&!sameMemoryPolicy(lastProviderPolicy,await this.memoryService.readPolicySafe(input.userId))) {toolIssue=true;break;}
           replayPrefix=continuation;
           activeResponse=next;
@@ -1131,7 +1156,7 @@ export class VoiceAgentService {
         // post-check after round-2 can use the same signal.
         // Preserve the old chef baseline for a fair comparison. Candidates only
         // escalate explicitly for a complex menu; ordinary recipes stay economical.
-        const synthesisRole: AssistantRole = weekPlanned ? 'planning' : chefMode && (this.modelConfig.preset === 'baseline' || /batch|menu|plusieurs repas|adapter.*plusieurs/iu.test(transcript)) ? 'culinary' : 'dialogue';
+        const synthesisRole: AssistantRole = weekPlanned ? 'planning' : advice ? 'advice' : chefMode && (this.modelConfig.preset === 'baseline' || /batch|menu|plusieurs repas|adapter.*plusieurs/iu.test(transcript)) ? 'culinary' : 'dialogue';
         // The stock read was chosen by the server, not returned by a provider call.
         const continuation = stockMealMode || weekPlan ? [] : continuationFor(activeResponse,synthesisRole,currentPolicy);
         const currentSystem=executed.some(action=>recommendationProfileChanged(action.result,profileSnapshotVersion)) ? basePrompt : systemContent;
@@ -1319,7 +1344,12 @@ export class VoiceAgentService {
     }
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
-    if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : 'dialogue', providerGuard, transcript);
+    // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given
+    // again (« pour six ? ») or a repeat the person asked for keeps it (owner decision, 2026-12-09).
+    if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read') &&
+      !repetitionAsked(transcript) && !looksLikeRecipe(message))
+      message = await this.withoutRepeats(message, previousReplyText(sessionTurns, recentMessagesText), transcript, invocation, turnRole, providerGuard);
+    if (strictExclusions.length && !memoryOnly) message = await this.withoutExclusions(message, strictExclusions, invocation, weekPlanned ? 'planning' : turnRole, providerGuard, transcript);
     let currentAfterProvider = this.memoryService ? await this.memoryService.readPolicySafe(input.userId) : null;
     let canRecordResponse = !this.memoryService || sameMemoryPolicy(lastProviderPolicy, currentAfterProvider);
     if (!canRecordResponse && !memoryOnly) message = 'Tes réglages ou tes souvenirs ont changé pendant cet échange. Relance ta demande pour utiliser tes choix actuels.';

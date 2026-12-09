@@ -207,6 +207,12 @@ Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2
 - **Pas de redite :** ni conseil, ni quantité, ni durée déjà donnés.
 - Validé par le propriétaire le 9 décembre 2026, formulation ferme comprise. Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
 
+### 6.8 Réalisé : Sol pour les conseils, contrôle des redites (9 décembre 2026)
+
+- **Rôle `advice` :** les questions de conseil et de savoir-faire (« X ou Y ? », pourquoi, bienfaits, « c'est bien », différence, astuce, conservation, geste) sont rédigées par gpt-6.1-sol, 2 000 tokens et 30 s, avec une réservation de 0,60 USD et 60 s par tour. Le reste garde Luna.
+- **Contrôle des redites :** une réponse qui redit la précédente est réécrite une fois avec la consigne validée ; jamais après une modification, une recette redonnée ou une demande de redire.
+- Décisions du propriétaire du 9 décembre 2026 (3 à 10 s et quelques centimes acceptés par question). Mesure : questions de conseil de 3,8 à 4,6 sur 5, corpus habituel inchangé (4,29 et 4,30) ; détail dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2026-12-08-assistant-angles-morts).
+
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.
 
 ## 7. Progression (E3, E4)

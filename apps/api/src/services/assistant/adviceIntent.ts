@@ -1,0 +1,48 @@
+/**
+ * Advice and know-how questions (« kéfir ou lait ribot ? », « pourquoi ma béchamel fait des grumeaux ? »)
+ * are written by the advice role, the stronger model (owner decision, 2026-12-09: Luna answered without
+ * a real criterion; Sol said « Garde le yaourt nature : plus épais, il fait mieux adhérer les épices »).
+ * Meals, recipes from the stock, menus, lists and every order stay on the everyday dialogue model.
+ */
+
+/** A choice between two things, asked as a question: « huile ou beurre ? ». */
+const TWO_OPTIONS = /\b[a-z]+(?:\s+[a-z]+){0,4}\s+ou\s+[a-z]+(?:\s+[a-z]+){0,4}\s*\?/u;
+const KNOW_HOW = new RegExp([
+  '\\bpourquoi\\b',
+  // « Comment je fais mon dahl ? » asks for a recipe, not a know-how: « faire » is left out.
+  '\\bcomment (?:on |je |tu |faire |bien )?(?:reussi[rt]?|cuire|cui[st]|saisi[rt]?|garde[rs]?|conserve[rs]?|choisi[rt]?|eviter|rattrape[rs]?|epaissi[rt]?|attendri[rt]?|eplucher|couper)',
+  '\\b(?:difference entre|vaut[ -]il mieux|vaut mieux|bienfaits?|sante|nutritif|nutrition|proteines?|vitamines?|astuces?|conseils?)\\b',
+  '\\bc est (?:bien|bon|mieux|sain|grave|normal)\\b',
+  '\\best[ -]ce (?:bien|bon|grave|normal|sain)\\b',
+  '\\bcombien de temps\\b.*\\b(?:garde|conserve|cuire|cuisson|repos|mariner|cuit)',
+].join('|'), 'u');
+/** A cooking gesture asked as a question: « je le fais mariner d'abord dans le lait ribot ? ». */
+const GESTURE_QUESTION = /\b(?:mariner|marinade|saisir|blanchir|dorer|reposer|decongeler|congeler|saler|braiser|mijoter|frire|emulsionner|fouetter|petrir|attendrir)\b[^?]*\?/u;
+/** Orders, meals and menus: the everyday model and its tools handle them. */
+const NOT_ADVICE = new RegExp([
+  '\\b(?:ajoute|rajoute|retire|enleve|supprime|mets|planifie|enregistre|achete|range|retiens|oublie)\\b',
+  '\\bj ai (?:cuisine|mange|achete|jete|utilise|fini)\\b',
+  // « Au petit-déjeuner » is a moment of the day, not a meal to plan.
+  '\\b(?:au menu|liste|courses|stock|placard|recettes?|idees?|plats?|repas|manger|mange|diner|(?<!petit[ -])dejeuner|ce soir|demain|cette semaine|calories?)\\b',
+  '^(?:non|oui|ok)\\b',
+].join('|'), 'u');
+/** A follow-up stays advice when it is short: a long message is a new request. */
+const MAX_FOLLOW_UP_CHARS = 120;
+
+function plain(text: string): string {
+  // « où » is not « ou »: « dis-moi où je range le beurre ? » offers no choice.
+  return text.replace(/\bo[ùÙ]/gu, 'lieu').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/['’]/g, ' ').trim();
+}
+
+export function isAdviceQuestion(transcript: string): boolean {
+  const text = plain(transcript);
+  if (!text || NOT_ADVICE.test(text)) return false;
+  return TWO_OPTIONS.test(text) || KNOW_HOW.test(text) || GESTURE_QUESTION.test(text);
+}
+
+/** This message, or a short follow-up of an advice question (« parce qu'en général je mettais du yaourt nature »). */
+export function adviceTurn(transcript: string, previousQuestion: string): boolean {
+  if (isAdviceQuestion(transcript)) return true;
+  const text = plain(transcript);
+  return !!text && text.length <= MAX_FOLLOW_UP_CHARS && !NOT_ADVICE.test(text) && isAdviceQuestion(previousQuestion);
+}

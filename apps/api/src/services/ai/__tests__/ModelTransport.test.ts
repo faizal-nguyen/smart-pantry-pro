@@ -106,7 +106,7 @@ test('gpt-6-luna is the adopted default with no approval file; gpt-4o-mini only 
   for(const env of [{},{ASSISTANT_MODEL_PRESET:'luna'}]) {
     const config=loadAssistantModelConfig(env);
     expect(config).toMatchObject({preset:'luna',activation:'owner_adopted'});
-    expect(Object.values(config.roles).map(role=>role.model)).toEqual(['gpt-6-luna','gpt-6-luna','gpt-6-luna','gpt-6-luna','gpt-6.1-sol']); // the last is the week-plan role
+    expect(Object.values(config.roles).map(role=>role.model)).toEqual(['gpt-6-luna','gpt-6-luna','gpt-6-luna','gpt-6-luna','gpt-6.1-sol','gpt-6.1-sol']); // the week-plan and advice roles
   }
   expect(loadAssistantModelConfig({ASSISTANT_MODEL_PRESET:'baseline'})).toMatchObject({preset:'baseline',activation:'baseline',roles:{dialogue:{model:'gpt-4o-mini'}}});
   const error=jest.spyOn(console,'error').mockImplementation(()=>undefined);
@@ -114,7 +114,7 @@ test('gpt-6-luna is the adopted default with no approval file; gpt-4o-mini only 
   expect(error).toHaveBeenCalledWith(expect.stringContaining('serving luna'));error.mockRestore();
   expect(modelCatalog(loadAssistantModelConfig({}),'prices').activation).toBe('owner_adopted');
   expect(()=>loadAssistantModelConfig({ASSISTANT_MODEL_PRESET:'invented'})).toThrow('PRESET_INVALID');
-  expect(modelCatalog(benchmarkConfig('baseline'),'prices').roles).toHaveLength(5);
+  expect(modelCatalog(benchmarkConfig('baseline'),'prices').roles).toHaveLength(6);
   const config=benchmarkConfig('baseline');expect(Reflect.set(config.roles.dialogue,'model','gpt-4o')).toBe(false);
 });
 test('only a complete reviewed live report can enable a candidate, including when adoption was manually claimed',()=>{
