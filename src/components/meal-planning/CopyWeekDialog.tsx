@@ -7,8 +7,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useWeeklyMenu, type MenuEntryView } from '@/hooks/useWeeklyMenu';
-import { slotLabel } from '@/lib/menuEdit';
-import { copyTargetWeeks, planWeekCopy, type CopyConflict, type WeekCopyPlan } from '@/lib/menuCopy';
+import { copyConflictText, copySummary, copyTargetWeeks, planWeekCopy, type WeekCopyPlan } from '@/lib/menuCopy';
 import { menuWeekLabel, shiftMenuWeek } from '@/lib/menuWeek';
 import { APP_LOCALE } from '@smart/shared';
 
@@ -25,30 +24,6 @@ interface CopyWeekDialogProps {
   onCloseAutoFocus?: (event: Event) => void;
   /** Resolves true once the copy is confirmed. */
   onConfirm: (targetWeek: string, plan: WeekCopyPlan) => Promise<boolean>;
-}
-
-const plural = (count: number, singular: string, several: string) => (count > 1 ? several : singular);
-
-function conflictText(conflict: CopyConflict): string {
-  const slot = slotLabel(conflict.slot);
-  const planned = `« ${conflict.target.recipe_name} »`;
-  if (conflict.cooked) return `${slot} : ${planned} déjà cuisiné, toujours gardé`;
-  if (!conflict.replaced) return `${slot} : ${planned} déjà prévu, gardé`;
-  const leftovers = conflict.leftovers === 1 ? ' et son reste' : conflict.leftovers > 1 ? ` et ses ${conflict.leftovers} restes` : '';
-  return `${slot} : ${planned}${leftovers} remplacé${leftovers ? 's' : ''} par « ${conflict.source.recipe_name} »`;
-}
-
-function summary(plan: WeekCopyPlan): string {
-  const kept = plan.kept ? `${plan.kept} ${plural(plan.kept, 'gardé', 'gardés')}` : '';
-  const head = plan.copied
-    ? `${plan.copied} repas ${plural(plan.copied, 'sera copié', 'seront copiés')}${kept ? `, ${kept}` : ''}.`
-    : plan.conflicts.length
-      ? `Aucun repas à copier : chaque créneau est déjà pris.${kept ? ` ${kept}.` : ''}`
-      : 'Aucun repas à copier : cette semaine n’a que des restes ou des repas sans recette.';
-  const leftovers = plan.skippedLeftovers ? ' Les restes ne sont pas copiés.' : '';
-  const withoutRecipe = plan.skippedWithoutRecipe
-    ? ` ${plan.skippedWithoutRecipe} repas sans recette ${plural(plan.skippedWithoutRecipe, 'n’est pas copié', 'ne sont pas copiés')}.` : '';
-  return `${head}${leftovers}${withoutRecipe}`;
 }
 
 export default function CopyWeekDialog({ sourceWeek, entries, busy, error, onClose, onCloseAutoFocus, onConfirm }: CopyWeekDialogProps) {
@@ -83,7 +58,7 @@ export default function CopyWeekDialog({ sourceWeek, entries, busy, error, onClo
         <Button type="button" variant="outline" className="min-h-11" onClick={() => void target.refetch()}>Réessayer</Button>
       </div> : plan && plan.conflicts.length > 0 && <>
         <ul aria-label="Déjà prévu cette semaine-là" className="kitchen-copy-conflicts">
-          {plan.conflicts.map(conflict => <li key={conflict.target.id}>{conflictText(conflict)}</li>)}
+          {plan.conflicts.map(conflict => <li key={conflict.target.id}>{copyConflictText(conflict)}</li>)}
         </ul>
         <fieldset className="kitchen-move-choices">
           <legend className="text-sm font-medium">Repas déjà prévus</legend>
@@ -97,7 +72,7 @@ export default function CopyWeekDialog({ sourceWeek, entries, busy, error, onClo
         {replace && <p className="text-sm text-muted-foreground">Un repas remplacé emporte ses restes, même dans une autre semaine. Un repas déjà cuisiné est toujours gardé.</p>}
       </>}
       <p role="status" className="text-sm text-muted-foreground">
-        {target.isError ? '' : plan ? summary(plan) : 'Lecture de la semaine…'}
+        {target.isError ? '' : plan ? copySummary(plan) : 'Lecture de la semaine…'}
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="routine-dialog-footer">

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { MenuEntryView, MenuMealType } from '@/hooks/useWeeklyMenu';
-import { DAY_LABELS, MEALS, MEAL_LABELS, moveOptions, type MenuSlotRef } from '@/lib/menuEdit';
+import { DAY_LABELS, MEALS, MEAL_LABELS, moveButtonText, moveOptions, moveStatus, type MenuSlotRef } from '@/lib/menuEdit';
 
 interface MoveMealDialogProps {
   entry: MenuEntryView | null;
@@ -51,13 +51,12 @@ export default function MoveMealDialog({ entry, entries, busy, error, onClose, o
         </label>)}
       </fieldset>
       <p role="status" className="text-sm text-muted-foreground">
-        {!chosen ? 'C’est sa place actuelle : choisis un autre créneau.'
-          : chosen.blocked ?? (chosen.occupant ? `Créneau occupé par « ${chosen.occupant.recipe_name} » : les deux repas seront échangés.` : 'Créneau libre.')}
+        {moveStatus(chosen)}
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="routine-dialog-footer">
         <Button className="min-h-11 w-full" disabled={!chosen || !!chosen.blocked} aria-disabled={busy} onClick={() => void confirm()}>
-          {busy ? 'Déplacement en cours…' : chosen?.occupant ? `Échanger avec « ${chosen.occupant.recipe_name} »` : 'Déplacer'}
+          {moveButtonText(chosen, busy)}
         </Button>
       </div>
     </DialogContent>
