@@ -46,7 +46,7 @@ Vérifié dans le code à `9b32d7e2`, puis contre la relecture de Codex.
   - `custom_modifications` ajoute du texte (`instructions_append`, `ingredients_override`, `servings_multiplier`) ; `custom_instructions` fournit déjà les étapes d'une recette personnelle hors catalogue.
 - **Idées de repas.** `RecommendationEngine.ts` (l. 165 à 215) :
   - profil avec matériel et recette sans champ : critère indisponible, raison `EQUIPMENT_UNKNOWN` ; un champ `[]` suit un autre chemin ;
-  - **défaut corrigé par la PR #221 (en attente de fusion)** : un profil sans matériel rendait « manquant » tout appareil requis, et toute recette concernée (les 53 classiques) partait dans « à vérifier » ; le matériel non déclaré est maintenant inconnu ;
+  - **défaut corrigé par la PR #221 (fusionnée le 2026-12-10, `7e74d80b`)** : un profil sans matériel rendait « manquant » tout appareil requis, et toute recette concernée (les 53 classiques) partait dans « à vérifier » ; le matériel non déclaré est maintenant inconnu ;
   - « Matériel manquant » est ajouté aux incertitudes (l. 211) après plusieurs sorties anticipées ;
   - `normalizeEquipment` (`PersonalizationScoring.ts`, l. 61 à 64) : 13 clés, dont certaines déjà canoniques ; « rice cooker » et « cuiseur à riz » ne se rapprochent pas ; « sauteuse » et « batteur » n'y sont pas ;
   - le matériel n'entre pas dans le score.
@@ -86,6 +86,7 @@ Toutes proposées, aucune validée.
 - `mapLibraryRecipe` projette `required_equipment` pour les trois origines ; un test par origine sur la fiche et dans le moteur.
 - Mesure de couverture par origine (combien de recettes ont `null`, `[]`, une liste) avant tout rattrapage.
 - Jeu de référence : 20 recettes de la bibliothèque, dont des cas avec alternatives, mentions facultatives et appareils implicites, avec le matériel indispensable attendu.
+- **Avancement au 2026-12-10.** Référentiel, trois états et projection : PR #227. Mesure : `scripts/recipes/equipment-coverage.mjs` (lecture seule, totaux seulement) ; dans le dépôt, les 53 classiques déclarent leur matériel et aucune des 308 recettes des seeds ; la mesure de la base reste à lancer par le propriétaire (`--env`). Jeu de référence : `data/recipes/equipment-reference-set.json` (16 seeds, 4 classiques ; règles R1 à R7 ; étiquettes à valider). Le classique « Mousse au chocolat » déclare un batteur que les étapes ne demandent pas. Quatre synonymes du référentiel peuvent créer un faux appareil indispensable dans une déduction : « panier vapeur » (cuiseur vapeur), « cocotte » (cocotte en fonte), « plat à gratin » (plat à four) et « balance ». Le Cookeo est désormais rangé avec l'autocuiseur, et non plus avec le robot cuiseur. **Question ouverte (R0 du jeu)** : le jeu mesure ce que le texte exige ; un appareil remplaçable par un ustensile de base (cuiseur à riz, micro-ondes pour dissoudre du sucre) y reste attendu. Avant le rattrapage, décider si un tel appareil absent fait passer la recette en « à vérifier » ou seulement l'indique.
 
 ### E1 — Ma cuisine (Profil et premier lancement)
 
@@ -132,10 +133,10 @@ Les conditions distinguent ce qu'on peut **développer** de ce qu'on peut **publ
 
 | Ordre | Contenu | Peut se développer après | Peut se publier après |
 | --- | --- | --- | --- |
-| 0 | Défaut « matériel non déclaré = manquant » | — | PR #221, CI verte, en attente de fusion |
+| 0 | Défaut « matériel non déclaré = manquant » | — | Fait : PR #221, en production |
 | 1 | Rangée « Matériel » et emplacement de l'adaptation dans la fiche | — | Fait : PR #219, en production |
-| 2 | E0 | Validation de D1 à D3 | Tests verts |
-| 3 | E1 Profil et premier lancement | E0 | E0 ; D7 (reprise par identifiant) |
+| 2 | E0 | Validation de D1 à D3 | Fait : référentiel, trois états et projection (PR #227) ; mesure de couverture et jeu de référence (voir E0) |
+| 3 | E1 Profil et premier lancement | E0 | Profil fait (PR #227, en production) ; premier lancement : D7 (reprise par identifiant) |
 | 4 | E2 métadonnées (déduction, rattrapage) | E0 | Mesure sur le jeu de référence |
 | 5 | E2 mention « Avec ton… » | E0 | E1 (sinon aucune possession fiable) |
 | 6 | E3 aperçu, pilote rice cooker | E2 ; fiche D6 relue | D12 ; banc à zéro échec de sécurité |

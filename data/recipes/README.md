@@ -89,3 +89,25 @@ avant de rétablir uniquement les champs photo/source, sans écraser des éditio
 
 Le script d’import initial refuse les métadonnées modifiées après enrichissement :
 c’est une protection. Utiliser le script d’enrichissement pour ces photos.
+
+## Matériel des recettes (PRP V11-08)
+
+`equipment-reference-set.json` est le jeu de référence du matériel indispensable :
+20 recettes du dépôt (16 seeds, 4 classiques), avec les appareils indispensables
+attendus selon les règles R0 à R7 du fichier. Il mesure ce que le texte exige, pas ce
+qu'un cuisinier saurait contourner. Il sert à mesurer une déduction du
+matériel à partir des étapes (précision et rappel) avant tout rattrapage. Les
+étiquettes sont des propositions à valider. Le test
+`apps/api/src/services/recommendations/__tests__/EquipmentReferenceSet.test.ts` vérifie que chaque recette
+existe dans le dépôt et que les appareils attendus existent dans le référentiel.
+
+La couverture se mesure en lecture seule, sans afficher de nom ni de contenu de recette :
+
+```sh
+node scripts/recipes/equipment-coverage.mjs --repo
+node scripts/recipes/equipment-coverage.mjs --env /path/to/.env
+```
+
+Mesure du dépôt au 10 décembre 2026 : les 53 classiques déclarent leur matériel
+(surtout des ustensiles de base ; un batteur, un chalumeau, une cocotte) ; aucune
+des 308 recettes des seeds ne le déclare.

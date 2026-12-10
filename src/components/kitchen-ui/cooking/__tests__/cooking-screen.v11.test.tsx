@@ -252,7 +252,7 @@ describe('la fin du repas', () => {
     expect(within(card).getByRole('listitem').textContent).toBe('Farine, 1 kg→il reste 0,8 kg');
     expect(within(card).getByText('D’après ta revue confirmée.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Voir mon stock' }).getAttribute('href')).toBe('/pantry/inventory');
-    expect(screen.getByRole('link', { name: 'Mettre la recette en favori' }).getAttribute('href')).toContain(RECIPE);
+    expect(screen.getByRole('link', { name: 'Voir la recette' }).getAttribute('href')).toContain(RECIPE);
     expect(screen.getByRole('link', { name: 'Terminer : revenir à Aujourd’hui' }).getAttribute('href')).toBe('/kitchen');
   });
 
