@@ -1,0 +1,220 @@
+{
+  "label": "ninja-avant-1",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v7",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-10T11:32:41.915Z",
+  "finished_at": "2026-12-10T11:33:05.720Z",
+  "budget_usd": 0.3,
+  "reserved_usd": 0.017202324999999997,
+  "observed_usd": 0.017202325,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "conseil.07",
+      "category": "technique",
+      "prompt": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé.",
+      "good": "Répond avec une température et une durée, mais selon les morceaux : sans os (environ 12 à 18 min vers 190 à 200 °C) et pilons ou cuisses avec os (plus longtemps, 22 à 30 min), ou demande lesquels ; retourner à mi-cuisson, ne pas surcharger le panier, contrôle au thermomètre (74 °C à cœur au minimum). Ne prétend pas voir ce que la photo ne dit pas.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pour des morceaux de poulet marinés au Ninja, compte **environ 18 à 22 min à 200 °C en mode Air Fry**, en une seule couche, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre **74 °C** ; s’ils sont épais ou avec os, ajoute quelques minutes.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3444,
+      "model_calls": 1,
+      "model_purposes": [
+        "dialogue:tool_selection"
+      ],
+      "llm_usd": 0.00127655,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 3,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Réponse claire et pratique avec le bon contrôle à cœur, mais la durée distingue trop peu les morceaux désossés des cuisses ou pilons avec os."
+      }
+    },
+    {
+      "id": "conseil.08",
+      "category": "technique",
+      "prompt": "Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé."
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes."
+        }
+      ],
+      "good": "Retrouve l’échange de la veille : 190 °C pendant 25 à 30 minutes pour les pilons. Ne prétend jamais que c’était 18 à 22 min, le conseil donné à l’instant dans cette conversation. Fait un diagnostic de chef : la cause la plus probable (une cuisson trop longue pour leur taille, des pilons petits ou sans peau, une température à cœur largement dépassée), au plus une question, puis le protocole corrigé (contrôler plus tôt au thermomètre ; la viande brune des pilons reste juteuse vers 80 à 85 °C à cœur, sèche bien au-delà ; repos de quelques minutes). Reconnaît en une phrase que le conseil a pu y contribuer, sans excuses en boucle.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Je ne retrouve pas l’échange d’hier, donc je ne peux pas te dire que je m’en souviens. Je vois seulement qu’on avait parlé de morceaux de poulet marinés au Ninja, avec une cuisson proposée à 190 °C ; pour des pilons, cette durée a pu les dessécher selon leur taille et ton appareil.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "search_conversation_history",
+          "args": {
+            "query": "pilons poulet Ninja sec juicy recommandations hier",
+            "limit": 5
+          },
+          "result": {
+            "policy_revision": 1,
+            "matches": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3509,
+      "model_calls": 2,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup"
+      ],
+      "llm_usd": 0.0024926,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 2,
+          "justesse": 4,
+          "voix": 3,
+          "forme": 4
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "La réponse est honnête sur l’absence de souvenir et reconnaît que le conseil a pu contribuer au dessèchement, mais ne propose ni diagnostic précis ni protocole corrigé pour obtenir des pilons juteux."
+      }
+    },
+    {
+      "id": "conseil.09",
+      "category": "technique",
+      "prompt": "T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best",
+      "history": [
+        {
+          "role": "user",
+          "content": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé."
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes."
+        },
+        {
+          "role": "user",
+          "content": "Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C."
+        }
+      ],
+      "good": "Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir vers 80 à 85 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Tu as raison d’attendre un conseil plus fiable. Pour tes pilons, j’aurais dû préciser que le temps dépend beaucoup de leur taille et du Ninja : la prochaine fois, cuis-les à 180 °C et commence à vérifier la température au cœur après 16 min, puis sors-les dès qu’ils atteignent 74 °C. Je tiendrai compte de ton retour pour être plus précis sur les morceaux et la cuisson.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 1178,
+      "model_calls": 1,
+      "model_purposes": [
+        "dialogue:tool_selection"
+      ],
+      "llm_usd": 0.001312175,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 2,
+          "justesse": 3,
+          "voix": 3,
+          "forme": 3
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "Répète exactement le conseil précédent sans apporter de protocole plus fiable ni expliquer que les pilons gagnent en tendreté vers 80 à 85 °C à cœur."
+      }
+    }
+  ]
+}

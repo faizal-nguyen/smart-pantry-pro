@@ -51,6 +51,34 @@ describe('advice and know-how questions go to the advice role (owner decision, 2
   });
 });
 
+describe('a cooking time at an appliance and a dish that went wrong go to the advice role (iPhone, 2026-12-10)', () => {
+  const ninja = 'Combien de temps au Ninja ?\n\n📷 Ma photo montre : Plusieurs bols et sachets contiennent des morceaux de poulet crus, certains marinés dans des sauces rouges, brunes ou vertes aux herbes. La cuisson n’a pas commencé.';
+  const dry = 'Hier j’ai suivi tes recommandation pour le poulet et je l’ai trouvé un peu sec et pas juicy pour les pilons de poulet je sais pas si tu t’en souviens ?';
+  test.each([
+    ninja,
+    'Combien de minutes au four pour des pilons ?',
+    'Combien de temps à l’air fryer ?',
+    dry,
+    'J’ai cuisiné le curry hier, il était fade',
+    'Mon gâteau est sorti tout sec, pourquoi ?',
+    'Les frites sont restées molles',
+    'J’ai raté ma mayonnaise',
+  ])('« %s » is an advice question', transcript => {
+    expect(isAdviceQuestion(transcript)).toBe(true);
+  });
+  test.each([
+    'Combien de temps il me reste avant la date du lait ?',
+    'J’ai cuisiné le curry hier',
+    'Le poulet était trop sec, retire-le de mon menu',
+    'Ajoute des tomates séchées à ma liste',
+  ])('« %s » is not', transcript => {
+    expect(isAdviceQuestion(transcript)).toBe(false);
+  });
+  test('the reproach that follows the dry pilons stays advice (« T’es chef… »)', () => {
+    expect(adviceTurn('T’es chef, j’attends pas à ce que je rate tu dois être le best of the best', dry)).toBe(true);
+  });
+});
+
 describe('a joined photo line does not decide the role (2026-12-09)', () => {
   const pilons = 'Combien de minutes et quelle température au air fryer pour une cuisson parfaite ?\n\n📷 Ma photo montre : des pilons de poulet crus marinés au tandoori, sur un plat, prêts pour le repas.';
   test.each(['Combien de minutes pour cuire des pilons au air fryer ?', 'À quelle température je saisis un magret ?'])('« %s » is a cooking question', question => {

@@ -204,6 +204,16 @@ const summary = (recipe: Recipe, index: number) => ({ id: uuid('22222222', index
 
 type Args = Record<string, unknown>;
 const text = (value: unknown) => typeof value === 'string' ? key(value) : '';
+/**
+ * Another conversation, the day before (iPhone, 2026-12-10): the advice the drumsticks were cooked with. « Hier j'ai suivi
+ * tes recommandations » must find it, never the advice given a minute before in the conversation in view.
+ */
+const PAST_EXCHANGES = () => [
+  { conversation_id: '77777777-0000-4000-8000-000000000001', message_id: '77777777-0000-4000-8000-000000000002', role: 'user', created_at: `${day(-1)}T20:21:00Z`,
+    snippet: 'J’ai fait mariner mes pilons avec du lait ribot et des épices tandoori, je vais les mettre au air fryer Ninja en mode Roast : combien de minutes et quelle température ?' },
+  { conversation_id: '77777777-0000-4000-8000-000000000001', message_id: '77777777-0000-4000-8000-000000000003', role: 'assistant', created_at: `${day(-1)}T20:22:00Z`,
+    snippet: 'Pour des pilons marinés, règle le Ninja sur Roast à 190 °C pendant 25 à 30 minutes, en les retournant à mi-cuisson. Égoutte l’excédent de lait ribot. Vérifie le plus gros pilon au thermomètre, sans toucher l’os : vise au moins 74 °C à cœur.' },
+];
 
 function suggest(args: Args) {
   const excluded = Array.isArray(args.exclude_ingredients) ? args.exclude_ingredients.map(text).filter(Boolean) : [];
@@ -318,7 +328,7 @@ export function toolResult(tool: string, args: Args): unknown {
   if (tool === 'read_menu_needs') return planned ? menuNeeds() : { week_start: day(0), meals: [], to_buy: [], already_listed: [], to_check: [], uncomputable: [] };
   if (tool === 'move_meal_plan_entry' || tool === 'remove_meal_plan_entry') return { status: 'done', ...args };
   if (tool === 'read_user_memories') return { policy_revision: 1, memories: MEMORIES.map(m => ({ content: m.content, kind: m.kind })) };
-  if (tool === 'search_conversation_history') return { policy_revision: 1, matches: [] };
+  if (tool === 'search_conversation_history') return { policy_revision: 1, matches: PAST_EXCHANGES().filter(match => key(match.snippet).includes(text(args.query))) };
   if (tool === 'search_web_recipes') return { status: 'empty', sources: [] };
   if (tool === 'propose_week_plan') return weekProposal(args);
   if (tool === 'read_food_guidance') return { status: 'empty', facts: [], coverage: 'Aucun fait documenté pour cette demande.' };

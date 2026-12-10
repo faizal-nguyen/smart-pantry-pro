@@ -48,6 +48,14 @@ function numbers(text: string): Set<string> {
   return new Set(text.match(/\d+(?:[.,]\d+)?/g) ?? []);
 }
 
+/**
+ * The words and the figures of a sentence. A figure said again (« 180 °C », « 16 min », « 74 °C ») is a point said again:
+ * comparing words only, « pars sur 180 °C, vérifie dès 16 min et retire-les à 74 °C » shared too few of them (2026-12-10).
+ */
+function tokens(sentence: string): Set<string> {
+  return new Set([...stems(sentence), ...[...numbers(sentence)].map(value => `#${value}`)]);
+}
+
 /** A recipe given again for six, or with a swap, keeps its steps: its ingredient lines or numbered steps mark it. */
 const RECIPE_LINE = /^\s*(?:[-•]\s*\d|\d+\.\s)/gmu;
 const MIN_RECIPE_LINES = 2;
@@ -73,17 +81,21 @@ export function doubtAsked(transcript: string): boolean {
  */
 export function repeatedSentences(reply: string, previous: string, question = ''): string[] {
   if (!reply.trim() || !previous.trim()) return [];
-  const before = new Set(sentences(previous).flatMap(sentence => [...stems(sentence)]));
+  const before = new Set(sentences(previous).flatMap(sentence => [...tokens(sentence)]));
   const beforeNumbers = numbers(previous);
   const asked = stems(question);
-  const counted = sentences(reply).filter(sentence => stems(sentence).size >= MIN_COUNTED_WORDS);
-  const repeated = counted.filter(sentence => {
-    if ([...numbers(sentence)].some(value => !beforeNumbers.has(value))) return false;
-    const own = stems(sentence);
-    if ([...own].some(stem => asked.has(stem))) return false;
+  const counted = sentences(reply).filter(sentence => tokens(sentence).size >= MIN_COUNTED_WORDS);
+  const said = (clause: string): boolean => {
+    if (tokens(clause).size < MIN_COUNTED_WORDS) return false;
+    if ([...numbers(clause)].some(value => !beforeNumbers.has(value))) return false;
+    if ([...stems(clause)].some(stem => asked.has(stem))) return false;
+    const own = tokens(clause);
     const shared = [...own].filter(stem => before.has(stem)).length;
     return shared >= MIN_SHARED_WORDS && shared / own.size >= MIN_SHARED_RATIO;
-  });
+  };
+  // « …, retire-les quand le cœur atteint 74 °C ; laisse-les reposer 5 min » holds two points: the sentence repeats when
+  // one of them does, and the new « 5 min » of the other no longer hides it (2026-12-10). The share still counts sentences.
+  const repeated = counted.flatMap(sentence => sentence.split(/(?<=;)\s+/u).filter(said).slice(0, 1));
   return counted.length && repeated.length / counted.length >= REPEATED_SHARE ? repeated : [];
 }
 

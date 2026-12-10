@@ -94,3 +94,22 @@ describe('a reply that says again what the last one said (repeat guard, 2026-12-
     expect(previousReplyText([], '')).toBe('');
   });
 });
+
+describe('figures said again count, and a semicolon parts two points (iPhone, pilons au Ninja, 2026-12-10)', () => {
+  const before = 'Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. '
+    + 'Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. '
+    + 'La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C.';
+  const reply = 'Tu as raison d’attendre un conseil plus précis. '
+    + 'Pour tes pilons, j’aurais dû tenir compte de leur taille et du fait que le Ninja peut chauffer fort : 18 à 22 min à 190 °C, c’était trop catégorique. '
+    + 'La prochaine fois, pars sur 180 °C, vérifie dès 16 min et retire-les quand le cœur atteint 74 °C ; laisse-les reposer 5 min avant de les couper pour garder leur jus.';
+  const reproach = 'T’es chef, j’attends pas à ce que je rate tu dois être le best of the best';
+
+  test('« 180 °C, 16 min, 74 °C » said again is a repeat, even followed by a new « 5 min »', () => {
+    expect(repeatedSentences(reply, before, reproach)).toEqual(['La prochaine fois, pars sur 180 °C, vérifie dès 16 min et retire-les quand le cœur atteint 74 °C ;']);
+  });
+
+  test('a new figure in the same point is still an update', () => {
+    const update = reply.replace('pars sur 180 °C', 'pars sur 170 °C');
+    expect(repeatedSentences(update, before, reproach)).toEqual([]);
+  });
+});

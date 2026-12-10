@@ -97,6 +97,7 @@ import { adviceTurn } from './adviceIntent.js';
 import { doubtAsked, looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
+import { findPastExchanges, pastExchangeAsked, pastExchangesContext, type PastMatch } from './pastExchange.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
 import { calorieRecipeToRead } from './calorieQuestion.js';
@@ -452,6 +453,27 @@ export class VoiceAgentService {
     }
   }
 
+  /**
+   * « Hier j'ai suivi tes recommandations… tu t'en souviens ? »: the earlier conversations, searched by the server
+   * through the history tool and its privacy rules, so the model never claims a memory it cannot see (2026-12-10).
+   */
+  private async readPastExchanges(scopedTools: ReadonlyArray<{ function: { name: string } }>, ctx: ToolExecutionContext,
+    transcript: string): Promise<string | null> {
+    if (!pastExchangeAsked(transcript) || !scopedTools.some(tool => tool.function.name === 'search_conversation_history') ||
+      !this.handlerRegistry.has('search_conversation_history')) return null;
+    const handler = this.handlerRegistry.get('search_conversation_history');
+    try {
+      const past = await findPastExchanges(transcript, ctx.conversationId, async query => {
+        const result = (await handler.execute(ctx, { query, limit: 10 })).result as { matches?: PastMatch[]; policy_revision?: number | null };
+        return { matches: result.matches ?? [], historyKept: result.policy_revision != null };
+      });
+      return past ? pastExchangesContext(past) : null;
+    } catch (err) {
+      console.warn('[assistant.past_exchanges] unavailable:', err instanceof Error ? err.name : 'HistorySearchError');
+      return null;
+    }
+  }
+
   /** A reply naming an allergy or an excluded ingredient is rewritten once without it, else replaced (angles morts 2026-12-08). */
   private async withoutExclusions(message: string, terms: string[], invocation: ModelInvocation, role: AssistantRole,
     guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>, transcript = ''): Promise<string> {
@@ -612,8 +634,9 @@ export class VoiceAgentService {
     // Angles morts 2026-12-08: the planned meals of the next days, so « ce soir » starts from the menu.
     const today = calendarDate(this.now())!;
     const upcoming = groceryReviewPending ? null : await this.readUpcoming(scopedTools, ctx, today);
+    const pastExchanges = await this.readPastExchanges(scopedTools, { ...ctx, conversationId, sessionId, requestText: transcript }, transcript);
     // Without today's date the model invents a week for « demain soir » (audit 2026-11-07).
-    const basePrompt = `${readOnly ? `${this.systemPrompt}\n\n${READ_ONLY_SCOPE}` : this.systemPrompt}\n\n${todayContext(this.now())}${upcoming ? `\n\n${upcomingMenuContext(upcoming, today)}` : ''}${groceryReviewPending ? '\n\nThe photographed groceries await review on this device. Do not add them via chat or claim they entered the stock. For an inventory addition, tell the user to tap « Ajouter au stock » on the photo card and validate the list; that single action keeps both quantities and private photos. Recipe questions and shopping-list requests remain available.' : ''}`;
+    const basePrompt = `${readOnly ? `${this.systemPrompt}\n\n${READ_ONLY_SCOPE}` : this.systemPrompt}\n\n${todayContext(this.now())}${upcoming ? `\n\n${upcomingMenuContext(upcoming, today)}` : ''}${pastExchanges ? `\n\n${pastExchanges}` : ''}${groceryReviewPending ? '\n\nThe photographed groceries await review on this device. Do not add them via chat or claim they entered the stock. For an inventory addition, tell the user to tap « Ajouter au stock » on the photo card and validate the list; that single action keeps both quantities and private photos. Recipe questions and shopping-list requests remain available.' : ''}`;
 
     // PRP-223 PR4 — enrich the system prompt with the user's memory
     // context (top memories, last summary, recent messages, session

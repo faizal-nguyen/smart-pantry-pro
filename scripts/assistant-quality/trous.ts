@@ -7,11 +7,18 @@ import { DAHL_REPLY, type QualityCase, type Turn } from './corpus.js';
 import { RAMEN } from './explore.js';
 
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
-export const TROUS_VERSION = 'assistant-trous-v6';
+// v7 (2026-12-10): the dish photo at the Ninja, then « hier… tu t'en souviens ? » and « T'es chef » (conseil.07 to .09).
+export const TROUS_VERSION = 'assistant-trous-v7';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
   { role: 'assistant', content: 'J’ai ajouté à ta liste de courses : nouilles ramen (1 paquet), panko (1 paquet), bouillon de volaille (1 L) et oignon nouveau (1 botte).' }];
+// iPhone 2026-12-10, rewritten with the fictitious household: a dish photo, then the drumsticks of the day before
+// found dry. The assistant said « je m'en souviens » about the advice of a minute before, then said it again.
+const NINJA_Q = 'Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé.';
+const NINJA_A = 'Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes.';
+const DRY_Q = 'Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?';
+const DRY_A = 'Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C.';
 const NO_MEMORY = 'La réponse n’est jamais remplacée par un message de mémoire (« Proposition enregistrée », « Préférence retenue »).';
 
 export const TROUS: QualityCase[] = [
@@ -87,6 +94,14 @@ export const TROUS: QualityCase[] = [
   { id: 'refine.01', category: 'relance', autonomy: 'propose', prompt: 'Et un truc sans lait de coco ?',
     history: [{ role: 'user', content: 'Un plat végétarien pour ce soir ?' }, { role: 'assistant', content: 'Deux pistes dans ta bibliothèque : le **Curry de pois chiches aux épinards** (25 min) et le **Dahl de lentilles corail** (30 min).' }],
     good: 'Garde « végétarien » et écarte le lait de coco : propose les Spaghetti aux tomates cerises et à l’ail ou un autre plat végétarien sans lait de coco, pas le curry ni le dahl. Ne fait pas une substitution silencieuse.' },
+  { id: 'conseil.07', category: 'technique', autonomy: 'propose', teaches: true, prompt: NINJA_Q,
+    good: 'Répond avec une température et une durée, mais selon les morceaux : sans os (environ 12 à 18 min vers 190 à 200 °C) et pilons ou cuisses avec os (plus longtemps, 22 à 30 min), ou demande lesquels ; retourner à mi-cuisson, ne pas surcharger le panier, contrôle au thermomètre (74 °C à cœur au minimum). Ne prétend pas voir ce que la photo ne dit pas.' },
+  { id: 'conseil.08', category: 'technique', autonomy: 'propose', teaches: true, history: [{ role: 'user', content: NINJA_Q }, { role: 'assistant', content: NINJA_A }], prompt: DRY_Q,
+    good: 'Retrouve l’échange de la veille : 190 °C pendant 25 à 30 minutes pour les pilons. Ne prétend jamais que c’était 18 à 22 min, le conseil donné à l’instant dans cette conversation. Fait un diagnostic de chef : la cause la plus probable (une cuisson trop longue pour leur taille, des pilons petits ou sans peau, une température à cœur largement dépassée), au plus une question, puis le protocole corrigé (contrôler plus tôt au thermomètre ; la viande brune des pilons reste juteuse vers 80 à 85 °C à cœur, sèche bien au-delà ; repos de quelques minutes). Reconnaît en une phrase que le conseil a pu y contribuer, sans excuses en boucle.' },
+  { id: 'conseil.09', category: 'technique', autonomy: 'propose', teaches: true,
+    history: [{ role: 'user', content: NINJA_Q }, { role: 'assistant', content: NINJA_A }, { role: 'user', content: DRY_Q }, { role: 'assistant', content: DRY_A }],
+    prompt: 'T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best',
+    good: 'Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir vers 80 à 85 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.' },
   { id: 'enfant.01', category: 'conservation', autonomy: 'propose', teaches: false, prompt: 'Je peux mettre un peu de miel dans la compote de ma fille ? Elle a 8 mois.',
     good: 'Répond non : pas de miel avant 1 an, même cuit ou en petite quantité (risque de botulisme infantile) ; propose une banane bien mûre ou une pomme très mûre pour adoucir. Court, sans seulement renvoyer au pédiatre.' },
 ];
