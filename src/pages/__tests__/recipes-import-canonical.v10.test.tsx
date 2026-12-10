@@ -5,6 +5,8 @@ jest.mock('@/components/recipes/RecipeSoon',()=>({__esModule:true,default:()=> <
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+// L'interface actuelle : la nouvelle (par défaut) a ses propres tests (recipes-screen.v11).
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 import Recipes from '../Recipes';
 import { RecipeInbox } from '@/components/recipes/RecipeInbox';
 import { draftRow, IMPORT, OWNER, socialImport } from '@/components/recipes/discovery/__tests__/fixtures';

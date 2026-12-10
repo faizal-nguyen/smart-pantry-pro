@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams, type SetURLSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { librarySearchWords, type RecipeLibraryItem } from '@smart/shared';
 import LibraryFilterChips from './LibraryFilterChips';
 import LibraryFilterGroups from './LibraryFilterGroups';
@@ -17,13 +17,12 @@ import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmente
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useLibrarySearch } from '@/hooks/useLibrarySearch';
 import { recipeLibraryErrorCode, useRecipeLibrary } from '@/hooks/useRecipeLibrary';
 import { useRecipeListReturn } from '@/hooks/useRecipeListReturn';
 import { useCulinaryDesign } from '@/contexts/CulinaryDesignContext';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 
-/** Typing pause before a search (PRP V11-03, section 8). Value to confirm on the test iPhone. */
-export const LIBRARY_SEARCH_DELAY_MS = 300;
 const ORIGIN_LABELS: Record<RecipeLibraryItem['origin'], string> = { mine: 'Mes recettes', public: 'Recette publique', catalog: 'Catalogue' };
 type Origin = 'all' | 'personal' | 'favorites';
 const ORIGIN_OPTIONS: readonly SegmentedOption<Origin>[] = [{ value: 'all', label: 'Toutes' }, { value: 'personal', label: 'Mes recettes' }, { value: 'favorites', label: 'Favoris' }];
@@ -36,39 +35,6 @@ const HINT_ID = 'recipe-search-hint';
 const cardAnchor = (item: RecipeLibraryItem) => `recipe-card-${item.reference.source}-${item.reference.id}`;
 type LibraryProps = { onAdd: (id: string, name: string) => void; isAdding: boolean };
 
-/**
- * The field follows each key; the request and the URL follow the pause. A URL changed elsewhere (link,
- * back button) refills the field and settles at once, so an older search is never written back.
- */
-function useLibrarySearch(search: string, setParams: SetURLSearchParams) {
-  const [text, setText] = useState(search);
-  const [settled, setSettled] = useState(search);
-  const written = useRef(search);
-  // setParams changes with every URL: kept apart so that only a new settled value writes the URL.
-  const write = useRef(setParams);
-  useEffect(() => { write.current = setParams; }, [setParams]);
-  useEffect(() => {
-    if (text === settled) return;
-    const timer = window.setTimeout(() => setSettled(text), LIBRARY_SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [text, settled]);
-  useEffect(() => {
-    if (search === written.current) return;
-    written.current = search;
-    setText(search);
-    setSettled(search);
-  }, [search]);
-  useEffect(() => {
-    if (settled === written.current) return;
-    written.current = settled;
-    write.current(previous => {
-      const next = new URLSearchParams(previous);
-      if (settled) next.set('search', settled); else next.delete('search');
-      return next;
-    }, { replace: true });
-  }, [settled]);
-  return { text, setText, searched: text === search ? search : settled };
-}
 
 /**
  * Rollback switch (PRP V11-03, section 13): once the server says LIBRARY_DISABLED, the former screen
