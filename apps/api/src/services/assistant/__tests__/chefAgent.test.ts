@@ -316,6 +316,13 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
     expect(ASSISTANT_VOICE).toContain('Ne t\'excuse que d\'une vraie erreur, et corrige-la.');
   });
 
+  it('no memory claimed that is not in view, and a dish gone wrong gets a diagnosis (owner decision, 2026-12-10)', () => {
+    expect(ASSISTANT_VOICE).toContain('Ne dis jamais que tu te souviens d\'un échange que tu ne vois pas.');
+    expect(ASSISTANT_VOICE).toContain('si elle n\'a rien trouvé, dis-le en une phrase et demande ce qui a été fait (durée, température, taille).');
+    expect(ASSISTANT_VOICE).toContain('Quand la personne raconte un plat raté (sec, trop cuit, fade, brûlé), fais un diagnostic de chef');
+    expect(ASSISTANT_VOICE).toContain('Si ton conseil a pu y contribuer, reconnais-le en une phrase, puis avance.');
+  });
+
   it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
     expect(ASSISTANT_VOICE).toMatch(/Calories d'un plat[\s\S]*fourchette ronde[\s\S]*jamais un chiffre présenté comme exact/);
     expect(ASSISTANT_VOICE).toContain("Pour une recette enregistrée, lis d'abord ses quantités avec read_recipe");

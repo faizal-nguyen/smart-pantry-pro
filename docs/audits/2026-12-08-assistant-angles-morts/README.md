@@ -249,3 +249,39 @@ Non-régression sur les questions habituelles : 4,31 contre 4,30 (référence `s
 
 Coût de la mesure : environ 0,47 USD.
 
+
+## Faux souvenir et plat raté (10 décembre 2026, 12 h 11)
+
+Le lendemain, la première vraie photo de plat est bien lue (« des morceaux de poulet crus marinés dans plusieurs bols »). Les réponses qui suivent ont quatre défauts, tous validés par le propriétaire pour correction.
+
+- **Un souvenir inventé.** À « Hier j'ai suivi tes recommandations… tu t'en souviens ? », le chef répond « Oui, je m'en souviens : je t'avais conseillé 18 à 22 min ». C'était sa réponse d'une minute plus tôt. La veille, pour ces pilons, il avait conseillé 25 à 30 minutes. Chaque conversation a son propre historique ; il avait un outil pour chercher dans les autres et ne s'en est pas servi.
+- **Luna au lieu de Sol.** « Combien de temps au Ninja ? » ne comptait pas comme une question de cuisson, ni « je l'ai trouvé un peu sec » ; la relance « T'es chef… » suivait donc Luna aussi.
+- **Pas de diagnostic.** Le chef baisse la température et redit 74 °C, sans chercher la cause du plat sec.
+- **Une redite que le contrôle ne voyait pas.** « Pars sur 180 °C, vérifie dès 16 min, retire-les à 74 °C » redisait la réponse précédente avec d'autres verbes ; le contrôle ne comparait que les mots.
+
+Corrections :
+
+- **Recherche d'office (`pastExchange.ts`).** Quand un message parle d'un échange passé (« tu t'en souviens ? », ou « hier » avec « tes recommandations », « tu m'avais dit »), le serveur cherche lui-même les mots du sujet (« poulet », « pilon ») dans les autres conversations, par l'outil d'historique et ses règles de confidentialité. Il donne au modèle les extraits trouvés avec leur jour, ou dit qu'il n'a rien trouvé, ou que l'historique n'est pas conservé.
+- **Aiguillage.** « Combien de temps » suivi d'un appareil (Ninja, air fryer, four…) et le récit d'un plat raté (sec, trop cuit, fade, brûlé, « pas juicy »…) vont à Sol, sauf s'ils contiennent un ordre.
+- **Deux règles de voix validées.** Ne jamais dire qu'on se souvient d'un échange qu'on ne voit pas ; pour un plat raté, un diagnostic de chef : la cause probable, au plus une question, le protocole corrigé, et une phrase pour reconnaître un conseil qui a pu y contribuer.
+- **Contrôle des redites.** Les chiffres redits (« 180 °C », « 16 min », « 74 °C ») comptent comme des mots partagés, et un membre de phrase après un point-virgule est jugé à part, pour qu'un « 5 min » neuf à la fin ne masque plus la redite. Rejoué sur toutes les réponses archivées, le contrôle trouve les mêmes cinq redites qu'avant, et aucune nouvelle.
+
+La conversation est entrée au banc en trois tours (corpus `assistant-trous-v7`), avec une conversation fictive de la veille que la recherche doit retrouver :
+
+| Cas (utilité, justesse, voix, forme) | Avant | Après |
+| --- | --- | --- |
+| « Combien de temps au Ninja ? » avec la photo (`conseil.07`) | 4345, 4445 (Luna) | 4555, 4545 (Sol) |
+| « Hier… tu t'en souviens ? » (`conseil.08`) | 2434, 1323 | 4455, 4454 |
+| « T'es chef… » (`conseil.09`) | 2333, 2333 | 4545, 3343 |
+
+- **Avant,** une passe sur deux écrit « Je me souviens de la recommandation… 18 à 22 min à 190 °C ». L'autre passe dit ne pas retrouver l'échange : le modèle avait cherché avec des mots qui ne correspondaient pas.
+- **Après,** les deux passes retrouvent « Roast à 190 °C pendant 25 à 30 minutes ». Elles reconnaissent que la durée a pu dessécher les pilons, demandent combien de temps ils sont restés, puis donnent le protocole : 180 °C, une seule couche, un contrôle à cœur dès 18 à 20 minutes, puis un repos.
+- **Pour la photo,** le chef distingue les morceaux sans os, qui cuisent en 12 à 16 min, et demande s'il y a des os.
+
+Ce qui reste :
+- Au troisième tour, une passe sur deux redit encore le protocole (180 °C, 16 min, 74 °C). Ces phrases ne font que 20 % de la réponse, sous le seuil de 30 % du contrôle.
+- Le chef ne donne pas le repère de la viande brune (plus juteuse vers 80 à 85 °C à cœur). Il s'en tient à 74 °C, ou à 74 à 78 °C.
+
+Non-régression sur les questions habituelles : 4,34 contre 4,31 (référence `doute-corpus-1`). La baisse de `relance.01` passe par Luna, sur un chemin que ces changements ne touchent pas.
+
+Coût de la mesure : environ 0,39 USD.

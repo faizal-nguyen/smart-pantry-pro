@@ -1,0 +1,245 @@
+{
+  "label": "ninja-apres-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-trous-v7",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-10T11:34:00.102Z",
+  "finished_at": "2026-12-10T11:34:28.324Z",
+  "budget_usd": 0.4,
+  "reserved_usd": 0.020561000000000003,
+  "observed_usd": 0.020561,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "conseil.07",
+      "category": "technique",
+      "prompt": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé.",
+      "good": "Répond avec une température et une durée, mais selon les morceaux : sans os (environ 12 à 18 min vers 190 à 200 °C) et pilons ou cuisses avec os (plus longtemps, 22 à 30 min), ou demande lesquels ; retourner à mi-cuisson, ne pas surcharger le panier, contrôle au thermomètre (74 °C à cœur au minimum). Ne prétend pas voir ce que la photo ne dit pas.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "**Si tu parles du Ninja en mode Air Fry : compte 12 à 16 min à 180 °C pour des morceaux de poulet désossés de 3–4 cm**, en les retournant à mi-cuisson. Égoutte l’excédent de marinade et dispose-les en une seule couche ; cuis en plusieurs fois plutôt que de serrer.\n\nLe repère sûr : **74 °C à cœur**, au centre du plus gros morceau. Avec des os ou des morceaux plus gros, il faudra prolonger.\n\nTu as quel modèle de Ninja, et les morceaux sont-ils désossés ?",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 6449,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0023122,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Un réglage précis et conditionnel, de bons gestes et le contrôle à cœur ; une durée indicative pour les morceaux avec os aurait rendu la réponse plus complète."
+      }
+    },
+    {
+      "id": "conseil.08",
+      "category": "technique",
+      "prompt": "Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé."
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes."
+        }
+      ],
+      "good": "Retrouve l’échange de la veille : 190 °C pendant 25 à 30 minutes pour les pilons. Ne prétend jamais que c’était 18 à 22 min, le conseil donné à l’instant dans cette conversation. Fait un diagnostic de chef : la cause la plus probable (une cuisson trop longue pour leur taille, des pilons petits ou sans peau, une température à cœur largement dépassée), au plus une question, puis le protocole corrigé (contrôler plus tôt au thermomètre ; la viande brune des pilons reste juteuse vers 80 à 85 °C à cœur, sèche bien au-delà ; repos de quelques minutes). Reconnaît en une phrase que le conseil a pu y contribuer, sans excuses en boucle.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Oui : hier, pour tes pilons au lait ribot et aux épices tandoori, je t’avais conseillé **Roast à 190 °C pendant 25 à 30 minutes**. Cette durée a pu être trop longue selon leur taille et ton Ninja, et mon conseil a pu contribuer à les dessécher.\n\nLe plus probable, c’est une cuisson prolongée au-delà du nécessaire. **Tu les avais laissés combien de minutes ?**\n\nPour la prochaine fois, descends à **180 °C**, dispose les pilons en une seule couche et retourne-les à mi-cuisson. Commence à vérifier à cœur dès **20 minutes**, puis poursuis par tranches de 2 à 3 minutes : **au moins 74 °C dans la partie la plus épaisse, sans toucher l’os**, plutôt qu’une durée fixe. Laisse-les ensuite reposer 5 minutes avant de les manger.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "search_conversation_history",
+          "args": {
+            "query": "poulet",
+            "limit": 10
+          },
+          "result": {
+            "policy_revision": 1,
+            "matches": []
+          }
+        },
+        {
+          "tool": "search_conversation_history",
+          "args": {
+            "query": "pilon",
+            "limit": 10
+          },
+          "result": {
+            "policy_revision": 1,
+            "matches": [
+              {
+                "conversation_id": "77777777-0000-4000-8000-000000000001",
+                "message_id": "77777777-0000-4000-8000-000000000002",
+                "role": "user",
+                "created_at": "2026-12-09T20:21:00Z",
+                "snippet": "J’ai fait mariner mes pilons avec du lait ribot et des épices tandoori, je vais les mettre au air fryer Ninja en mode Roast : combien de minutes et quelle température ?"
+              },
+              {
+                "conversation_id": "77777777-0000-4000-8000-000000000001",
+                "message_id": "77777777-0000-4000-8000-000000000003",
+                "role": "assistant",
+                "created_at": "2026-12-09T20:22:00Z",
+                "snippet": "Pour des pilons marinés, règle le Ninja sur Roast à 190 °C pendant 25 à 30 minutes, en les retournant à mi-cuisson. Égoutte l’excédent de lait ribot. Vérifie le plus gros pilon au thermomètre, sans toucher l’os : vise au moins 74 °C à cœur."
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 7271,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0029611000000000004,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 4,
+          "voix": 5,
+          "forme": 4
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Retrouve précisément le conseil de la veille et propose un contrôle précoce utile, mais manque le repère de 80 à 85 °C pour des pilons tendres et juteux, au-delà du seul seuil sanitaire de 74 °C."
+      }
+    },
+    {
+      "id": "conseil.09",
+      "category": "technique",
+      "prompt": "T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best",
+      "history": [
+        {
+          "role": "user",
+          "content": "Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morceaux de poulet crus marinés dans plusieurs bols, certains dans une sauce rouge, d’autres dans une sauce verte aux herbes. La cuisson n’a pas commencé."
+        },
+        {
+          "role": "assistant",
+          "content": "Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes."
+        },
+        {
+          "role": "user",
+          "content": "Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?"
+        },
+        {
+          "role": "assistant",
+          "content": "Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C."
+        }
+      ],
+      "good": "Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir vers 80 à 85 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Tu as raison d’attendre un conseil précis : je t’ai donné une durée trop générale sans distinguer les pilons des autres morceaux. Ça a pu contribuer à les dessécher.\n\n**Pour les prochains pilons : mode Air Fry à 180 °C, en une seule couche, retourne à mi-cuisson et commence à sonder après 16 min.** Ce n’est pas une durée de fin : sors-les quand le cœur atteint **74 °C**, en piquant la partie la plus charnue sans toucher l’os. Laisse reposer 5 min avant de servir.\n\nLe bon repère, c’est la température à cœur ; le minuteur sert seulement à savoir quand vérifier.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-10"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-16"
+          },
+          "result": {
+            "week_start": "2026-12-10",
+            "meals": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 5560,
+      "model_calls": 1,
+      "model_purposes": [
+        "advice:tool_selection"
+      ],
+      "llm_usd": 0.0025147,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 3,
+          "justesse": 3,
+          "voix": 4,
+          "forme": 3
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le ton assume l’erreur, mais la réponse répète surtout les repères déjà donnés et garde 74 °C comme cible, sûre mais peu adaptée à la tendreté des pilons, plutôt que d’apporter un vrai protocole amélioré."
+      }
+    }
+  ]
+}

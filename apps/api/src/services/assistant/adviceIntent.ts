@@ -17,12 +17,23 @@ const KNOW_HOW = new RegExp([
   '\\bcombien de (?:temps|minutes)\\b.*\\b(?:garde|conserve|cuire|cuisson|repos|mariner|cuit)',
   // « combien de minutes et quelle température au Ninja ? » (iPhone, 2026-12-09)
   '\\b(?:quelle|a quelle) temperatures?\\b',
+  // « Combien de temps au Ninja ? » with a photo of the dish went to the everyday model (iPhone, 2026-12-10).
+  '\\bcombien de (?:temps|minutes)\\b.*\\b(?:ninja|air ?fryer|airfryer|friteuse|four|cocotte|poele|plancha|barbecue|bbq|micro[ -]?ondes|autocuiseur|cookeo|vapeur)\\b',
+].join('|'), 'u');
+/**
+ * A dish that went wrong: « je l'ai trouvé un peu sec et pas juicy » (iPhone, 2026-12-10). The cook needs a diagnosis,
+ * so it goes to the advice role even when it says « j'ai cuisiné », unless it also orders something.
+ */
+const FAILED_DISH = new RegExp([
+  '\\b(?:trouve|trouvee?s?|etait|etaient|est|sont|reste|restee?s?|devenue?s?|sortie?s?)\\b[^.?!]{0,30}\\b(?:secs?|seche?s?|durs?|dure?s?|caoutchouteu(?:x|se)|brulee?s?|trop cuite?s?|pas assez cuite?s?|pas cuite?s?|fades?|pas juicy|pas juteu(?:x|se)|pas moelleu(?:x|se)|pas croustillante?s?|molle?s?|mous|detrempee?s?|pateu(?:x|se)|grumeleu(?:x|se)|ratee?s?)\\b',
+  '\\bj ai (?:un peu |completement |encore )?rate\\b',
 ].join('|'), 'u');
 /** A cooking gesture asked as a question: « je le fais mariner d'abord dans le lait ribot ? ». */
 const GESTURE_QUESTION = /\b(?:mariner|marinade|saisir|blanchir|dorer|reposer|decongeler|congeler|saler|braiser|mijoter|frire|emulsionner|fouetter|petrir|attendrir)\b[^?]*\?/u;
 /** Orders, meals and menus: the everyday model and its tools handle them. */
+const ORDER = /\b(?:ajoute|rajoute|retire|enleve|supprime|mets|planifie|enregistre|achete|range|retiens|oublie)\b/u;
 const NOT_ADVICE = new RegExp([
-  '\\b(?:ajoute|rajoute|retire|enleve|supprime|mets|planifie|enregistre|achete|range|retiens|oublie)\\b',
+  ORDER.source,
   '\\bj ai (?:cuisine|mange|achete|jete|utilise|fini)\\b',
   // « Au petit-déjeuner » is a moment of the day, not a meal to plan.
   '\\b(?:au menu|liste|courses|stock|placard|recettes?|idees?|plats?|repas|manger|mange|diner|(?<!petit[ -])dejeuner|ce soir|demain|cette semaine|calories?)\\b',
@@ -40,7 +51,9 @@ function plain(text: string): string {
 
 export function isAdviceQuestion(transcript: string): boolean {
   const text = plain(transcript);
-  if (!text || NOT_ADVICE.test(text)) return false;
+  if (!text) return false;
+  if (FAILED_DISH.test(text)) return !ORDER.test(text);
+  if (NOT_ADVICE.test(text)) return false;
   return TWO_OPTIONS.test(text) || KNOW_HOW.test(text) || GESTURE_QUESTION.test(text);
 }
 

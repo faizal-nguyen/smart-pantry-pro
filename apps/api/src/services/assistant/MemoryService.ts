@@ -693,10 +693,10 @@ export class MemoryService {
     return data.flatMap(value=>{
       const item=value as {source:string;record:MessageRow|SummaryRow};
       if(item.source==='message' && allowedMessage(item.record as MessageRow,policy,terms)) {
-        const row=item.record as MessageRow;return [{conversation_id:row.conversation_id,message_id:row.id,role:row.role,snippet:row.content}];
+        const row=item.record as MessageRow;return [{conversation_id:row.conversation_id,message_id:row.id,role:row.role,snippet:row.content,created_at:row.created_at}];
       }
       if(item.source==='summary' && allowedSummary(item.record as SummaryRow,policy,terms)) {
-        const row=item.record as SummaryRow;return [{conversation_id:row.conversation_id,message_id:row.id,role:'summary',snippet:row.summary}];
+        const row=item.record as SummaryRow;return [{conversation_id:row.conversation_id,message_id:row.id,role:'summary',snippet:row.summary,created_at:row.created_at}];
       }
       return [];
     }).slice(0,limit);
