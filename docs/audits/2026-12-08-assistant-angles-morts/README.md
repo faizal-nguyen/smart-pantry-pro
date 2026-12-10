@@ -285,3 +285,23 @@ Ce qui reste :
 Non-régression sur les questions habituelles : 4,34 contre 4,31 (référence `doute-corpus-1`). La baisse de `relance.01` passe par Luna, sur un chemin que ces changements ne touchent pas.
 
 Coût de la mesure : environ 0,39 USD.
+
+## Chiffres redits et viande brune (10 décembre 2026, suite)
+
+Les deux défauts restants de la section précédente, corrigés avec l'accord du propriétaire :
+
+- **Chiffres redits.** Le contrôle des redites réécrit aussi une réponse dont une phrase redit au moins deux chiffres de la réponse précédente sans en apporter de nouveau, même si cette phrase ne fait que 20 % de la réponse. Rejoué sur toutes les réponses archivées, il attrape la redite de `conseil.09` (`ninja-apres-2`). Il réagit aussi à `conseil.06`, la réponse à « T'es sûre ? Ou tu inventes ? », mais ce cas est déjà exempté en production. Aucune autre réponse n'est touchée.
+- **Viande brune.** Une phrase validée s'ajoute à la règle de sécurité : distinguer le seuil de sécurité du point de cuisson idéal. La viande brune de volaille est sûre à 74 °C à cœur et devient tendre et juteuse entre 80 et 90 °C, quand son collagène a fondu ([America's Test Kitchen](https://www.americastestkitchen.com/articles/3115-best-internal-temp-chicken-thighs-drumsticks), [ThermoWorks](https://blog.thermoworks.com/chicken-breasts-vs-thighs/)). Les attentes du banc disaient 80 à 85 °C ; elles disent maintenant 80 à 90 °C (corpus `assistant-trous-v8`).
+
+| Cas (utilité, justesse, voix, forme) | Section précédente | Après |
+| --- | --- | --- |
+| `conseil.07` : « Combien de temps au Ninja ? » avec la photo | 4555, 4545 | 5555, 5555 |
+| `conseil.08` : « Hier… tu t'en souviens ? » | 4455, 4454 | 5555, 4455 |
+| `conseil.09` : « T'es chef… » | 4545, 3343 | 5554, 4444 |
+
+- **Le repère de la viande brune.** Les quatre réponses de `conseil.08` et `conseil.09` le donnent : « 74 °C est le seuil de sécurité, mais les pilons deviennent plus tendres entre 80 et 90 °C ».
+- **Le troisième tour.** Il ne recopie plus le protocole précédent. Il corrige ce qui était faux : « Mon erreur a été de te conseiller de sortir les pilons dès 74 °C ». Il pose aussi une question de diagnostic : « durs et élastiques, ou fibreux et cotonneux ? », ou « avaient-ils encore leur peau ? ». Le contrôle des redites n'a pas eu à réécrire de réponse.
+
+Questions habituelles : 4,42 contre 4,34 (référence `ninja-corpus-1`). Les réponses aux relances n'ont pas demandé plus d'appels au modèle, donc la nouvelle règle n'a réécrit aucune d'elles.
+
+Coût de la mesure : environ 0,34 USD.

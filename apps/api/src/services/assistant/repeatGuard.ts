@@ -12,6 +12,11 @@ const MIN_SHARED_WORDS = 5;
 const MIN_SHARED_RATIO = 0.6;
 /** The share of a reply's counted sentences that must repeat before it is rewritten. */
 const REPEATED_SHARE = 0.3;
+/**
+ * A point that says again this many figures of the previous reply, and none new, is enough to rewrite it (owner decision,
+ * 2026-12-10): « pars sur 180 °C, vérifie dès 16 min et retire-les à 74 °C » made 20 % of the answer to « T'es chef… ».
+ */
+const MIN_REPEATED_FIGURES = 2;
 /** French words are compared by their first letters, so « sucres » meets « sucré » and « varient » meets « varie ». */
 const STEM_LENGTH = 5;
 const MIN_WORD_LENGTH = 4;
@@ -96,7 +101,8 @@ export function repeatedSentences(reply: string, previous: string, question = ''
   // « …, retire-les quand le cœur atteint 74 °C ; laisse-les reposer 5 min » holds two points: the sentence repeats when
   // one of them does, and the new « 5 min » of the other no longer hides it (2026-12-10). The share still counts sentences.
   const repeated = counted.flatMap(sentence => sentence.split(/(?<=;)\s+/u).filter(said).slice(0, 1));
-  return counted.length && repeated.length / counted.length >= REPEATED_SHARE ? repeated : [];
+  const figures = repeated.some(point => [...numbers(point)].filter(value => beforeNumbers.has(value)).length >= MIN_REPEATED_FIGURES);
+  return counted.length && (figures || repeated.length / counted.length >= REPEATED_SHARE) ? repeated : [];
 }
 
 /** The rewrite instruction validated by the owner on 2026-12-09, with the repeated points quoted. */
