@@ -1,4 +1,4 @@
-import { BASE_EQUIPMENT_IDS, EQUIPMENT, equipmentFromTerm, equipmentLabel, isBaseEquipment } from '@smart/shared';
+import { BASE_EQUIPMENT_IDS, EQUIPMENT, equipmentCoverage, equipmentFromTerm, equipmentLabel, isBaseEquipment, recipeEquipmentState } from '@smart/shared';
 
 // V11-08 E0 : le référentiel du matériel (D1) et les ustensiles de base (D3).
 test('les 13 clés de l’ancienne normalisation du moteur gardent leur identifiant', () => {
@@ -48,4 +48,27 @@ test('identifiants uniques, icônes existantes, libellés affichés', () => {
   for (const entry of EQUIPMENT) expect([entry.id, fs.existsSync(`public/emoji/${entry.icon}.webp`)]).toEqual([entry.id, true]);
   expect(equipmentLabel('cuiseur a riz')).toBe('Rice cooker');
   expect(equipmentLabel(' Déshydrateur ')).toBe('Déshydrateur');
+});
+
+test('les trois états du matériel d’une recette (D3)', () => {
+  expect(recipeEquipmentState(null)).toBe('unknown');
+  expect(recipeEquipmentState(undefined)).toBe('unknown');
+  expect(recipeEquipmentState([])).toBe('none');
+  expect(recipeEquipmentState(['  '])).toBe('none');
+  expect(recipeEquipmentState(['four'])).toBe('listed');
+});
+
+test('la couverture compte les états et regroupe les écritures d’un même terme', () => {
+  const coverage = equipmentCoverage([null, [], ['Plaque', 'four'], ['plaque', 'Déshydrateur'], undefined]);
+  expect(coverage).toMatchObject({ total: 5, unknown: 2, none: 1, listed: 2 });
+  expect(coverage.terms).toEqual([
+    { term: 'Plaque', id: 'stove', count: 2 },
+    { term: 'Déshydrateur', id: null, count: 1 },
+    { term: 'four', id: 'oven', count: 1 },
+  ]);
+});
+
+test('un Cookeo cuit sous pression : il compte comme un autocuiseur, pas comme un robot cuiseur', () => {
+  expect(equipmentFromTerm('Cookeo')).toBe('pressure_cooker');
+  expect(equipmentFromTerm('Thermomix')).toBe('multicooker');
 });

@@ -57,7 +57,7 @@ export const EQUIPMENT: readonly EquipmentEntry[] = [
   { id: 'air_fryer', label: 'Air fryer', family: 'electro', icon: 'potato', use: 'Croustillant avec peu de matière grasse', popular: true,
     synonyms: ['air fryer', 'airfryer', 'friteuse sans huile', 'friteuse a air'] },
   { id: 'multicooker', label: 'Robot cuiseur', family: 'electro', icon: 'cooking', use: 'Mijotés et sauces programmés', popular: true,
-    synonyms: ['robot cuiseur', 'multicuiseur', 'multicooker', 'thermomix', 'cookeo', 'monsieur cuisine', 'companion'] },
+    synonyms: ['robot cuiseur', 'multicuiseur', 'multicooker', 'thermomix', 'monsieur cuisine', 'companion'] },
   { id: 'blender', label: 'Blender', family: 'electro', icon: 'lemon', use: 'Soupes, smoothies et sauces lisses', popular: true,
     synonyms: ['blender', 'mixeur'] },
   { id: 'hand_blender', label: 'Mixeur plongeant', family: 'electro', icon: 'leafy', use: 'Mixer dans la casserole',
@@ -87,7 +87,7 @@ export const EQUIPMENT: readonly EquipmentEntry[] = [
   { id: 'dutch_oven', label: 'Cocotte en fonte', family: 'cuisson', icon: 'stew', use: 'Mijotés et pain en cocotte', popular: true,
     synonyms: ['cocotte', 'cocotte en fonte', 'dutch oven'] },
   { id: 'pressure_cooker', label: 'Autocuiseur', family: 'cuisson', icon: 'curry', use: 'Légumineuses et viandes en moins de temps',
-    synonyms: ['autocuiseur', 'cocotte minute', 'pressure cooker', 'instant pot'] },
+    synonyms: ['autocuiseur', 'cocotte minute', 'pressure cooker', 'instant pot', 'cookeo'] },
   { id: 'plancha', label: 'Plancha', family: 'cuisson', icon: 'shrimp', use: 'Grillades et légumes snackés',
     synonyms: ['plancha', 'griddle'] },
   { id: 'barbecue', label: 'Barbecue', family: 'cuisson', icon: 'chicken', use: 'Grillades au feu',
@@ -174,4 +174,51 @@ export function isBaseEquipment(term: string): boolean {
 export function equipmentLabel(term: string): string {
   const id = equipmentFromTerm(term);
   return (id && BY_ID.get(id)?.label) || term.trim();
+}
+
+/**
+ * Les trois états du matériel d'une recette (D3) : `unknown` (champ absent), `none` (aucun appareil
+ * particulier), `listed` (appareils indispensables).
+ */
+export type RecipeEquipmentState = 'unknown' | 'none' | 'listed';
+
+export function recipeEquipmentState(value: readonly string[] | null | undefined): RecipeEquipmentState {
+  if (!Array.isArray(value)) return 'unknown';
+  return value.some(term => !!equipmentKey(term)) ? 'listed' : 'none';
+}
+
+export interface EquipmentTermCount {
+  /** Le terme tel qu'il a été écrit la première fois. */
+  term: string;
+  /** L'identifiant du référentiel, ou `null` pour un terme inconnu. */
+  id: string | null;
+  count: number;
+}
+
+export interface EquipmentCoverage {
+  total: number;
+  unknown: number;
+  none: number;
+  listed: number;
+  /** Les termes rencontrés, du plus fréquent au moins fréquent ; deux écritures d'un même terme comptent ensemble. */
+  terms: EquipmentTermCount[];
+}
+
+/** La couverture du matériel sur un ensemble de recettes (V11-08 E0 et E2), sans rien dire de leur contenu. */
+export function equipmentCoverage(values: Iterable<readonly string[] | null | undefined>): EquipmentCoverage {
+  const coverage: EquipmentCoverage = { total: 0, unknown: 0, none: 0, listed: 0, terms: [] };
+  const byKey = new Map<string, EquipmentTermCount>();
+  for (const value of values) {
+    coverage.total += 1;
+    coverage[recipeEquipmentState(value)] += 1;
+    for (const term of value ?? []) {
+      const key = equipmentKey(term);
+      if (!key) continue;
+      const current = byKey.get(key);
+      if (current) current.count += 1;
+      else byKey.set(key, { term: term.trim(), id: equipmentFromTerm(term), count: 1 });
+    }
+  }
+  coverage.terms = [...byKey.values()].sort((a, b) => b.count - a.count || a.term.localeCompare(b.term));
+  return coverage;
 }

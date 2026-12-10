@@ -54,7 +54,7 @@ export function CookingDone({ controller: c, session, alert, taken, celebrate }:
         </li>
         <li className="border-b border-line">
           <Link to={recipeDetailPath(session.recipe, session.servings, session.meal?.id)} className={`${row} text-ink`}>
-            <span className="flex-1">Mettre la recette en favori</span><ChevronRight className="size-5 text-ink-3" aria-hidden="true" />
+            <span className="flex-1">Voir la recette</span><ChevronRight className="size-5 text-ink-3" aria-hidden="true" />
           </Link>
         </li>
         <li>

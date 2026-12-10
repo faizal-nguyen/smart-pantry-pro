@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "created": "2026-12-10",
+  "purpose": "PRP V11-08 E0 et E2 : jeu de référence du matériel indispensable, pour mesurer la précision et le rappel d'une déduction du matériel à partir des étapes, avant tout rattrapage. Relu de façon indépendante le 2026-12-10.",
+  "status": "Étiquettes proposées, à valider par le propriétaire.",
+  "rules": [
+    "R0. Le jeu mesure ce que le texte exige, pas ce qu'un cuisinier saurait contourner : un cuiseur à riz nommé sans alternative est attendu, même si une casserole fait l'affaire. Dire si un appareil absent doit bloquer une recette relève de l'affichage (E2, E3), pas de ce jeu. Seul `expected` entre dans la mesure de précision et de rappel ; `helpful` sert la mention « Avec ton… ».",
+    "R1. Un appareil nommé dans les étapes, sans alternative dans la recette, est indispensable.",
+    "R2. Un appareil nommé avec une alternative dans la recette (« wok ou poêle », « au mortier ou au couteau », « à défaut, sous le gril du four ») n'est pas indispensable. Quand toutes les alternatives sont des appareils du référentiel (« au mixeur plongeant, au robot ou au blender »), aucun ne l'est non plus, car la liste de D3 ne sait pas dire « l'un ou l'autre » : le groupe va dans `helpful`.",
+    "R3. Un geste sans appareil nommé ne rend aucun appareil indispensable. Trois gestes seulement donnent un groupe dans `helpful` : mixer (blender, mixeur plongeant, robot multifonction, robot cuiseur) ; monter les blancs (batteur, robot pâtissier, robot cuiseur) ; pétrir (robot pâtissier, robot multifonction, robot cuiseur). Les autres gestes (piler, râper, griller du pain, cuire au bain-marie) ne sont pas annotés, ni un ingrédient décrit comme déjà préparé (« échalotes pilées », « jaunes pesés »).",
+    "R4. Une température (« 190 °C », « 74 °C à cœur ») ne suppose pas de thermomètre ; « à la vapeur » ou « panier vapeur » ne suppose pas de cuiseur vapeur électrique.",
+    "R5. Une mention facultative (« facultatif », « si on le souhaite », « en option ») ne rend pas un appareil indispensable.",
+    "R6. Les ustensiles de base (plaque de cuisson, c'est-à-dire les feux ; four ; casserole ; poêle ; sauteuse ; saladier) ne sont pas annotés : ils ne rendent jamais une recette infaisable (D3). Une « cocotte » sur le feu compte comme une casserole ; une cocotte enfournée pour un braisage est une cocotte en fonte (`dutch_oven`).",
+    "R7. La vaisselle et les petits outils ne sont pas annotés, même quand le référentiel a une entrée proche (plat à four, balance) : plats, bols, ramequins, plaque et grille du four, grille d'égouttage, moules, tamis, emporte-pièce. Un terme hors référentiel (kadhai, « robot » seul) est cité dans la note."
+  ],
+  "recipes": [
+    {
+      "ref": "ref-01",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-instagram-recipes.sql",
+      "name": "Spicy Tuna Crispy Rice",
+      "expected": [
+        "rice_cooker",
+        "microwave"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "piege-temperature",
+        "piege-homonyme"
+      ],
+      "note": "Riz « au cuiseur à riz » et sirop « au micro-ondes », sans alternative (R1). Friture à 190 °C sans thermomètre (R4). La plaque de cuisson du riz pressé et la grille d'égouttage sont de la vaisselle (R7)."
+    },
+    {
+      "ref": "ref-02",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-20-add-bunbobae.sql",
+      "name": "Cơm Gà Hải Nam (Riz au Poulet Hainanais)",
+      "expected": [
+        "rice_cooker"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "piege-temperature",
+        "piege-cocotte"
+      ],
+      "note": "Riz transféré « dans un cuiseur à riz » (R1). « Grande cocotte » pour pocher le poulet sur le feu : une casserole (R6). « 74 °C à cœur » sans thermomètre (R4)."
+    },
+    {
+      "ref": "ref-03",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-18-add-tiv-recipes.sql",
+      "name": "Tandoori Salmon Glow Bowl",
+      "expected": [
+        "pressure_cooker",
+        "air_fryer"
+      ],
+      "helpful": [
+        [
+          "blender",
+          "hand_blender",
+          "food_processor",
+          "multicooker"
+        ]
+      ],
+      "cases": [
+        "explicite",
+        "implicite"
+      ],
+      "note": "Quinoa à « l'autocuiseur électrique (type Instant Pot) », sous pression, et saumon « à l'air fryer » (R1). Sauce « mixer » sans appareil nommé (R3)."
+    },
+    {
+      "ref": "ref-04",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-cookdtv-recipes.sql",
+      "name": "Pani Puri",
+      "expected": [
+        "pressure_cooker"
+      ],
+      "helpful": [
+        [
+          "blender",
+          "hand_blender",
+          "food_processor",
+          "multicooker"
+        ],
+        [
+          "stand_mixer",
+          "food_processor",
+          "multicooker"
+        ]
+      ],
+      "cases": [
+        "explicite",
+        "implicite"
+      ],
+      "note": "Pommes de terre « à la cocotte-minute, le temps de 6 sifflets » (R1). Eau de menthe « mixer » et pâte à puri « pétrir » (R3). Kadhai hors référentiel (R7) : une casserole suffit pour faire bouillir le jus. Emporte-pièce et tamis (R7)."
+    },
+    {
+      "ref": "ref-05",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-cookdtv-recipes.sql",
+      "name": "Kerala Style Mutton Roast",
+      "expected": [
+        "pressure_cooker"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite"
+      ],
+      "note": "Mouton « dans une cocotte-minute », 15 minutes sous pression (R1). Échalotes « pilées » : un ingrédient préparé, pas une étape d'appareil."
+    },
+    {
+      "ref": "ref-06",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-moribyan-recipes.sql",
+      "name": "Chicken Shawarma Potato Bowls",
+      "expected": [],
+      "helpful": [],
+      "cases": [
+        "alternative"
+      ],
+      "note": "Pommes de terre « à l'air fryer … ou au four » : l'air fryer n'est pas indispensable (R2)."
+    },
+    {
+      "ref": "ref-07",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-instagram-recipes.sql",
+      "name": "Pad Krapow Lumpia",
+      "expected": [
+        "wok"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "alternative",
+        "piege-temperature"
+      ],
+      "note": "« Dans un grand wok », sans alternative (R1). Pâte d'ail « au mortier ou au couteau » (R2). Friture à 175 °C (R4)."
+    },
+    {
+      "ref": "ref-08",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-malaysian-recipes.sql",
+      "name": "Chicken Rendang",
+      "expected": [
+        "mortar"
+      ],
+      "helpful": [
+        [
+          "blender",
+          "hand_blender",
+          "food_processor",
+          "multicooker"
+        ]
+      ],
+      "cases": [
+        "explicite",
+        "implicite"
+      ],
+      "note": "Kerisik « pilé au mortier » (R1). Pâte d'épices « mixer en pâte fine », sans appareil nommé (R3)."
+    },
+    {
+      "ref": "ref-09",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-myriadrecipes.sql",
+      "name": "Mapo Tofu Udon",
+      "expected": [],
+      "helpful": [
+        [
+          "hand_blender",
+          "food_processor",
+          "blender"
+        ]
+      ],
+      "cases": [
+        "alternative"
+      ],
+      "note": "Tofu « au mixeur plongeant, au robot ou au blender » : toutes les alternatives sont des appareils du référentiel, aucun n'est indispensable (R2)."
+    },
+    {
+      "ref": "ref-10",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-fried-rice-bowls.sql",
+      "name": "Bulgogi Fried Rice (Joyous Apron)",
+      "expected": [
+        "food_processor"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "alternative"
+      ],
+      "note": "Marinade « mixer au robot » (R1). « Robot » seul n'est pas un synonyme du référentiel : il est lu ici comme robot multifonction, et une déduction qui s'en tient aux synonymes ne le trouvera pas. Riz frit « dans un wok ou dans la poêle » (R2)."
+    },
+    {
+      "ref": "ref-11",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-fried-rice-bowls.sql",
+      "name": "Hibachi Fried Rice",
+      "expected": [],
+      "helpful": [],
+      "cases": [
+        "alternative"
+      ],
+      "note": "Le wok revient dans cinq étapes, mais l'étape 4 dit « un wok ou une grande poêle » : il n'est pas indispensable (R2)."
+    },
+    {
+      "ref": "ref-12",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-myriadrecipes.sql",
+      "name": "Viral Dumpling Lasagna",
+      "expected": [],
+      "helpful": [],
+      "cases": [
+        "piege-vapeur"
+      ],
+      "note": "Plat « dans un panier vapeur au-dessus de 5 à 8 cm d'eau bouillante » : un panier sur une casserole suffit (R4). Le plat résistant à la chaleur est de la vaisselle (R7)."
+    },
+    {
+      "ref": "ref-13",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-instagram-recipes.sql",
+      "name": "Spicy Salmon Musubi",
+      "expected": [
+        "rice_cooker"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "alternative",
+        "facultatif"
+      ],
+      "note": "Riz « au cuiseur à riz » (R1). Chalumeau « à défaut, 1 à 2 min sous le gril du four » (R2), à comparer avec la crème brûlée (ref-19). Moule à musubi (R7)."
+    },
+    {
+      "ref": "ref-14",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-18-add-ayam-percik.sql",
+      "name": "Ayam Percik",
+      "expected": [
+        "blender"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "piege-vapeur"
+      ],
+      "note": "Aromates « dans un blender » (R1). Poulet « à la vapeur » (R4). Cuisson finale au four (R6)."
+    },
+    {
+      "ref": "ref-15",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-cookdtv-recipes.sql",
+      "name": "Butter Chicken",
+      "expected": [
+        "pressure_cooker"
+      ],
+      "helpful": [
+        [
+          "blender",
+          "hand_blender",
+          "food_processor",
+          "multicooker"
+        ]
+      ],
+      "cases": [
+        "explicite",
+        "alternative",
+        "implicite",
+        "piege-cocotte"
+      ],
+      "note": "Base de sauce « dans une cocotte-minute », 6 sifflets (R1). « Mixer finement » (R3) et tamis (R7). Poulet « sur une plancha ou un gril à feu vif » : le gril peut être celui du four ou une poêle-gril, donc la plancha n'est pas indispensable (R2). « Cocotte à fond épais » sur le feu : une casserole (R6)."
+    },
+    {
+      "ref": "ref-16",
+      "origin": "seed",
+      "file": "supabase/seeds/2026-05-19-add-myriadrecipes.sql",
+      "name": "Spicy Peanut Butter Noodles",
+      "expected": [],
+      "helpful": [],
+      "cases": [
+        "bases-seulement"
+      ],
+      "note": "Tout se fait dans une grande casserole (R6)."
+    },
+    {
+      "ref": "ref-17",
+      "origin": "classics",
+      "selection_id": 1,
+      "name": "Soupe à l’oignon gratinée",
+      "expected": [],
+      "helpful": [],
+      "cases": [
+        "bases-seulement"
+      ],
+      "note": "Soupe sans récipient nommé, puis « gratiner sous le gril » du four (R6) dans des bols allant au four (R7)."
+    },
+    {
+      "ref": "ref-18",
+      "origin": "classics",
+      "selection_id": 71,
+      "name": "Gigot d’agneau de sept heures sans vin",
+      "expected": [
+        "dutch_oven"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite",
+        "piege-cocotte"
+      ],
+      "note": "Agneau doré « dans une cocotte », couvert et enfourné sept heures : une cocotte allant au four (R6)."
+    },
+    {
+      "ref": "ref-19",
+      "origin": "classics",
+      "selection_id": 122,
+      "name": "Crème brûlée à la vanille",
+      "expected": [
+        "kitchen_torch"
+      ],
+      "helpful": [],
+      "cases": [
+        "explicite"
+      ],
+      "note": "« Caraméliser au chalumeau », sans alternative dans la recette (R1). Bain-marie au four et ramequins (R3, R7)."
+    },
+    {
+      "ref": "ref-20",
+      "origin": "classics",
+      "selection_id": 123,
+      "name": "Mousse au chocolat",
+      "expected": [],
+      "helpful": [
+        [
+          "hand_mixer",
+          "stand_mixer",
+          "multicooker"
+        ]
+      ],
+      "cases": [
+        "implicite",
+        "sur-declare"
+      ],
+      "note": "« Monter les blancs » sans appareil nommé : un fouet suffit (R3). La liste déclarée du classique compte pourtant un batteur."
+    }
+  ]
+}
