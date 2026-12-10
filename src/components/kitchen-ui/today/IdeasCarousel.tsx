@@ -16,6 +16,10 @@ export interface IdeasCarouselProps {
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
+  /** L'écran Recettes réutilise le carrousel : son propre titre, sans lien ni carte vers lui-même. */
+  title?: string;
+  headingId?: string;
+  linksToRecipes?: boolean;
 }
 
 const RECIPES = '/kitchen/recipes';
@@ -24,7 +28,7 @@ const RECIPES = '/kitchen/recipes';
  * « Avec ce que tu as » (prototype validé) : les idées faisables avec le stock, en carrousel. Chaque
  * carte ouvre la recette ; une carte vue une seconde compte comme montrée (V11-03).
  */
-export const IdeasCarousel = forwardRef<HTMLHeadingElement, IdeasCarouselProps>(function IdeasCarousel({ owner, ideas, loading, failed, onRetry }, heading) {
+export const IdeasCarousel = forwardRef<HTMLHeadingElement, IdeasCarouselProps>(function IdeasCarousel({ owner, ideas, loading, failed, onRetry, title, headingId = 'today-ideas', linksToRecipes = true }, heading) {
   let body;
   if (failed) {
     body = (
@@ -45,7 +49,7 @@ export const IdeasCarousel = forwardRef<HTMLHeadingElement, IdeasCarouselProps>(
   } else if (ideas.length === 0) {
     body = (
       <p className="mx-4 rounded-[22px] bg-canvas px-4 py-4 text-k15 text-ink-3">
-        Pas d’autre idée avec ton stock pour le moment. <Link to={RECIPES} className="font-semibold text-ink underline underline-offset-2">Voir les recettes</Link>
+        Pas d’autre idée avec ton stock pour le moment.{linksToRecipes && <> <Link to={RECIPES} className="font-semibold text-ink underline underline-offset-2">Voir les recettes</Link></>}
       </p>
     );
   } else {
@@ -53,7 +57,7 @@ export const IdeasCarousel = forwardRef<HTMLHeadingElement, IdeasCarouselProps>(
       <Carousel gap={12} loop={false} align="start" className="px-4"
         items={[
           ...ideas.map(idea => <IdeaCard key={`${idea.reference.source}:${idea.reference.id}`} owner={owner} idea={idea} />),
-          <MoreCard key="more" />,
+          ...(linksToRecipes ? [<MoreCard key="more" />] : []),
         ]}
       />
     );
@@ -61,8 +65,9 @@ export const IdeasCarousel = forwardRef<HTMLHeadingElement, IdeasCarouselProps>(
   // Toutes les idées demandent un achat : le titre ne promet pas « avec ce que tu as ».
   const complete = ideas.some(idea => (stockCoverage(idea.availability)?.toBuy.length ?? idea.missing_count ?? 0) === 0);
   return (
-    <section aria-labelledby="today-ideas" className="mt-8">
-      <SectionHeader ref={heading} id="today-ideas" title={!loading && !failed && ideas.length > 0 && !complete ? 'Presque prêt' : 'Avec ce que tu as'} action={{ label: 'Recettes', to: RECIPES }} />
+    <section aria-labelledby={headingId} className="mt-8">
+      <SectionHeader ref={heading} id={headingId} title={title ?? (!loading && !failed && ideas.length > 0 && !complete ? 'Presque prêt' : 'Avec ce que tu as')}
+        action={linksToRecipes ? { label: 'Recettes', to: RECIPES } : undefined} />
       {body}
     </section>
   );

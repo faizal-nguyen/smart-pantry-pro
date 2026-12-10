@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { useAddCatalogRecipe } from '@/hooks/useAddCatalogRecipe';
 import { useSocialRecipeImports } from '@/hooks/useSocialRecipeImports';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
+import { useUiV2 } from '@/hooks/useUiVersion';
 
 // PRP-238 PR3 — Lazy-split des surfaces lourdes :
 //   - RecipeImportTab (177L) : seulement quand l'user ouvre l'onglet Ajouter
@@ -40,6 +41,8 @@ const RecipeDiscovery = lazy(() => import('@/components/recipes/discovery/Recipe
 const CanonicalDraftEditor = lazy(() => import('@/components/recipes/discovery/DiscoveryDraftEditor'));
 const AddRecipeDialog = lazy(() => import('@/components/recipes/AddRecipeDialog'));
 const RecipeOnboarding = lazy(() => import('@/components/onboarding/RecipeOnboarding'));
+// Refonte 2026-12-09 (phase 2) : la nouvelle interface, chargée seulement quand elle est active.
+const RecipesScreen = lazy(() => import('@/components/kitchen-ui/recipes/RecipesScreen'));
 
 import type { PreparedCanonicalImport } from '@/components/recipes/discovery/DiscoveryDraftEditor';
 
@@ -71,7 +74,13 @@ const tabFromParams = (params: URLSearchParams): RecipeTab =>
 /** V11-03 E1: only « Pour toi » uses the profile constraints, the other tabs skip that computation. */
 export default function Recipes() {
   const [searchParams] = useSearchParams();
-  return <RecipeLifecycleProvider eligibility={tabFromParams(searchParams) === 'for-you'}><RecipesContent/></RecipeLifecycleProvider>;
+  const isUiV2 = useUiV2();
+  const tab = tabFromParams(searchParams);
+  // La nouvelle page montre « À redécouvrir » dès l'ouverture : elle lit les contraintes du profil hors import et découverte.
+  if (isUiV2) return <RecipeLifecycleProvider eligibility={tab !== 'import' && tab !== 'discover'}>
+    <Suspense fallback={<p role="status" className="px-4 pt-6 text-sm">Chargement…</p>}><RecipesScreen /></Suspense>
+  </RecipeLifecycleProvider>;
+  return <RecipeLifecycleProvider eligibility={tab === 'for-you'}><RecipesContent/></RecipeLifecycleProvider>;
 }
 function RecipesContent() {
   const user = useAuthenticatedUser();
