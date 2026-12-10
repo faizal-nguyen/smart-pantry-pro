@@ -1,6 +1,6 @@
-import { useId, useMemo } from 'react';
-import { formatNumber, ingredientNameTokens, ingredientsInStep } from '@smart/shared';
+import { useId } from 'react';
 import { ingredientAmount, type CookingIngredient } from '@/lib/ingredientAmount';
+import { portionsText, useStepIngredients } from '@/hooks/useStepIngredients';
 
 interface IngredientLineProps { name: string; amounts: readonly string[] }
 
@@ -22,26 +22,14 @@ interface StepIngredientsProps {
  */
 export default function StepIngredients({ step, ingredients, servings, baseServings }: StepIngredientsProps) {
   const headingId = useId();
-  // The page draws every second: the matching runs again only when the step or the names change.
-  const namesKey = ingredients.map(ingredient => ingredient.ingredient_name).join('\u0000');
-  const names = useMemo(() => namesKey.split('\u0000'), [namesKey]);
-  const cited = useMemo(() => ingredients.length ? ingredientsInStep(step, names) : [], [step, names, ingredients.length]);
-  const groups = useMemo(() => {
-    const byName = new Map<string, number[]>();
-    for (const index of cited) {
-      const key = ingredientNameTokens(names[index]).join(' ');
-      byName.set(key, [...(byName.get(key) ?? []), index]);
-    }
-    return [...byName.values()];
-  }, [cited, names]);
-  const amounts = (indexes: readonly number[]) => indexes.map(index => ingredientAmount(ingredients[index], servings, baseServings));
-  const portions = `${formatNumber(servings, { maximumFractionDigits: 2 })} ${servings > 1 ? 'portions' : 'portion'}`;
+  const groups = useStepIngredients(step, ingredients, servings, baseServings);
+  const portions = portionsText(servings);
 
   return <div className="space-y-3">
     {groups.length > 0 && <div className="space-y-1">
       <h3 id={headingId} className="font-semibold">Dans cette étape</h3>
       <ul aria-labelledby={headingId} className="space-y-1">
-        {groups.map(indexes => <IngredientLine key={indexes[0]} name={ingredients[indexes[0]].ingredient_name} amounts={amounts(indexes)} />)}
+        {groups.map(group => <IngredientLine key={group.index} name={group.name} amounts={group.amounts} />)}
       </ul>
       <p className="text-xs text-muted-foreground">Quantités pour toute la recette ({portions}).</p>
     </div>}

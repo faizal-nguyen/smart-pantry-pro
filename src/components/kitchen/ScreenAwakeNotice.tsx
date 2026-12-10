@@ -1,11 +1,6 @@
 import { Button } from '@/components/ui/button';
-import type { ScreenWakeLock, ScreenWakeLockState } from '@/hooks/useScreenWakeLock';
-
-const TEXT: Record<Exclude<ScreenWakeLockState, 'off'>, string> = {
-  active: 'Écran maintenu allumé.',
-  unsupported: 'L’écran peut s’éteindre : cet appareil ne permet pas de le garder allumé.',
-  refused: 'L’écran peut s’éteindre : le téléphone ne l’a pas permis, par exemple en mode économie d’énergie.',
-};
+import type { ScreenWakeLock } from '@/hooks/useScreenWakeLock';
+import { SCREEN_AWAKE_TEXT as TEXT } from '@/lib/screenAwakeText';
 
 interface ScreenAwakeNoticeProps { wakeLock: ScreenWakeLock }
 

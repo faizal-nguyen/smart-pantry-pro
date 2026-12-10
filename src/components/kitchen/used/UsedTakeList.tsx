@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { normalizeIngredientName } from '@smart/shared';
 import type { TakeRow, UsedLotLine } from '@/lib/cookingReview';
 import { amountText, takeText } from '@/lib/cookingReviewText';
+import { takeLotsNamed, takePackagingText as packagingText } from './usedReviewLogic';
 
 interface UsedTakeListProps {
   rows: TakeRow[];
@@ -19,11 +19,6 @@ function LotChange({ line, named }: { line: UsedLotLine; named: boolean }) {
   </p>;
 }
 
-function packagingText(row: TakeRow): string | null {
-  const lot = row.lines.find(line => line.viaPackaging && line.lot.packaging)?.lot;
-  return lot?.packaging ? `1 ${lot.packaging.count_unit} = ${amountText(lot.packaging.quantity, lot.packaging.unit)}, ton conditionnement` : null;
-}
-
 /** V11-03 E5b (A1): what the meal takes from the stock, each line before → after, corrected in a sheet. */
 export default function UsedTakeList({ rows, onEdit }: UsedTakeListProps) {
   const id = useId();
@@ -35,7 +30,7 @@ export default function UsedTakeList({ rows, onEdit }: UsedTakeListProps) {
     <ul className="kitchen-used-list" aria-labelledby={id}>
       {rows.map(row => {
         const packaging = packagingText(row);
-        const named = row.lines.length > 1 || row.lines.some(line => normalizeIngredientName(line.lot.product_name) !== normalizeIngredientName(row.name));
+        const named = takeLotsNamed(row);
         return <li key={row.index} className="kitchen-used-line" data-status={row.status}>
           <div className="kitchen-used-what">
             <p className="kitchen-used-name">{row.name}</p>
