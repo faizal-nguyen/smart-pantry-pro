@@ -1,26 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BookOpen, ChefHat, Palette, Refrigerator, Shield, User as UserIcon } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useSettingsSection, type SettingsSection } from '@/hooks/useSettingsSection';
 import { cn } from '@/lib/utils';
-
-const sections = [
-  { id: 'cooking', label: 'Profil alimentaire', detail: 'Goûts, contraintes, objectifs, temps et portions', icon: ChefHat },
-  { id: 'storage', label: 'Emplacements du stock', detail: 'Frigo, congélateur, placard et les tiens', icon: Refrigerator },
-  { id: 'assistant-memory', label: 'Mémoire de l’assistant', detail: 'Souvenirs enregistrés et conversations', icon: BookOpen },
-  { id: 'assistant-models', label: 'Modèles de l’assistant', detail: 'Configuration, modèles servis et coûts', icon: BookOpen },
-  { id: 'data-privacy', label: 'Données et confidentialité', detail: 'Historique, export et conservation', icon: Shield },
-  { id: 'account', label: 'Compte', detail: 'Connexion et informations personnelles', icon: UserIcon },
-  { id: 'notifications', label: 'Notifications', detail: 'Rappels et autorisations', icon: Bell },
-  { id: 'appearance', label: 'Apparence', detail: 'Clair, sombre et affichage', icon: Palette },
-] satisfies Array<{ id: SettingsSection; label: string; detail: string; icon: typeof ChefHat }>;
+import { SETTINGS_ROWS } from './settingsRows';
 
 /** Mobile opens a real list of destinations; direct section links remain stable. */
 export default function SettingsNavigation({ renderSection }: { renderSection: (section: SettingsSection) => ReactNode }) {
   const { section, hasSection } = useSettingsSection();
   const [params] = useSearchParams();
   const title = useRef<HTMLHeadingElement>(null);
-  const current = sections.find(item => item.id === section)!;
+  const current = SETTINGS_ROWS.find(item => item.id === section)!;
   useEffect(() => { if (hasSection) title.current?.focus(); }, [section, hasSection]);
   const sectionUrl = (id?: SettingsSection) => {
     const next = new URLSearchParams(params);
@@ -30,7 +20,7 @@ export default function SettingsNavigation({ renderSection }: { renderSection: (
   };
   return <div className="kitchen-settings-layout">
     <nav aria-label="Rubriques des paramètres" className={cn('kitchen-settings-nav', hasSection && 'hidden md:block')}>
-      {sections.map(({ id, label, detail, icon: Icon }) => <Link key={id} to={sectionUrl(id)} aria-current={hasSection && section === id ? 'page' : undefined}
+      {SETTINGS_ROWS.map(({ id, label, detail, icon: Icon }) => <Link key={id} to={sectionUrl(id)} aria-current={hasSection && section === id ? 'page' : undefined}
         className={cn('flex min-h-11 items-start gap-3 rounded-lg border-b px-3 py-4 md:py-3', hasSection && section === id && 'bg-secondary')}>
         <Icon className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" /><span className="min-w-0"><span className="block font-medium">{label}</span><span className="block text-sm text-muted-foreground">{detail}</span></span>
       </Link>)}

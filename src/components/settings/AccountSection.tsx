@@ -8,11 +8,9 @@
  * `localStorage.removeItem('skipOnboarding')`).
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { LogOut, Mail, RefreshCw, User as UserIcon } from 'lucide-react';
 
-import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -27,52 +25,25 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { usePersonalization } from '@/hooks/usePersonalization';
+import { LOGOUT_ERROR, useAccountActions } from '@/hooks/useAccountActions';
 
 interface AccountSectionProps {
   user: User;
 }
 
 export default function AccountSection({ user }: AccountSectionProps) {
-  const navigate = useNavigate();
-  const { clearPersonalizationData } = usePersonalization();
+  const { logoutPending, accountError, resetOnboarding, signOut } = useAccountActions(user);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
-  const [logoutPending, setLogoutPending] = useState(false);
-  const [accountError, setAccountError] = useState<string | null>(null);
 
   const handleResetOnboarding = () => {
-    try {
-      setAccountError(null);
-      clearPersonalizationData();
-      localStorage.removeItem(`v10-draft:${user.id}:onboarding`);
-      localStorage.removeItem('skipOnboarding');
-      setShowResetDialog(false);
-      navigate('/onboarding');
-    } catch {
-      setAccountError('Impossible de réinitialiser les préférences sur cet appareil. Réessaie.');
-    }
+    if (resetOnboarding()) setShowResetDialog(false);
   };
 
   const handleLogout = async () => {
     if (logoutPending) return;
-    setLogoutPending(true);
-    setAccountError(null);
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      // AuthSessionProvider clears private views. Same-account drafts and
-      // uncertain commands survive; another sign-in purges their working keys.
-      setShowLogoutDialog(false);
-      navigate('/auth');
-    } catch {
-      setAccountError('Impossible de se déconnecter. Réessaie.');
-      toast.error('Erreur', {
-        description: 'Impossible de se déconnecter. Réessaie.',
-      });
-    } finally {
-      setLogoutPending(false);
-    }
+    if (await signOut()) setShowLogoutDialog(false);
+    else toast.error('Erreur', { description: LOGOUT_ERROR });
   };
 
   return (
