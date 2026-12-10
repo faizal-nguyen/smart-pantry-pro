@@ -7,7 +7,7 @@
 import { APP_LOCALE, type MenuOperation, type StockCommandResult } from '@smart/shared';
 import type { MenuEntryView } from '@/hooks/useWeeklyMenu';
 import { menuWeekLabel, shiftMenuWeek } from '@/lib/menuWeek';
-import { slotDate, slotMoment, type MenuSlotRef } from '@/lib/menuEdit';
+import { slotDate, slotLabel, slotMoment, type MenuSlotRef } from '@/lib/menuEdit';
 
 export type MenuSetOperation = Extract<MenuOperation, { op: 'set' }>;
 
@@ -95,4 +95,30 @@ export function copyMessage(copied: number, targetWeek: string, removed: NonNull
     leftovers ? `${leftovers} reste${leftovers > 1 ? 's' : ''} retiré${leftovers > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
   return parts.length ? `${head} ${parts.join(', ')}.` : head;
+}
+
+const plural = (count: number, singular: string, several: string) => (count > 1 ? several : singular);
+
+/** « Lundi · dîner : « Gratin » déjà prévu, gardé » — a slot of the target week that already holds a meal. */
+export function copyConflictText(conflict: CopyConflict): string {
+  const slot = slotLabel(conflict.slot);
+  const planned = `« ${conflict.target.recipe_name} »`;
+  if (conflict.cooked) return `${slot} : ${planned} déjà cuisiné, toujours gardé`;
+  if (!conflict.replaced) return `${slot} : ${planned} déjà prévu, gardé`;
+  const leftovers = conflict.leftovers === 1 ? ' et son reste' : conflict.leftovers > 1 ? ` et ses ${conflict.leftovers} restes` : '';
+  return `${slot} : ${planned}${leftovers} remplacé${leftovers ? 's' : ''} par « ${conflict.source.recipe_name} »`;
+}
+
+/** What the copy will do, said before it is confirmed. */
+export function copySummary(plan: WeekCopyPlan): string {
+  const kept = plan.kept ? `${plan.kept} ${plural(plan.kept, 'gardé', 'gardés')}` : '';
+  const head = plan.copied
+    ? `${plan.copied} repas ${plural(plan.copied, 'sera copié', 'seront copiés')}${kept ? `, ${kept}` : ''}.`
+    : plan.conflicts.length
+      ? `Aucun repas à copier : chaque créneau est déjà pris.${kept ? ` ${kept}.` : ''}`
+      : 'Aucun repas à copier : cette semaine n’a que des restes ou des repas sans recette.';
+  const leftovers = plan.skippedLeftovers ? ' Les restes ne sont pas copiés.' : '';
+  const withoutRecipe = plan.skippedWithoutRecipe
+    ? ` ${plan.skippedWithoutRecipe} repas sans recette ${plural(plan.skippedWithoutRecipe, 'n’est pas copié', 'ne sont pas copiés')}.` : '';
+  return `${head}${leftovers}${withoutRecipe}`;
 }

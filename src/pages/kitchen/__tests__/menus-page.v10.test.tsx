@@ -7,6 +7,8 @@ import { downloadTextFile } from '@/lib/downloadFile';
 import { useMenuEdit } from '@/hooks/useMenuEdit';
 
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: 'owner' }) }));
+// L'interface actuelle : la nouvelle a son propre test (kitchen-ui/menus/__tests__/menus-screen.v11.test.tsx).
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useCalendarNow', () => ({ useCalendarNow: () => new Date('2026-11-24T12:00:00Z') }));
 jest.mock('@/hooks/useAskAssistant', () => ({ useAskAssistant: () => jest.fn() }));
 const meal: MenuEntryView = { id: 'meal', day_of_week: 2, meal_type: 'dinner', recipe_reference: { id: 'dish', source: 'recipes_catalog' }, recipe_id: null,

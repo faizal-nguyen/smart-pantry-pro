@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,6 +18,7 @@ import { Emoji } from '../Emoji';
 import { LargeTitle } from '../LargeTitle';
 import { spring } from '../motion';
 import { Pressable } from '../Pressable';
+import { RecipesMenusNav } from '../RecipesMenusNav';
 import { IdeasCarousel } from '../today/IdeasCarousel';
 import { LibraryFiltersSheet } from './LibraryFiltersSheet';
 import { LibraryResults } from './LibraryResults';
@@ -110,7 +111,7 @@ function ServerRecipesHome({ pendingImports, onAdd, onImport, onDisabled }: Reci
 
   return (
     <>
-      <RecipesMenusNav />
+      <RecipesMenusNav current="recipes" />
       <LargeTitle title="Recettes" kicker={browsing && total !== undefined ? `${recipeCount(total)} dans ton carnet` : 'Ton carnet de cuisine'}
         trailing={<AddButton pending={pendingImports} onAdd={onAdd} />} />
       <div className="px-4"><RecipePendingChoice /></div>
@@ -212,17 +213,5 @@ function AddButton({ pending, onAdd }: { pending: number; onAdd: () => void }) {
       <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
       {pending > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-2 border-white bg-late" />}
     </Pressable>
-  );
-}
-
-/** Les menus vivent dans Recettes (audit 2026-11-07) : un sélecteur discret au-dessus du titre. */
-function RecipesMenusNav() {
-  return (
-    <nav aria-label="Recettes et menus" className="px-4 pt-2">
-      <div className="inline-flex rounded-full bg-canvas p-1">
-        <span aria-current="page" className="inline-flex h-9 items-center rounded-full bg-white px-4 text-k14 font-bold text-ink shadow-card">Recettes</span>
-        <Link to="/kitchen/meal-planning" className="inline-flex h-9 items-center rounded-full px-4 text-k14 font-semibold text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ink">Menus</Link>
-      </div>
-    </nav>
   );
 }

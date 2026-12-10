@@ -87,6 +87,18 @@ export function moveOptions(entry: MenuEntryView, entries: MenuEntryView[]): Mov
     });
 }
 
+/** What « Déplacer » says of the slot chosen (none: the meal's own place). */
+export function moveStatus(chosen: MoveOption | undefined): string {
+  if (!chosen) return 'C’est sa place actuelle : choisis un autre créneau.';
+  return chosen.blocked ?? (chosen.occupant ? `Créneau occupé par « ${chosen.occupant.recipe_name} » : les deux repas seront échangés.` : 'Créneau libre.');
+}
+
+/** The words of the button that confirms « Déplacer ». */
+export function moveButtonText(chosen: MoveOption | undefined, busy: boolean): string {
+  if (busy) return 'Déplacement en cours…';
+  return chosen?.occupant ? `Échanger avec « ${chosen.occupant.recipe_name} »` : 'Déplacer';
+}
+
 /** V11-01 E3d (D5): what a meal dropped on a slot does, from the options of « Déplacer… ». */
 export type DropTarget =
   | { kind: 'same' }

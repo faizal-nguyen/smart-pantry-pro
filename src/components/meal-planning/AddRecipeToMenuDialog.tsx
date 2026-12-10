@@ -7,7 +7,6 @@
  * `useMealPlanningRecipes` (PRP §0 : pas de tool assistant
  * `search_recipes` depuis le front).
  */
-import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChefHat, Loader2, Search } from 'lucide-react';
 
@@ -23,14 +22,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMealPlanningRecipes } from '@/hooks/useMealPlanningRecipes';
-import type { MenuMealType } from '@/hooks/useWeeklyMenu';
+import { useMenuRecipeSearch, type MenuSlot } from '@/hooks/useMenuRecipeSearch';
 
-export interface MenuSlot {
-  day_of_week: number;
-  meal_type: MenuMealType;
-  day_label: string;
-  meal_label: string;
-}
+export type { MenuSlot } from '@/hooks/useMenuRecipeSearch';
 
 interface AddRecipeToMenuDialogProps {
   initialQuery?:string;
@@ -39,40 +33,6 @@ interface AddRecipeToMenuDialogProps {
   slot: MenuSlot | null;
   isAdding: boolean;
   onSelect: (recipeId: string) => Promise<void> | void;
-}
-
-interface SearchableRecipe {
-  id: string;
-  name: string;
-  prep_time?: number | null;
-  cook_time?: number | null;
-  servings?: number | null;
-  image_url?: string | null;
-}
-
-// PRP-234 PR2 — debounce search input to avoid flooding Supabase
-// on every keystroke. 300ms feels responsive without being chatty.
-function useDebounce<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState<T>(value);
-  useEffect(() => {
-    const handle = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(handle);
-  }, [value, delay]);
-  return debounced;
-}
-
-function toSearchable(raw: unknown): SearchableRecipe | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Partial<SearchableRecipe>;
-  if (typeof r.id !== 'string' || typeof r.name !== 'string') return null;
-  return {
-    id: r.id,
-    name: r.name,
-    prep_time: r.prep_time ?? null,
-    cook_time: r.cook_time ?? null,
-    servings: r.servings ?? null,
-    image_url: r.image_url ?? null,
-  };
 }
 
 export default function AddRecipeToMenuDialog({
@@ -84,43 +44,9 @@ export default function AddRecipeToMenuDialog({
   onSelect,
 }: AddRecipeToMenuDialogProps) {
   const navigate = useNavigate();
-  const { searchRecipes, isLoading } = useMealPlanningRecipes();
-  const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 300);
-  const [results, setResults] = useState<SearchableRecipe[]>([]);
-  const [searchError,setSearchError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
-
-  // Reset state every time the dialog opens / slot changes.
-  useEffect(() => {
-    if (!open) return;
-    setQuery(initialQuery);
-    setResults([]);
-    setHasSearched(false);
-  }, [open, slot?.day_of_week, slot?.meal_type,initialQuery]);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    // `useMealPlanningRecipes.searchRecipes` ne filtre pas par
-    // mealType en V1 (filter shape accepté mais non appliqué côté
-    // hook). On laisse l'utilisateur affiner via le champ recherche
-    // — c'est le slot qu'il vient de cliquer, le contexte est connu.
-    void (async () => {
-      setSearchError(null);
-      const raw = await searchRecipes(debouncedQuery);
-      if (!active) return;
-      setResults(raw.map(toSearchable).filter((r): r is SearchableRecipe => r !== null));
-      setHasSearched(true);
-    })().catch(error => { if (active) setSearchError(error instanceof Error ? error.message : 'Recherche impossible. Réessaie.'); });
-    return () => {
-      active = false;
-    };
-  }, [open, debouncedQuery, searchRecipes]);
-
-  const handleSelect = async (recipeId: string) => {
-    try { await onSelect(recipeId); } catch (error) { setSearchError(error instanceof Error ? error.message : 'Ajout non confirmé. Réessaie.'); }
-  };
+  // The search is shared with the new interface's sheet (useMenuRecipeSearch).
+  const source = useMealPlanningRecipes();
+  const { query, setQuery, results, searchError, hasSearched, isLoading, handleSelect } = useMenuRecipeSearch({ open, slot, initialQuery, source, onSelect });
 
   const handleImport = () => {
     onOpenChange(false);
