@@ -323,6 +323,11 @@ describe('rules validated by the owner on 2026-12-08 (angles morts: sugar assume
     expect(ASSISTANT_VOICE).toContain('Si ton conseil a pu y contribuer, reconnais-le en une phrase, puis avance.');
   });
 
+  it('the safety point and the ideal doneness are told apart: dark meat is tender from 80 to 90 °C (owner decision, 2026-12-10)', () => {
+    expect(ASSISTANT_VOICE).toContain('Distingue le seuil de sécurité du point de cuisson idéal quand ils diffèrent');
+    expect(ASSISTANT_VOICE).toContain('est sûre à 74 °C à cœur, mais devient tendre et juteuse entre 80 et 90 °C, quand son collagène a fondu.');
+  });
+
   it('a calorie question gets a round estimate from the quantities; « léger » still needs measured data', () => {
     expect(ASSISTANT_VOICE).toMatch(/Calories d'un plat[\s\S]*fourchette ronde[\s\S]*jamais un chiffre présenté comme exact/);
     expect(ASSISTANT_VOICE).toContain("Pour une recette enregistrée, lis d'abord ses quantités avec read_recipe");

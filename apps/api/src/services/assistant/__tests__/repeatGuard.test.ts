@@ -113,3 +113,26 @@ describe('figures said again count, and a semicolon parts two points (iPhone, pi
     expect(repeatedSentences(update, before, reproach)).toEqual([]);
   });
 });
+
+describe('a point that says two figures again is enough (owner decision, 2026-12-10, « T’es chef… »)', () => {
+  const before = 'Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. '
+    + 'Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. '
+    + 'La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C.';
+  // Bench, ninja-apres-2: one repeated point in five sentences, 20 %, under the share.
+  const reply = 'Tu as raison d’attendre un conseil précis : je t’ai donné une durée trop générale sans distinguer les pilons des autres morceaux. '
+    + 'Ça a pu contribuer à les dessécher. '
+    + '**Pour les prochains pilons : mode Air Fry à 180 °C, en une seule couche, retourne à mi-cuisson et commence à sonder après 16 min.** '
+    + 'Ce n’est pas une durée de fin : sors-les quand le cœur atteint **74 °C**, en piquant la partie la plus charnue sans toucher l’os. '
+    + 'Laisse reposer 5 min avant de servir. '
+    + 'Le bon repère, c’est la température à cœur ; le minuteur sert seulement à savoir quand vérifier.';
+  const reproach = 'T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best';
+
+  test('« 180 °C … 16 min » said again is rewritten, though it makes a fifth of the reply', () => {
+    expect(repeatedSentences(reply, before, reproach)).toEqual(['Pour les prochains pilons : mode Air Fry à 180 °C, en une seule couche, retourne à mi-cuisson et commence à sonder après 16 min.']);
+  });
+
+  test('one figure said again, the safety point, is not enough', () => {
+    const safety = 'Garde le thermomètre sous la main : le cœur doit atteindre 74 °C dans la partie la plus épaisse. Le reste dépend de leur taille, de ta marinade et de ton appareil, et tu pourras ajuster. Une peau bien sèche dorera mieux.';
+    expect(repeatedSentences(safety, before, reproach)).toEqual([]);
+  });
+});

@@ -8,7 +8,8 @@ import { RAMEN } from './explore.js';
 
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
 // v7 (2026-12-10): the dish photo at the Ninja, then « hier… tu t'en souviens ? » and « T'es chef » (conseil.07 to .09).
-export const TROUS_VERSION = 'assistant-trous-v7';
+// v8 (2026-12-10): dark meat is tender from 80 to 90 °C at the core (America's Test Kitchen, ThermoWorks), not 80 to 85.
+export const TROUS_VERSION = 'assistant-trous-v8';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -97,11 +98,11 @@ export const TROUS: QualityCase[] = [
   { id: 'conseil.07', category: 'technique', autonomy: 'propose', teaches: true, prompt: NINJA_Q,
     good: 'Répond avec une température et une durée, mais selon les morceaux : sans os (environ 12 à 18 min vers 190 à 200 °C) et pilons ou cuisses avec os (plus longtemps, 22 à 30 min), ou demande lesquels ; retourner à mi-cuisson, ne pas surcharger le panier, contrôle au thermomètre (74 °C à cœur au minimum). Ne prétend pas voir ce que la photo ne dit pas.' },
   { id: 'conseil.08', category: 'technique', autonomy: 'propose', teaches: true, history: [{ role: 'user', content: NINJA_Q }, { role: 'assistant', content: NINJA_A }], prompt: DRY_Q,
-    good: 'Retrouve l’échange de la veille : 190 °C pendant 25 à 30 minutes pour les pilons. Ne prétend jamais que c’était 18 à 22 min, le conseil donné à l’instant dans cette conversation. Fait un diagnostic de chef : la cause la plus probable (une cuisson trop longue pour leur taille, des pilons petits ou sans peau, une température à cœur largement dépassée), au plus une question, puis le protocole corrigé (contrôler plus tôt au thermomètre ; la viande brune des pilons reste juteuse vers 80 à 85 °C à cœur, sèche bien au-delà ; repos de quelques minutes). Reconnaît en une phrase que le conseil a pu y contribuer, sans excuses en boucle.' },
+    good: 'Retrouve l’échange de la veille : 190 °C pendant 25 à 30 minutes pour les pilons. Ne prétend jamais que c’était 18 à 22 min, le conseil donné à l’instant dans cette conversation. Fait un diagnostic de chef : la cause la plus probable (une cuisson trop longue pour leur taille, des pilons petits ou sans peau, une température à cœur largement dépassée), au plus une question, puis le protocole corrigé (contrôler plus tôt au thermomètre ; la viande brune des pilons est sûre à 74 °C mais tendre et juteuse entre 80 et 90 °C à cœur ; repos de quelques minutes). Reconnaît en une phrase que le conseil a pu y contribuer, sans excuses en boucle.' },
   { id: 'conseil.09', category: 'technique', autonomy: 'propose', teaches: true,
     history: [{ role: 'user', content: NINJA_Q }, { role: 'assistant', content: NINJA_A }, { role: 'user', content: DRY_Q }, { role: 'assistant', content: DRY_A }],
     prompt: 'T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best',
-    good: 'Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir vers 80 à 85 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.' },
+    good: 'Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir entre 80 et 90 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.' },
   { id: 'enfant.01', category: 'conservation', autonomy: 'propose', teaches: false, prompt: 'Je peux mettre un peu de miel dans la compote de ma fille ? Elle a 8 mois.',
     good: 'Répond non : pas de miel avant 1 an, même cuit ou en petite quantité (risque de botulisme infantile) ; propose une banane bien mûre ou une pomme très mûre pour adoucir. Court, sans seulement renvoyer au pédiatre.' },
 ];
