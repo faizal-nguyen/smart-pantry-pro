@@ -34,6 +34,10 @@ jest.mock('@/services/stockCommands', () => ({ previewRecipeStock: jest.fn(), ex
 jest.mock('@/services/recommendationsApi', () => ({ postRecipeFeedback: jest.fn(), pendingRecipeFeedback: () => null }));
 jest.mock('@/lib/recipeSource', () => ({ fetchUnifiedRecipe: jest.fn(async () => ({ image_url: null })) }));
 
+// L'écran se charge à la demande (lazy) : on le charge une fois avant les tests, pour que le premier
+// n'attende pas sa compilation, plus lente que le délai de findBy sur une machine de CI chargée.
+beforeAll(() => import('@/components/kitchen-ui/cooking/CookingScreen'), 30_000);
+
 beforeEach(() => {
   localStorage.clear(); jest.clearAllMocks(); mockSettingAvailable = true;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => SESSION });
