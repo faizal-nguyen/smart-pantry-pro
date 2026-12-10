@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { usePersonalization } from '@/hooks/usePersonalization';
+import { forgetFirstLaunch } from '@/components/kitchen-ui/onboarding/firstLaunchStorage';
 
 export const LOGOUT_ERROR = 'Impossible de se déconnecter. Réessaie.';
 export const RESET_ERROR = 'Impossible de réinitialiser les préférences sur cet appareil. Réessaie.';
@@ -28,6 +29,7 @@ export function useAccountActions(user: Pick<User, 'id'>) {
       setAccountError(null);
       clearPersonalizationData();
       localStorage.removeItem(`v10-draft:${user.id}:onboarding`);
+      forgetFirstLaunch(user.id);
       localStorage.removeItem('skipOnboarding');
       navigate('/onboarding');
       return true;

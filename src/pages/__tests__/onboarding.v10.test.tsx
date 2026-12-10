@@ -6,6 +6,10 @@ let mockState = { isCompleted: false, hasStarted: false };
 const mockStart = jest.fn();
 jest.mock('@/hooks/useOnboarding', () => ({ useOnboarding: () => ({ state: mockState, startOnboarding: mockStart }) }));
 jest.mock('@/components/onboarding', () => ({ OnboardingFlow: () => <p>Étapes de l’onboarding</p> }));
+// L'ancienne interface ; la nouvelle a ses propres tests (kitchen-ui/onboarding).
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
+jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: {} } }));
+jest.mock('@/components/kitchen-ui/onboarding/OnboardingScreen', () => ({ OnboardingScreen: () => null }));
 
 const app = () => <MemoryRouter initialEntries={['/onboarding']}><Routes>
   <Route path="/onboarding" element={<OnboardingPage />} />

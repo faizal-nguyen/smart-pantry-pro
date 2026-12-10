@@ -25,6 +25,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import AppNavigation from '@/components/navigation/AppNavigation';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { AuthSessionContext } from '@/contexts/AuthSessionContext';
+import { FirstLaunchGate } from '@/components/kitchen-ui/onboarding/FirstLaunchGate';
 
 export function AuthenticatedLayout() {
   const location = useLocation();
@@ -45,6 +46,7 @@ export function AuthenticatedLayout() {
 
   return (
     <AppNavigation user={ctx.user}>
+      <FirstLaunchGate owner={ctx.user.id} />
       <Outlet />
     </AppNavigation>
   );

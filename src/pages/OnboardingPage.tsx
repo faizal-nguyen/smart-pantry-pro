@@ -3,8 +3,22 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { OnboardingFlow } from '@/components/onboarding';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import { Button } from '@/components/ui/button';
+import { PageLoader } from '@/components/layout/PageLoader';
+import { OnboardingScreen } from '@/components/kitchen-ui/onboarding/OnboardingScreen';
+import { useAuthSessionOptional } from '@/hooks/useAuthenticatedUser';
+import { useUiV2 } from '@/hooks/useUiVersion';
 
-const OnboardingPage: React.FC = () => {
+/** Nouvelle interface : le premier lancement enregistre dans le profil, il demande donc un compte connecté. */
+function FirstLaunchPage() {
+  const { user, isLoading } = useAuthSessionOptional();
+  if (isLoading) return <PageLoader />;
+  if (!user) return <Navigate to={`/auth?returnTo=${encodeURIComponent('/onboarding')}`} replace />;
+  return <OnboardingScreen key={user.id} owner={user.id} />;
+}
+
+const OnboardingPage: React.FC = () => (useUiV2() ? <FirstLaunchPage /> : <LegacyOnboardingPage />);
+
+const LegacyOnboardingPage: React.FC = () => {
   const navigate = useNavigate();
   const { state, startOnboarding } = useOnboarding();
 
