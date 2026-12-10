@@ -36,11 +36,16 @@ test('confirmed logout preserves same-account drafts and uncertain command ident
 });
 test('reset calls the real personalization API and clears only the current onboarding work', () => {
   localStorage.setItem('v10-draft:A:onboarding','answers'); localStorage.setItem('v10-command:A:transfer','pending');
+  localStorage.setItem('v10-routine:A:onboarding-v11','{"status":"skipped"}');
+  localStorage.setItem('v10-routine:B:onboarding-v11','{"status":"completed"}');
   render(<AccountSection user={user}/>);
   fireEvent.click(screen.getByRole('button',{ name: "Refaire l'onboarding" }));
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button',{ name: 'Réinitialiser' }));
   expect(mockClearPreferences).toHaveBeenCalledTimes(1);
   expect(localStorage.getItem('v10-draft:A:onboarding')).toBeNull();
+  // Le premier lancement de la nouvelle interface repart du début, pour ce compte seulement.
+  expect(localStorage.getItem('v10-routine:A:onboarding-v11')).toBeNull();
+  expect(localStorage.getItem('v10-routine:B:onboarding-v11')).toBe('{"status":"completed"}');
   expect(localStorage.getItem('v10-command:A:transfer')).toBe('pending');
   expect(mockNavigate).toHaveBeenCalledWith('/onboarding');
 });

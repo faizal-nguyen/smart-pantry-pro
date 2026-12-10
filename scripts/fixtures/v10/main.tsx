@@ -23,6 +23,8 @@ import WeekShoppingPage from '@/pages/shopping/WeekShoppingPage';
 import WeekProposalPage from '@/pages/kitchen/WeekProposalPage';
 import ReceiptScanPage from '@/pages/shopping/ReceiptScanPage';
 import Recipes from '@/pages/Recipes';
+import OnboardingPage from '@/pages/OnboardingPage';
+import { ONBOARDING_KEY } from '@/components/kitchen-ui/onboarding/firstLaunchStorage';
 import { Toaster } from '@/components/ui/sonner';
 import { RECIPE, CATALOG, WRAPPER, OWNER, data, failures, persistFixtureData } from './supabase';
 import { reviewSceneStock } from './inventoryReview';
@@ -103,7 +105,7 @@ function Fixture() {
     </div></details>;
   return <CulinaryDesignContext.Provider value={design}>
     {!carnetScene && controls}
-    <Routes><Route element={<AuthenticatedLayout/>}>
+    <Routes><Route path="/onboarding" element={<OnboardingPage/>}/><Route element={<AuthenticatedLayout/>}>
       <Route path="/kitchen" element={<KitchenDashboard/>}/><Route path="/kitchen/meal-planning" element={<MenusPage/>}/><Route path="/kitchen/meal-planning/proposition" element={<WeekProposalPage/>}/><Route path="/kitchen/cooking/:sessionId" element={<CookingSessionPage/>}/><Route path="/kitchen/recipes" element={<Recipes/>}/>
       <Route path="/kitchen/recipes/:id" element={<RecipeDetail/>}/><Route path="/shopping/list" element={<SmartShoppingList/>}/><Route path="/shopping/week" element={<WeekShoppingPage/>}/><Route path="/shopping/ticket" element={<ReceiptScanPage/>}/><Route path="/insights" element={<InsightsPage/>}/>
       <Route path="/settings" element={<Settings/>}/><Route path="/fixture/manual" element={<ManualRecipe/>}/>
@@ -117,6 +119,13 @@ function Fixture() {
     {carnetScene && controls}
     <Toaster/>
   </CulinaryDesignContext.Provider>;
+}
+// Le compte fictif n'a pas de profil : sans réglage, chaque écran l'enverrait au premier lancement. Celui-ci
+// ne s'ouvre que sur demande (`&firstLaunch=1`), et repart alors du début.
+{
+  const key = `v10-routine:${OWNER}:${ONBOARDING_KEY}`;
+  if (new URLSearchParams(location.search).has('firstLaunch')) localStorage.removeItem(key);
+  else localStorage.setItem(key, JSON.stringify({ status: 'completed', step: 'first-stock', answers: { people: 2, tastes: [], devices: [] } }));
 }
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
