@@ -1,10 +1,8 @@
 import RecipeLibraryActions from '@/components/recipes/RecipeLibraryActions';
 import RecipePendingChoice from '@/components/recipes/RecipePendingChoice';
 import RecipeLifecycleProvider from '@/components/recipes/RecipeLifecycleProvider';
-import {useRecipeExposure} from '@/hooks/useRecipeLifecycle';
-import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
-import { canAddToShoppingList, nutritionFromRecipeSnapshot, recipeDurationMinutes, RecipeReferenceSchema, type RecipeEvaluationInput } from '@smart/shared';
+import { lazy, Suspense } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Clock, Users, Star, Heart, Share, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,176 +16,64 @@ import RecipeSourcePreview from '@/components/recipes/RecipeSourcePreview';
 import type { RecipeSourceLike } from '@/components/recipes/RecipeSourceCard';
 import RecipeEvaluationPanel from '@/components/recipes/RecipeEvaluationPanel';
 import RecipeNutritionPanel from '@/components/recipes/RecipeNutritionPanel';
-import {recipeLibraryReturnUrl} from '@/hooks/useRecipeListReturn';
-import { useRecipeDetails } from '@/hooks/useRecipeDetails';
-import { useRecipeEvaluation } from '@/hooks/useRecipeEvaluation';
-import { useRecipes } from '@/hooks/useRecipes';
-import { uploadRecipePhoto } from '@/lib/photoUpload';
-import { useRecipeFavorites } from '@/hooks/useRecipeFavorites';
 import { useAuthenticatedUser } from '@/hooks/useAuthenticatedUser';
-import { plannedMealId, usePlannedMeal } from '@/hooks/usePlannedMeal';
-import { toast } from 'sonner';
-import { startCookingSession } from '@/services/cookingSessions';
-import { saveRecipePhoto } from '@/services/recipeDetails';
-import { fireRecipeAssistantAction } from '@/lib/recipeActions';
-import { recipeDetailPath } from '@/lib/recipeLinks';
-import { dispatchAgentDbChanged } from '@/lib/agentEvents';
-import { ApiError } from '@/lib/api';
+import { useRecipeDetailController } from '@/hooks/useRecipeDetailController';
+import { useUiV2 } from '@/hooks/useUiVersion';
+
+const RecipeScreen = lazy(() => import('@/components/kitchen-ui/recipe/RecipeScreen'));
 
 // Reset all drafts and optimistic state when the account or exact recipe changes.
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
   const [params] = useSearchParams();
   const user = useAuthenticatedUser();
+  const isUiV2 = useUiV2();
+  const key = user.id + ':' + id + ':' + (params.get('source') ?? 'auto');
   // The sheet shows the recipe's own state, never the « Pour toi » constraints (V11-03 E1).
-  return <RecipeLifecycleProvider eligibility={false}><RecipeDetailContent key={user.id + ':' + id + ':' + (params.get('source') ?? 'auto')} id={id} /></RecipeLifecycleProvider>;
+  return <RecipeLifecycleProvider eligibility={false}>
+    {isUiV2
+      ? <Suspense fallback={<p role="status" className="px-4 pt-6 text-sm">Chargement de la recette…</p>}><RecipeScreen key={key} id={id} /></Suspense>
+      : <RecipeDetailContent key={key} id={id} />}
+  </RecipeLifecycleProvider>;
 }
 
 function RecipeDetailContent({ id }: { id?: string }) {
-  const navigate = useNavigate();
-  const location=useLocation();
-  const backToRecipes=()=>{if(recipeLibraryReturnUrl(location.state))navigate(-1);else navigate('/kitchen/recipes');};
-  const [params] = useSearchParams();
-  const user = useAuthenticatedUser();
-  const parsed = RecipeReferenceSchema.safeParse({ id, source: params.get('source') ?? 'auto' });
-  const details = useRecipeDetails(user.id, parsed.success ? parsed.data : undefined);
-  const recipe = details.data?.recipe;
-  const ingredients = details.data?.ingredients ?? [];
-  const instructions = details.data?.instructions ?? [];
-  const reference: RecipeEvaluationInput['recipe'] | undefined = recipe ? { id: recipe.id, source: recipe.source } : undefined;
-  // V11-01 E1: opened from a planned meal, the cooking marks it as cooked, if it is still this
-  // recipe's and not cooked yet. Until the meal is read, cooking waits: started unlinked, the
-  // meal could later be counted a second time from its card.
-  const mealId = plannedMealId(params.get('meal'));
-  const plannedMeal = usePlannedMeal(user.id, mealId);
-  const meal = plannedMeal.data;
-  const linkable = !!meal && !meal.cooked && meal.recipe_id === id;
-  // A meal read and no longer linkable is `null`: a session still linked to it drops the link.
-  const mealLink = !mealId ? undefined : linkable ? { id: meal!.id, version: meal!.version } : null;
-  // A cached meal being read again is not trusted: it may have been cooked or changed since.
-  const mealUnread = !!mealId && (plannedMeal.isLoading || plannedMeal.isFetching || plannedMeal.isError);
-  const [chosenServings, setChosenServings] = useState<number | undefined>(() => {
-    const value = Number(params.get('servings'));
-    return Number.isFinite(value) && value > 0 && value <= 100 ? value : undefined;
-  });
-  const servings = chosenServings ?? recipe?.servings ?? undefined;
-  const revision = JSON.stringify([recipe?.updated_at, recipe?.inlineIngredients, ingredients, recipe?.servings]);
-  const evaluation = useRecipeEvaluation(reference, servings, revision, recipe?.canonicalId);
-  const freshEvaluation = !evaluation.isFetching && !details.isFetching && !evaluation.error && !details.error ? evaluation.data : undefined;
-  const { deleteRecipe, fetchRecipes } = useRecipes();
-  const favorites = useRecipeFavorites();
-  const [favoriting, setFavoriting] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [cooking, setCooking] = useState(false);
-  const [addingToCart, setAddingToCart] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [overrideImageUrl, setOverrideImageUrl] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const {
+    parsed, details, recipe, ingredients, instructions, reference, mealId, plannedMeal, meal, mealLink, mealUnread,
+    servings, setChosenServings, evaluation, isFavorite, favoriteDisabled, toggleFavorite,
+    sharing, cooking, addingToCart, deleting, showDeleteDialog, setShowDeleteDialog, overrideImageUrl, actionError,
+    ownsRecipe, canEdit, hasBaseServings, canCook, canAddMissing, purchaseCount,
+    handlePhotoUpload, handleCook, handleAddMissing, handleShare, handleDelete, backToRecipes, goToRecipes, onEdit,
+    unavailable, savedNutrition, photoCaption, minutes, quantityScale,
+  } = useRecipeDetailController(id);
 
-  useRecipeExposure(user.id,reference??{id:id??'',source:'recipes'},'viewed',!!reference);
-
-  const showActionError = (error: unknown) => {
-    const message = error instanceof Error ? error.message : 'Action non confirmée. Réessaie.';
-    setActionError(message);
-    toast.error('Action non confirmée', { description: message });
-  };
-  const ownsRecipe = !!recipe && recipe.source !== 'recipes_catalog' && recipe.user_id === user.id;
-  // The existing editor only writes legacy recipes. Do not send a library ID to it.
-  const canEdit = ownsRecipe && recipe?.source === 'recipes';
-  const hasBaseServings = recipe?.servings != null && Number.isFinite(recipe.servings) && recipe.servings > 0;
-  const canUseStock = hasBaseServings && evaluation.validServings;
-  const canCook = canUseStock && !mealUnread;
-  const purchaseCount = freshEvaluation?.availability.missing.filter(canAddToShoppingList).length ?? 0;
-  const handlePhotoUpload = async (file: File) => {
-    if (!reference || !ownsRecipe) return;
-    try {
-      // V11-06 S2: re-encoded on the device, into recipe-images (it went to product-images).
-      const url = await uploadRecipePhoto(file);
-      await saveRecipePhoto(user.id, reference, url);
-      setOverrideImageUrl(url);
-      dispatchAgentDbChanged([reference.source === 'user_recipes' ? 'user_recipes' : 'recipes']);
-      await fetchRecipes();
-      toast('Photo mise à jour', { description: 'La nouvelle image est enregistrée.' });
-    } catch (error) { showActionError(error); }
-  };
-  const handleCook = async () => {
-    if (!reference || !canCook || cooking) return;
-    setCooking(true); setActionError(null);
-    try {
-      const session = await startCookingSession(user.id, reference, instructions, servings, mealLink);
-      navigate('/kitchen/cooking/' + session.id);
-    } catch (error) { showActionError(error); }
-    finally { setCooking(false); }
-  };
-  const handleAddMissing = async () => {
-    if (!recipe || !reference || !canUseStock || addingToCart) return;
-    setAddingToCart(true); setActionError(null);
-    try {
-      const title = await fireRecipeAssistantAction({ ...reference, name: recipe.name, servings }, 'add_missing');
-      toast(title);
-    } catch (error) { showActionError(error); }
-    finally { setAddingToCart(false); }
-  };
-  const handleShare = async () => {
-    if (!recipe || !reference || sharing) return;
-    setSharing(true); setActionError(null);
-    const url = new URL(recipeDetailPath(reference, servings), window.location.origin).href;
-    try {
-      if (typeof navigator.share === 'function') await navigator.share({ title: recipe.name, url });
-      else { await navigator.clipboard.writeText(url); toast('Lien de recette copié'); }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) showActionError(error);
-    } finally { setSharing(false); }
-  };
-  const handleDelete = async () => {
-    if (!recipe || !ownsRecipe || deleting) return;
-    setDeleting(true);
-    try {
-      await deleteRecipe(recipe.id, recipe.source);
-      setShowDeleteDialog(false);
-      toast('Recette supprimée');
-      navigate('/kitchen/recipes');
-    } catch (error) { showActionError(error); }
-    finally { setDeleting(false); }
-  };
-
-  const inaccessible=details.error instanceof ApiError && [401,403,404].includes(details.error.status);
-  if (!parsed.success || (details.error && (!recipe || inaccessible))) return <div className="page-container max-w-4xl space-y-4">
+  if (unavailable) return <div className="page-container max-w-4xl space-y-4">
     <h1 className="text-xl font-semibold">Recette indisponible</h1>
     <p role="alert">{details.error?.message ?? 'La référence de cette recette est invalide.'}</p>
     {parsed.success && <Button className="min-h-11" variant="outline" onClick={() => void details.refetch()}>Réessayer la recette</Button>}
-    <Button onClick={() => navigate('/kitchen/recipes')}>Retour aux recettes</Button>
+    <Button onClick={goToRecipes}>Retour aux recettes</Button>
   </div>;
   if (!recipe) return <div className="page-container max-w-4xl space-y-4" role="status">
     <p>Chargement de la recette…</p><div className="h-64 rounded-lg bg-muted animate-pulse" />
   </div>;
 
-  const savedNutrition=!details.error && !details.isFetching ? nutritionFromRecipeSnapshot(recipe.nutrition_info,ingredients,recipe.servings) : null;
-  const mediaMetadata=(recipe as RecipeSourceLike).source_metadata;
-  const referencePhoto=mediaMetadata?.photo;
-  const photoCaption=!overrideImageUrl && referencePhoto && recipe.image_url===referencePhoto.image_url ? `Photo de référence · ${referencePhoto.publisher}` : undefined;
   const mealLabels:Record<string,string>={breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner',snack:'Collation',starter:'Entrée',dessert:'Dessert'};
-  const minutes = recipeDurationMinutes(recipe);
-  const quantityScale = recipe.servings && servings ? servings / recipe.servings : null;
-  const onEdit = () => navigate('/kitchen/recipes/' + recipe.id + '/edit?source=' + recipe.source);
   const actions = {
-    onCook: handleCook, onAddMissingToShoppingList: handleAddMissing, onEdit, cooking, addingToCart,
-    canCook, canEdit,
-    canAddMissing: canUseStock && purchaseCount > 0,
+    onCook: handleCook, onAddMissingToShoppingList: () => { void handleAddMissing(); }, onEdit, cooking, addingToCart,
+    canCook, canEdit, canAddMissing,
   };
   return <div className="culinary-page kitchen-page kitchen-recipe-detail">
     <div className="kitchen-recipe-toolbar">
       <Button variant="ghost" aria-label="Retour aux recettes" onClick={backToRecipes}><ArrowLeft className="w-4 h-4 mr-2" aria-hidden="true" />Recettes</Button>
       <div className="flex gap-2">
-        <Button variant="outline" size="icon" className="h-11 w-11" aria-label={favorites.isFavorite(recipe.id) ? 'Retirer des favoris' : 'Mettre en favori'} aria-pressed={favorites.isFavorite(recipe.id)} disabled={favoriting || favorites.isLoading || favorites.isError}
-          onClick={() => { if (favoriting || !reference) return; setFavoriting(true); void favorites.toggle(reference).catch(showActionError).finally(() => setFavoriting(false)); }}><Heart className="w-4 h-4" aria-hidden="true" /></Button>
+        <Button variant="outline" size="icon" className="h-11 w-11" aria-label={isFavorite ? 'Retirer des favoris' : 'Mettre en favori'} aria-pressed={isFavorite} disabled={favoriteDisabled}
+          onClick={toggleFavorite}><Heart className="w-4 h-4" aria-hidden="true" /></Button>
         <Button variant="outline" size="icon" className="h-11 w-11" disabled={sharing} aria-label={typeof navigator.share === 'function' ? 'Partager' : 'Copier le lien de recette'} onClick={() => void handleShare()}><Share className="w-4 h-4" aria-hidden="true" /></Button>
         {ownsRecipe && <Button variant="outline" size="icon" className="h-11 w-11" aria-label="Supprimer cette recette" onClick={() => setShowDeleteDialog(true)}><Trash2 className="w-4 h-4" aria-hidden="true" /></Button>}
       </div>
     </div>
     <div className="kitchen-recipe-hero">
-    <RecipeMediaFrame imageUrl={overrideImageUrl ?? recipe.image_url} alt={recipe.name} editable={ownsRecipe} onUpload={handlePhotoUpload} imageCaption={photoCaption ?? (!overrideImageUrl && recipe.source==='user_recipes' && recipe.image_origin==='catalog' ? 'Photo du catalogue' : undefined)} />
+    <RecipeMediaFrame imageUrl={overrideImageUrl ?? recipe.image_url} alt={recipe.name} editable={ownsRecipe} onUpload={async file => { await handlePhotoUpload(file); }} imageCaption={photoCaption} />
     <div className="kitchen-recipe-summary">
     <header className="mb-3">
       <h1 className="culinary-title mb-2">{recipe.name}</h1>

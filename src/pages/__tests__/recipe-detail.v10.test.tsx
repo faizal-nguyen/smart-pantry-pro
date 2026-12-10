@@ -1,3 +1,5 @@
+// L'écran actuel de la fiche ; la nouvelle interface a ses tests (kitchen-ui/recipe).
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/components/recipes/RecipeLifecycleProvider',()=>({__esModule:true,default:({children}:{children:React.ReactNode})=><>{children}</>}));
 jest.mock('@/components/recipes/RecipePendingChoice',()=>({__esModule:true,default:()=>null}));
 jest.mock('@/components/recipes/RecipeLibraryActions',()=>({__esModule:true,default:()=>null}));
