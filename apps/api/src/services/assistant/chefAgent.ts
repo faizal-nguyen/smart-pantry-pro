@@ -101,9 +101,22 @@ export function askedServings(text: string): number | null {
   return value && value >= 1 ? value : null;
 }
 
+/**
+ * « Où j'ai l'intégralité des ingrédients », « sans rien acheter »: only what is in stock (iPhone 2026-12-10, the
+ * red mullet offered as the alternative of a request for a meal from the stock alone).
+ */
+const ALL_IN_STOCK = /\b(?:(?<!pas )(?:tous|toutes|l integralite|l ensemble)\s+(?:les|des|de mes|mes)\s+ingredients|sans (?:rien )?acheter|sans (?:aucun )?achats?|rien a acheter|sans (?:faire |passer )?(?:de |les |par les )?courses|avec (?:seulement |juste |uniquement )?ce que j ai)\b/u;
+
+/** The person wants a meal made only from what she has. */
+export function asksAllInStock(text: string): boolean {
+  return ALL_IN_STOCK.test(culinaryText(text));
+}
+
 /** A meal question can use pantry evidence and still look for a saved recipe. */
 export function isPantryRecipeRequest(text: string, previousUserMessage = ''): boolean {
-  const value = culinaryText(text);
+  const allInStock = ALL_IN_STOCK.test(culinaryText(text));
+  // « sans rien acheter » names no purchase to make: the order words below must not read it as one.
+  const value = culinaryText(text).replace(ALL_IN_STOCK, ' ');
   if (/\b(?:ajout(?:e|er|es|ez)|rajout(?:e|er|es|ez)|achete(?:r|z)|supprim(?:e|er|ez)|retir(?:e|er|ez)|planifi(?:e|er|ez)|enregistr(?:e|er|ez)|consomm(?:e|er|ez)|jet(?:e|er|ez)|marqu(?:e|er|ez)|coch(?:e|er|ez))\b/u.test(value) ||
       /(?:^|[,.!?]|\bet\b)\s*achete\b/u.test(value) ||
       /\b(?:au menu|sur (?:ma|la) liste|ai (?:cuisine|mange|utilise|jete)|manque(?:nt|rait)?|liens?|internet|web|en ligne|https?|bienfaits?|tisanes?|saisons?)\b/u.test(value) ||
@@ -115,12 +128,38 @@ export function isPantryRecipeRequest(text: string, previousUserMessage = ''): b
   // the time limit (contrainte.02 got 20-minute pasta from the recent recipes, which have no time filter).
   if (TIME_ON_HAND.test(value.replace(/-/g, ' '))) return true;
   const meal = /\b(?:recettes?|cuisiner|cuisine|repas|plats?|idees?|manger)\b/u;
-  const ownIngredients = /\b(?:stock|frigo|placard|mes ingredients|ce qu[ei] j ai|ingredients que j ai achete\w*)\b/u.test(value);
+  const ownIngredients = allInStock || /\b(?:stock|frigo|placard|mes ingredients|ce qu[ei] j ai|ingredients que j ai achete\w*)\b/u.test(value);
   if (meal.test(value) && (ownIngredients || /\bavec\s+[a-z]/u.test(value))) return true;
+  if (allInStock && /\b(?:diner|dejeuner|ce soir|ce midi)\b/u.test(value)) return true;
   // Keep the cuisine and other meal constraints from the authorised thread
   // when the next user message only names the ingredients to use.
   return /^avec\s+[a-z]/u.test(value) &&
     (ownIngredients || meal.test(culinaryText(previousUserMessage)));
+}
+
+const MEAL_QUESTION = /\b(?:quoi|que)\b.{0,35}\b(?:manger|cuisiner|preparer)\b|\b(?:idees?|propos\w*)\b.{0,30}\b(?:repas|diner|dejeuner|plats?|manger)\b|\b(?:plats?|repas|diner|dejeuner)\b.{0,30}\b(?:ce soir|ce midi|demain)\b/u;
+const MEAL_CRITIQUE = /\b(?:pas ouf|decevante?|decue?|nulle?s?|bof|pas terrible|n importe quoi|tu manques?|tu (?:ne )?lis pas|t es (?:un )?chef|tu es (?:un )?chef|(?:ca|cela) (?:ne )?se mange pas|pas (?:un )?(?:vrai )?repas|(?:je n ai|j ai) pas (?:de|d)|il me manque|mauvaise? (?:idee|proposition|reco\w*)|accompagne\w*|se (?:sert|mange) avec)\b/u;
+const HOUSEHOLD_USAGE = /\b(?:chez (?:nous|moi)|a la maison|d habitude|nous on|moi je)\b/u;
+/** How far back a meal question still makes the thread a meal (the critique of the critique, then the household usage). */
+const MEAL_THREAD_MESSAGES = 3;
+const NOT_MEAL_FOLLOW_UP = /\b(?:ajout\w*|rajout\w*|achete[rz]?|supprim\w*|retir\w*|planifi\w*|enregistr\w*|au menu|sur (?:ma|la) liste|retiens|oublie)\b/u;
+
+/**
+ * « Pas ouf, tu ne lis pas le stock », « ça se mange pas solo », « chez nous on l'accompagne de… » right after a meal
+ * question: the meal goes on, with the remark (iPhone 2026-12-10). The stock is read again and the chef takes up the
+ * request of the thread, instead of apologising without a stock to cook from.
+ */
+export function isMealFollowUp(text: string, earlierUserMessages: readonly string[]): boolean {
+  const value = culinaryText(text);
+  if (NOT_MEAL_FOLLOW_UP.test(value) || (!MEAL_CRITIQUE.test(value) && !HOUSEHOLD_USAGE.test(value))) return false;
+  return earlierUserMessages.slice(-MEAL_THREAD_MESSAGES).some(message =>
+    MEAL_QUESTION.test(culinaryText(message)) || isPantryRecipeRequest(message) || isStockMealRequest(message));
+}
+
+/** A library lookup for a meal from the stock alone keeps only the recipes the stock covers: no « to complete », no « to buy ». */
+export function onlyCookable(result: unknown): unknown {
+  if (!result || typeof result !== 'object' || !Array.isArray((result as Record<string, unknown>).cookable_now)) return result;
+  return { ...(result as Record<string, unknown>), almost_cookable: [], recent_suggestions: [] };
 }
 
 /** Only a successful, explicitly empty discovery warrants a stock-based fallback. */
@@ -184,7 +223,8 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
       'Pour ton choix : nom, nombre de portions, durée réaliste, ingrédients avec les quantités nécessaires et 2 à 3 gestes concrets dans l’ordre. Pour les autres idées : nom, durée et ingrédients clés en une à deux lignes, sauf si la personne demande le détail. Les quantités de recette proposées ne sont pas une mesure du stock.',
       'Pour un produit congelé, précise à partir de quel état tu comptes la durée. Si tu ajoutes une garniture non confirmée dans le stock, indique qu’elle est facultative.',
       'Aucun achat obligatoire : utilise uniquement les aliments du stock lu ou ceux que la personne confirme posséder dans sa demande. Une substitution culinaire (huile de tournesol pour huile neutre, par exemple) est une adaptation annoncée, pas une nouvelle preuve de stock.',
-      'Ne présente pas une sauce ou un accompagnement isolé comme un repas complet. Associe-le à un féculent ou à un autre élément du stock et compte sa préparation dans le temps annoncé.',
+      // Aligned with « le repas complet » on 2026-12-10 (owner): « un féculent ou… » let the rasam stop at the rice.
+      'Ne présente pas une sauce ou un accompagnement isolé comme un repas complet. Associe-le à un féculent et à la protéine ou au légume qui le complète, pris dans le stock, et compte leur préparation dans le temps annoncé.',
       'Lis location, expired, conservation_review_required et les unités : du poulet au congélateur ne devient pas un repas minute, du riz cru ne devient pas du riz déjà cuit. Ne propose pas un lot expiré ou dont la conservation doit être vérifiée comme utilisable sans réserve.',
       'Reprends le nom du produit choisi et sa forme attestée, y compris dans les étapes. « Nouilles fraîches Lamian » restent fraîches, jamais des nouilles sèches. Si le nom dit seulement « Nouilles Lamian », garde ce nom et suis le paquet ; ne devine ni la forme ni le poids d’un sachet.',
       'stock_names établit une présence, pas une quantité suffisante. Si details_complete=false, les détails omis restent inconnus. Regroupe les vérifications utiles en une seule phrase finale, sans remplacer les idées par une liste d’incertitudes.',

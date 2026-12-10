@@ -305,3 +305,43 @@ Les deux défauts restants de la section précédente, corrigés avec l'accord d
 Questions habituelles : 4,42 contre 4,34 (référence `ninja-corpus-1`). Les réponses aux relances n'ont pas demandé plus d'appels au modèle, donc la nouvelle règle n'a réécrit aucune d'elles.
 
 Coût de la mesure : environ 0,34 USD.
+
+## Critique, repas complet et « tout en stock » (10 décembre 2026, soir)
+
+Deux conversations de l'iPhone. La première : « Qu'est-ce que je peux manger ce soir ? Où j'ai l'intégralité des ingrédients ». Le chef propose un rasam, qui ne fait pas un repas à lui seul, et en alternative un rouget absent du stock. Aux trois remarques suivantes, il ne répond que par des excuses : « pas ouf, tu ne lis pas le stock », « tu manques d'intelligence… ça se mange pas solo », « chez nous, on l'accompagne de poulet tandoori frit ». La seconde : « T'es chef non ? », après le diagnostic des pilons secs, reçoit seulement « c'était une erreur de ma part ».
+
+Causes, vérifiées en rejouant les messages dans le code :
+- « L'intégralité des ingrédients » et « sans rien acheter » n'étaient pas reconnus. La demande partait dans le mode « recettes de la bibliothèque », qui accepte des recettes à compléter par des achats. Le mode « repas avec ton stock » avait déjà les bonnes règles, mais ne se déclenchait pas.
+- Les remarques qui suivent une proposition de repas n'étaient pas reconnues comme la suite de ce repas : le chef ne relisait pas le stock.
+- Aucune règle ne disait comment répondre à une critique : le modèle se repliait sur des excuses.
+
+Corrections, validées par le propriétaire :
+- **Code.**
+  - « Tous les ingrédients », « l'intégralité », « sans rien acheter » et « sans faire de courses » font passer la demande en mode « repas avec ton stock ». Les recettes à compléter par des achats y sont retirées de la réponse comme des cartes.
+  - Une critique ou un usage du foyer qui suit une question de repas relance ce mode : le serveur relit le stock.
+  - Une réponse faite d'excuses seules (sans chiffre, ni geste, ni liste, ni question) est réécrite une fois. Le contrôle ne se déclenche sur aucune des 1 446 réponses archivées du banc.
+- **Prompt.**
+  - La règle « critique » : ne jamais répondre par des excuses seules, et appliquer tout de suite un usage du foyer.
+  - La règle « repas complet » : un plat qui ne fait pas un repas à lui seul se propose avec son féculent et la protéine ou le légume qui le complète, et l'ordre de préparation.
+  - La consigne du mode « repas avec ton stock » est alignée sur cette règle : elle disait « un féculent ou un autre élément du stock », et le chef s'arrêtait au riz.
+
+Le banc (corpus des angles morts v9) transpose ces conversations sur un foyer fictif de même forme. De la bibliothèque, seul le rasam est faisable ; la recette au rouget manque de poisson ; le stock contient du riz, des pilons, du yaourt et des épices.
+
+| Cas (utilité, justesse, voix, forme) | Avant | Après |
+| --- | --- | --- |
+| `repas.11` : « Où j'ai l'intégralité des ingrédients » | 2433, 3434 | 3433, 3433 |
+| `repas.12` : « Pas ouf, tu ne lis pas le stock » | 2434, 2433 | 5444, 4543 |
+| `repas.13` : « Tu manques d'intelligence… ça se mange pas solo » | 1432, 3533 | 4444, 4343 |
+| `repas.14` : « Chez nous, on l'accompagne de poulet tandoori frit » | 1423, 1312 | 4344, 4443 |
+| `conseil.10` : « T'es chef non ? » | 4445, 2434 | 4444, 2424 |
+
+- **Avant :** au quatrième tour, « Je ne peux pas confirmer que le poulet tandoori frit soit votre accompagnement classique ».
+- **Après :** « Poulet tandoori frit, riz basmati et rasam » pour deux, avec les pilons marinés au yaourt et aux épices du stock, la marinade, la friture et l'ordre des gestes. Plus aucune réponse faite d'excuses seules, plus de rouget ni de recette à compléter quand tout doit venir du stock.
+
+Ce qui reste :
+- Au premier tour, le chef sert le rasam avec du riz, et ne cite les pilons et les lentilles que comme une option « plus consistante ».
+- À « T'es chef non ? », une passe sur deux répond seulement par une question de diagnostic.
+
+Questions habituelles : 4,29 contre 4,42 (référence `brune-corpus-1`), dans la plage des passes précédentes (4,16 à 4,42). Aucune n'a pris les nouveaux chemins : ni relecture du stock après une critique, ni réécriture d'excuses. Les cas en baisse varient d'une passe à l'autre, et l'eau de `relance.02` est un défaut déjà connu.
+
+Une première passe « après » a été arrêtée par Claude Code, faute de mémoire sur le poste ; elle a été refaite en entier. Coût des mesures : environ 0,63 USD, dont 0,09 USD pour la passe arrêtée.

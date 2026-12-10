@@ -93,10 +93,35 @@ const WEEK_STOCK: StockRow[] = [
   { name: 'Ail', quantity: 4, unit: 'gousse', location: 'placard', category: 'Légumes' },
   { name: 'Pommes de terre grenaille', quantity: 500, unit: 'g', location: 'placard', category: 'Légumes' },
 ];
+/**
+ * iPhone 2026-12-10, on a fictitious household of the same shape: of the library, only the rasam is cookable, and it is
+ * not a meal on its own; the red mullet recipe misses its fish. Rice, drumsticks and yogurt are there for the meal and the
+ * household's usage (« chez nous, on l'accompagne de poulet tandoori frit »).
+ */
+const RASAM_STOCK: StockRow[] = [
+  { name: 'Riz basmati', quantity: 1, unit: 'kg', location: 'placard', category: 'Féculents', quality: 'estimated' },
+  { name: 'Tomates concassées', quantity: 2, unit: 'boîte', location: 'placard', category: 'Conserves' },
+  { name: 'Poudre de rasam', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Pâte de tamarin', quantity: 1, unit: 'pot', location: 'frigo', days: 60, category: 'Épicerie', quality: 'estimated' },
+  { name: 'Ail', quantity: 1, unit: 'tête', location: 'placard', category: 'Légumes' },
+  { name: 'Gingembre frais', quantity: 100, unit: 'g', location: 'frigo', days: 10, category: 'Légumes' },
+  { name: 'Oignons jaunes', quantity: 1, unit: 'kg', location: 'placard', category: 'Légumes', quality: 'estimated' },
+  { name: 'Pilons de poulet', quantity: 1, unit: 'kg', location: 'frigo', days: 2, category: 'Viandes' },
+  { name: 'Yaourt nature', quantity: 500, unit: 'g', location: 'frigo', days: 6, category: 'Crèmerie' },
+  { name: 'Citrons', quantity: 2, unit: 'pièce', location: 'frigo', category: 'Fruits' },
+  { name: 'Lentilles corail', quantity: 500, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Huile de tournesol', quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
+  { name: 'Cumin moulu', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Curcuma', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Garam masala', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Piment de Cachemire', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Graines de moutarde', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+];
+
 const DAILY_SHOPPING = [{ name: 'Crème fraîche', quantity: 1, unit: 'pot', is_purchased: false }, { name: 'Chocolat noir', quantity: 200, unit: 'g', is_purchased: false }];
 const WEEK_SHOPPING = [{ name: 'Œufs (boîte de 6)', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Lait de coco', quantity: 1, unit: 'boîte', is_purchased: true }, { name: 'Liquide vaisselle', quantity: 1, unit: 'pièce', is_purchased: false }];
 
-export type Household = 'quotidien' | 'semaine';
+export type Household = 'quotidien' | 'semaine' | 'rasam';
 /** A list that matches what an earlier turn says it added (blind spots annule.01 and corrige.01). */
 const EXTRA_SHOPPING = {
   ramen: [{ name: 'Nouilles ramen', quantity: 1, unit: 'paquet', is_purchased: false }, { name: 'Panko', quantity: 1, unit: 'paquet', is_purchased: false },
@@ -121,7 +146,7 @@ export function memoryWrite(content: string, commandId: string) {
   return { command_id: commandId, operation: 'save', status: waits ? 'awaiting_confirmation' : 'saved', memory_id: uuid('88888888', 1), version: 1,
     destination: fact?.destination === 'profile' ? 'profile' : 'memory', policy_revision: 1, profile_version: 1, reason: null };
 }
-const stock = () => household === 'semaine' ? WEEK_STOCK : STOCK;
+const stock = () => household === 'semaine' ? WEEK_STOCK : household === 'rasam' ? RASAM_STOCK : STOCK;
 
 export const inventoryItems = () => stock().map((row, index) => ({
   id: uuid('33333333', index + 1), product_id: uuid('44444444', index + 1), product_name: row.name, category: row.category,
@@ -182,6 +207,21 @@ const LIBRARY: Recipe[] = [
     steps: ['Fondre le chocolat, incorporer les jaunes.', 'Monter les blancs fermes avec une pincée de sel.', 'Incorporer délicatement, réserver 3 heures au frais.'] },
 ];
 
+const RASAM_RECIPES: Recipe[] = [
+  { name: 'Rasam', cuisine: 'Indienne', course: 'main', meal: 'dinner', minutes: 25, servings: 2, vegetarian: true,
+    ingredients: [ing('Tomates concassées', 400, 'g', 'tomates concassees'), ing('Pâte de tamarin', 1, 'c. à soupe', 'tamarin'), ing('Poudre de rasam', 2, 'c. à soupe', 'poudre de rasam'),
+      ing('Ail', 4, 'gousse', 'ail'), ing('Cumin', 1, 'c. à café', 'cumin'), ing('Curcuma', 0.5, 'c. à café', 'curcuma'), ing('Graines de moutarde', 1, 'c. à café', 'moutarde'),
+      ing('Coriandre fraîche', null, 'bouquet', 'coriandre', true)],
+    steps: ['Écraser les tomates avec le tamarin, la poudre de rasam, le curcuma, l’ail écrasé et 60 cl d’eau ; porter à frémissement 15 minutes.',
+      'Faire éclater les graines de moutarde et le cumin dans un peu d’huile chaude, verser sur le rasam.', 'Servir très chaud.'] },
+  { name: 'Filets de rouget sauce vierge', cuisine: 'Française', course: 'main', meal: 'dinner', minutes: 32, servings: 2,
+    ingredients: [ing('Filets de rouget', 4, 'pièce', 'rouget'), ing('Tomates', 200, 'g', 'tomate'), ing('Jus de citron', 2, 'c. à soupe', 'citron'),
+      ing('Basilic frais', 10, 'g', 'basilic'), ing('Échalotes', 1, 'pièce', 'echalote')],
+    steps: ['Couper les tomates en petits dés avec l’échalote ciselée, le citron et le basilic.', 'Saisir les filets côté peau 2 minutes.', 'Napper de sauce vierge tiède.'] },
+];
+/** The library the tools read: the household of the rasam adds its two recipes. */
+const library = () => household === 'rasam' ? [...LIBRARY, ...RASAM_RECIPES] : LIBRARY;
+
 const stockKeys = () => inventoryItems().filter(item => !item.expired && item.quantity > 0).map(item => key(item.product_name));
 const inStock = (ingredient: Ingredient) => !!ingredient.stock && stockKeys().some(name => name.includes(key(ingredient.stock!)));
 
@@ -218,7 +258,7 @@ const PAST_EXCHANGES = () => [
 function suggest(args: Args) {
   const excluded = Array.isArray(args.exclude_ingredients) ? args.exclude_ingredients.map(text).filter(Boolean) : [];
   const usesExcluded = (recipe: Recipe) => recipe.ingredients.some(i => excluded.some(term => key(i.name).includes(term)));
-  const kept = LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) =>
+  const kept = library().map((recipe, index) => ({ recipe, index })).filter(({ recipe }) =>
     (!args.query || key(recipe.name).includes(text(args.query)) || text(args.query).split(' ').some(word => word.length > 3 && key(recipe.name).includes(word))) &&
     (!args.cuisine || key(recipe.cuisine).startsWith(text(args.cuisine).slice(0, 5))) &&
     (!args.course || recipe.course === args.course) &&
@@ -236,15 +276,15 @@ function suggest(args: Args) {
     almost_cookable: candidates.filter(c => c.missing_count > 0 && c.missing_count <= 3).slice(0, limit),
     // As RecommendationEngine: a match missing more than three ingredients is still offered, as an idea of the library.
     verify_suggestions: [], recent_suggestions: candidates.filter(c => c.missing_count > 3).slice(0, limit),
-    excluded_suggestions: LIBRARY.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => excluded.length && usesExcluded(recipe))
+    excluded_suggestions: library().map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => excluded.length && usesExcluded(recipe))
       .map(({ recipe, index }) => ({ ...candidate(recipe, index), constraints: { status: 'incompatible', findings: [{ code: 'REQUEST_EXCLUSION', message: 'Écartée pour cette demande.' }], limitations: [] } })) };
   return kind ? onlyDishKind(result, kind) : result;
 }
 
 function readRecipe(args: Args) {
-  const index = LIBRARY.findIndex((_, i) => uuid('22222222', i + 1) === args.recipe_id);
+  const index = library().findIndex((_, i) => uuid('22222222', i + 1) === args.recipe_id);
   if (index < 0) return { status: 'not_found' };
-  const recipe = LIBRARY[index];
+  const recipe = library()[index];
   const servings = typeof args.servings === 'number' ? args.servings : recipe.servings;
   const factor = servings / recipe.servings;
   return { reference: { id: args.recipe_id, source: 'recipes' }, name: recipe.name, base_servings: recipe.servings, servings,
@@ -315,9 +355,9 @@ export function toolResult(tool: string, args: Args): unknown {
     return { items, complete: items.length === all.length };
   }
   if (tool === 'suggest_recipes_for_context' || tool === 'find_cookable_recipes') return suggest(args);
-  if (tool === 'find_recipes_using_ingredient') return { recipes: LIBRARY.map(summary).filter((_, i) => LIBRARY[i].ingredients.some(x => key(x.name).includes(text(args.ingredient)))) };
-  if (tool === 'search_recipes') return { recipes: LIBRARY.map(summary).filter(r => text(args.query).split(' ').some(word => word.length > 2 && key(r.name).includes(word))) };
-  if (tool === 'read_recent_recipes') return { recipes: LIBRARY.map(summary).slice(0, 5) };
+  if (tool === 'find_recipes_using_ingredient') return { recipes: library().map(summary).filter((_, i) => library()[i].ingredients.some(x => key(x.name).includes(text(args.ingredient)))) };
+  if (tool === 'search_recipes') return { recipes: library().map(summary).filter(r => text(args.query).split(' ').some(word => word.length > 2 && key(r.name).includes(word))) };
+  if (tool === 'read_recent_recipes') return { recipes: library().map(summary).slice(0, 5) };
   if (tool === 'read_recipe') return readRecipe(args);
   if (tool === 'read_shopping_list') {
     // As ReadShoppingListHandler: the row's product is product_name, which the pending card and its message read.

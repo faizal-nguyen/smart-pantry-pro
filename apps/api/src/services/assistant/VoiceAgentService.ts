@@ -76,6 +76,9 @@ import {
   isRecipeTool,
   isStockMealRequest,
   isPantryRecipeRequest,
+  isMealFollowUp,
+  asksAllInStock,
+  onlyCookable,
   stockMealTimeLimit,
   withTimeLimit,
   askedServings,
@@ -94,6 +97,7 @@ import { keptLibraryMeals, mealSlotLabel, type WeekPlanApply } from './weekPlan/
 import { weekPlanModelResult } from './handlers/weekPlan.js';
 import { withoutChangeClaims } from './changeClaims.js';
 import { adviceTurn } from './adviceIntent.js';
+import { APOLOGY_REWRITE_INSTRUCTION, apologyOnly } from './apologyGuard.js';
 import { doubtAsked, looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
@@ -529,6 +533,22 @@ export class VoiceAgentService {
     }
   }
 
+  private async withoutApologies(message: string, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
+    if (!apologyOnly(message)) return message;
+    console.warn('[assistant.apology_guard] rewriting');
+    try {
+      const rewrite = await this.callLLMSafe(invocation, role, [
+        ...context,
+        { role: 'assistant', content: message },
+        { role: 'user', content: APOLOGY_REWRITE_INSTRUCTION },
+      ], [], guard, 'apology_rewrite');
+      return rewrite.content?.trim() || message;
+    } catch {
+      return message;
+    }
+  }
+
   private async previewPending(tool: string, args: unknown, ctx: ToolExecutionContext): Promise<string[] | undefined> {
     if (!this.handlerRegistry.has(tool)) return undefined;
     const handler = this.handlerRegistry.get(tool);
@@ -704,13 +724,17 @@ export class VoiceAgentService {
     const weekPlan = !chosen && !groceryReviewPending && WEEK_PLAN_TOOLS.every(name => scopedTools.some(tool => tool.function.name === name) && this.handlerRegistry.has(name))
       ? parseWeekPlanRequest(transcript, parisDay(this.now())) : null;
     const stockMealMode = !weekPlan && !chosen && canReadStock && isStockMealRequest(transcript);
-    const previousUserMessage = [
+    const earlierUserMessages = [
       ...[...recentMessagesText.matchAll(/^user: (.+)$/gm)].map(match => match[1]),
       ...sessionTurns.filter(turn => turn.role === 'user').map(turn => turn.content),
-    ].filter((message): message is string => typeof message === 'string' && !transcript.startsWith(message)).slice(-1)[0];
+    ].filter((message): message is string => typeof message === 'string' && !transcript.startsWith(message));
+    const previousUserMessage = earlierUserMessages.slice(-1)[0];
+    // A critique or a household usage after a meal question goes on with that meal, from the stock read again (2026-12-10).
     const pantryRecipes = !weekPlan && !chosen && canReadStock && !stockMealMode && !groceryReviewPending &&
       !RECIPE_ACTION.test(transcript) && !answersRecipeQuestion(sessionTurns, recentMessagesText) &&
-      isPantryRecipeRequest(transcript, previousUserMessage);
+      (isPantryRecipeRequest(transcript, previousUserMessage) || isMealFollowUp(transcript, earlierUserMessages));
+    // « Où j'ai l'intégralité des ingrédients », said in this message or earlier in the meal: no recipe to complete by a purchase.
+    const allInStock = pantryRecipes && [transcript, ...earlierUserMessages.slice(-3)].some(asksAllInStock);
     const mealStock = stockMealMode || pantryRecipes;
     // A guest meal is a menu to compose (starter, main, dessert, for the number announced), not a slot to fill: the
     // week proposal gives one main dish and skips the chef prompt (inspiration.01, 2026-12-08). « Samedi midi » alone
@@ -773,6 +797,9 @@ export class VoiceAgentService {
     const unverified: Array<{action_id:string;tool:string}> = [];
     let toolIssue = false;
     let activeResponse = ai1;
+    // What the reply was written from, and by which role: an apology-only reply is rewritten from it.
+    let answerContext: AICompletionRequest['messages'] = aiMessages;
+    let answerRole: AssistantRole = turnRole;
     let followupUsed = !!chosen;
     let replayPrefix: Array<Record<string,unknown>> = [];
     // What the model may see of a tool call's outcome under the current policy.
@@ -987,11 +1014,13 @@ export class VoiceAgentService {
             { ...ctx, commandId: planned.id, sessionId, conversationId, requestText: transcript,modelInvocation:invocation },
             parsedArgs,
           );
+          // « Où j'ai l'intégralité des ingrédients »: a recipe that needs a purchase is neither offered nor shown (2026-12-10).
+          const execResult = pantryLibraryLookup && allInStock ? onlyCookable(exec.result) : exec.result;
           if(exec.extraCostUsd!==undefined) invocation.addToolCost(planned.id,tc.name,exec.extraCostUsd);
           await this.writer.markExecuted(planned.id, {
             result: ['read_user_memories','search_conversation_history'].includes(tc.name)
               ? { status: 'read', count: Array.isArray((exec.result as Record<string, unknown>)?.memories) ? ((exec.result as Record<string, unknown>).memories as unknown[]).length : 0 }
-              : exec.result as Record<string, unknown>,
+              : execResult as Record<string, unknown>,
             reversibleAction: spec.reversible
               ? exec.reversibleAction ?? null
               : undefined,
@@ -1001,13 +1030,13 @@ export class VoiceAgentService {
                 : null,
             costUsd: exec.extraCostUsd,
           });
-          outcomes.set(tc.id,{status:'executed',action_id:planned.id,result:exec.result});
+          outcomes.set(tc.id,{status:'executed',action_id:planned.id,result:execResult});
           executed.push({
             action_id: planned.id,
             step_seq: stepSeq,
             tool: tc.name,
             args: parsedArgs as Record<string, unknown>,
-            result: exec.result,
+            result: execResult,
             reversible: Boolean(exec.reversibleAction),
             undo_expires_at:
               exec.reversibleAction
@@ -1018,7 +1047,7 @@ export class VoiceAgentService {
           // PRP-239 PR4 §10.2 — stream the tool result as it lands so
           // the UI can render intermediate progress (recipe cards,
           // inventory rows) before the LLM finishes the synthesis.
-          onProgress?.({ type: 'tool_result', tool: tc.name, payload: exec.result });
+          onProgress?.({ type: 'tool_result', tool: tc.name, payload: execResult });
         } catch (err) {
           if (err instanceof ToolHandlerNotFoundError) {
             await this.writer.markFailed(planned.id,'NO_TOOL_HANDLER','Handler indisponible.').catch(()=>undefined);
@@ -1233,6 +1262,8 @@ export class VoiceAgentService {
         }
         if (synthesis.content && synthesis.content.trim()) {
           activeResponse = synthesis;
+          answerContext = synthesisMessages.slice(0, -1);
+          answerRole = synthesisRole;
         }
 
         // Post-check moved out of the round-2 branch (see below) so it
@@ -1365,6 +1396,9 @@ export class VoiceAgentService {
       if (typeof replaced === 'string' && replaced && !message.includes(replaced))
         message = `${message} Ça remplace « ${replaced} » dans ton menu : touche « Annuler » pour le remettre.`.trim();
     }
+    // A reply that only owns a mistake is rewritten into the corrected answer (owner decision, 2026-12-10).
+    if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read'))
+      message = await this.withoutApologies(message, answerContext, invocation, answerRole, providerGuard);
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
     // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given

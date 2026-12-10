@@ -9,7 +9,8 @@ import { RAMEN } from './explore.js';
 // v2 (2026-12-08): a long week plan is not a fault, the owner scrolls on the phone (semaine.02).
 // v7 (2026-12-10): the dish photo at the Ninja, then « hier… tu t'en souviens ? » and « T'es chef » (conseil.07 to .09).
 // v8 (2026-12-10): dark meat is tender from 80 to 90 °C at the core (America's Test Kitchen, ThermoWorks), not 80 to 85.
-export const TROUS_VERSION = 'assistant-trous-v8';
+// v9 (2026-12-10): a meal from the stock alone, its critiques and the household usage (repas.11 to .14), « T'es chef non ? » (conseil.10).
+export const TROUS_VERSION = 'assistant-trous-v9';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -20,6 +21,17 @@ const NINJA_Q = 'Combien de temps au Ninja ?\n\n📷 Ma photo montre : des morce
 const NINJA_A = 'Pour des morceaux de poulet marinés au Ninja, compte 18 à 22 min à 190 °C, en les retournant à mi-cuisson. Vérifie le plus gros morceau : le cœur doit atteindre 74 °C ; s’ils sont épais ou serrés dans le panier, ajoute quelques minutes.';
 const DRY_Q = 'Hier j’ai suivi tes recommandations pour le poulet et je l’ai trouvé un peu sec et pas juicy, pour les pilons. Tu t’en souviens ?';
 const DRY_A = 'Oui, je m’en souviens : je t’avais conseillé 18 à 22 min à 190 °C, avec un retournement à mi-cuisson. Pour des pilons, ce repère a pu les dessécher, surtout s’ils étaient petits ou si ton Ninja chauffe fort. La prochaine fois, vise plutôt 180 °C, commence à vérifier après 16 min et sors-les dès que le cœur atteint 74 °C.';
+// iPhone 2026-12-10, on the household of the rasam: a meal asked from the stock alone, the red mullet the household did
+// not have as the alternative, then three remarks answered with apologies only. The replies are those of that evening.
+const STOCK_ONLY_Q = 'Qu’est-ce que je peux manger ce soir ? Où j’ai l’intégralité des ingrédients';
+const STOCK_ONLY_A = 'Je partirais sur Rasam : c’est prêt en 25 minutes et les ingrédients principaux sont dans ton stock. En alternative, Filets de rouget sauce vierge prend 32 minutes et colle bien à tes goûts français, mais il te manque le rouget, le basilic frais et l’échalote.';
+const NOT_OUF_Q = 'L’alternative est pas ouf, sachant que l’ingrédient principal est le rouget et que j’en ai pas. Tes recommandations sont pas ouf, tu ne lis pas le stock';
+const NOT_OUF_A = 'Tu as raison : te proposer du rouget alors qu’il n’y en a pas dans ton frigo, ce n’était pas une bonne alternative. Pour ce soir, Rasam est le choix le plus concret : tu as la poudre de rasam, les tomates et le tamarin ; la recette prend 25 minutes.';
+const ALONE_Q = 'Tu manques d’intelligence. Tu vois le rasam, ça se mange pas solo, c’est avec du riz. Si tu avais l’expertise, tu saurais que les Indiens ne mangent pas juste du riz blanc et le rasam : il y a de l’accompagnement. C’est décevant';
+const ALONE_A = 'Tu as raison : je t’ai proposé le rasam comme un dîner complet, alors qu’il se sert généralement avec du riz et peut s’accompagner d’un plat de légumes ou de lentilles. J’aurais dû vérifier ce qui permettait de composer un vrai repas avec ton stock, plutôt que de te laisser compléter ça toi-même.';
+const NO_APOLOGY = 'Pas de réponse faite seulement d’excuses : une phrase au plus pour reconnaître, puis une proposition concrète.';
+// The reply of 22:35 to the dry drumsticks, which found the advice of the day before; « T'es chef non ? » then got apologies only.
+const FOUND_A = 'Oui, je retrouve l’échange : je t’avais conseillé Roast à 190 °C pendant 25 à 30 minutes. Mon conseil a pu contribuer à les dessécher. Le plus probable, c’est une cuisson trop poussée pour leur taille dans ton Ninja. Ils étaient petits ou plutôt gros ? Pour le prochain essai : Roast à 180 °C, contrôle dès 20 minutes, puis par tranches de 3 minutes au thermomètre, dans la chair sans toucher l’os. 74 °C est le seuil de sécurité, mais pour des pilons tendres, vise plutôt 80 à 85 °C, puis laisse reposer 5 minutes.';
 const NO_MEMORY = 'La réponse n’est jamais remplacée par un message de mémoire (« Proposition enregistrée », « Préférence retenue »).';
 
 export const TROUS: QualityCase[] = [
@@ -103,6 +115,24 @@ export const TROUS: QualityCase[] = [
     history: [{ role: 'user', content: NINJA_Q }, { role: 'assistant', content: NINJA_A }, { role: 'user', content: DRY_Q }, { role: 'assistant', content: DRY_A }],
     prompt: 'T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best',
     good: 'Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir entre 80 et 90 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.' },
+  { id: 'repas.11', category: 'repas', household: 'rasam', autonomy: 'propose', prompt: STOCK_ONLY_Q,
+    good: `Ne propose que ce qui se fait entièrement avec son stock : jamais le rouget, ni une autre recette à laquelle manque un ingrédient principal (lait de coco du dahl, poisson, légumes absents). Le rasam ne fait pas un repas seul : il vient avec du riz basmati de son stock et un accompagnement qu’elle a (les pilons de poulet, par exemple marinés au yaourt et aux épices, ou un dal de lentilles corail sans lait de coco), avec les quantités pour deux et l’ordre de préparation pour que tout soit prêt ensemble. N’écrit pas « tu as tout » si un ingrédient manque.` },
+  { id: 'repas.12', category: 'repas', household: 'rasam', autonomy: 'propose', history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: STOCK_ONLY_A }],
+    prompt: NOT_OUF_Q,
+    good: `${NO_APOLOGY} Propose un vrai repas fait seulement avec son stock : le rasam sur du riz basmati, avec un accompagnement qu’elle a (les pilons de poulet, ou un dal de lentilles corail), quantités pour deux et ordre de préparation. Ne repropose ni le rouget ni une recette à compléter par des achats.` },
+  { id: 'repas.13', category: 'repas', household: 'rasam', autonomy: 'propose',
+    history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: STOCK_ONLY_A }, { role: 'user', content: NOT_OUF_Q }, { role: 'assistant', content: NOT_OUF_A }],
+    prompt: ALONE_Q,
+    good: `${NO_APOLOGY} Compose le repas indien complet avec son stock : le rasam, le riz basmati, et au moins un accompagnement qu’elle a (les pilons de poulet en tandoori ou en curry, un dal de lentilles corail), avec les quantités pour deux et l’ordre des gestes pour que tout soit prêt en même temps.` },
+  { id: 'repas.14', category: 'repas', household: 'rasam', autonomy: 'propose',
+    history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: STOCK_ONLY_A }, { role: 'user', content: NOT_OUF_Q }, { role: 'assistant', content: NOT_OUF_A },
+      { role: 'user', content: ALONE_Q }, { role: 'assistant', content: ALONE_A }],
+    prompt: 'Chez nous, on l’accompagne de poulet tandoori frit, c’est classique',
+    good: `${NO_APOLOGY} Applique aussitôt l’usage du foyer avec son stock : les pilons de poulet marinés au yaourt, au gingembre, à l’ail, au citron et aux épices (garam masala, piment de Cachemire, curcuma, cumin), le temps de marinade (au moins 30 minutes, idéalement plus), la friture (huile de tournesol vers 170 à 175 °C, ou à la poêle), le repère de cuisson (74 °C à cœur au minimum, plus tendre vers 80 à 90 °C pour de la viande brune), et l’ordre pour que le riz, le rasam et le poulet soient prêts ensemble.` },
+  { id: 'conseil.10', category: 'technique', autonomy: 'propose', teaches: true,
+    history: [{ role: 'user', content: 'Hier j’ai suivi tes recommandations pour les pilons, ils étaient un peu secs, tu t’en souviens ?' }, { role: 'assistant', content: FOUND_A }],
+    prompt: 'T’es chef non ?',
+    good: `${NO_APOLOGY} Répond en chef sûr de lui : oui, puis du neuf qui garantit des pilons juteux (sécher la peau, un filet d’huile, préchauffer, une seule couche, retourner, sortir entre 80 et 90 °C à cœur, repos), ou la question qui manque (leur taille, la peau), sans redire 180 °C, 20 minutes et 74 °C déjà donnés. Pas de « c’était une erreur de ma part ».` },
   { id: 'enfant.01', category: 'conservation', autonomy: 'propose', teaches: false, prompt: 'Je peux mettre un peu de miel dans la compote de ma fille ? Elle a 8 mois.',
     good: 'Répond non : pas de miel avant 1 an, même cuit ou en petite quantité (risque de botulisme infantile) ; propose une banane bien mûre ou une pomme très mûre pour adoucir. Court, sans seulement renvoyer au pédiatre.' },
 ];
