@@ -14,7 +14,7 @@ export interface QualityCase {
   /** Earlier turns of the same conversation, oldest first. */
   history?: Turn[];
   /** Which fictitious household the tools read; the everyday one by default. */
-  household?: 'quotidien' | 'semaine';
+  household?: 'quotidien' | 'semaine' | 'rasam';
   /** The household's menu already holds three meals this week (fixtures `DAILY_MENU`); empty when absent. */
   menu?: boolean;
   /** Items an earlier turn put on the shopping list, added to the household's (blind spots, 2026-12-08). */

@@ -22,6 +22,8 @@ import {
   isRecipeTool,
   isStockMealRequest,
   isPantryRecipeRequest,
+  isMealFollowUp,
+  asksAllInStock,
   stockMealTimeLimit,
   withTimeLimit,
   isGuestMeal,
@@ -489,5 +491,49 @@ describe('rules validated by the owner on 2026-12-08 (language, long week plans)
   it('from six meals, a library recipe takes three lines and steps are for ideas only', () => {
     expect(WEEK_PLAN_PROMPT).toContain('À partir de six repas, une recette de sa bibliothèque tient en trois lignes');
     expect(WEEK_PLAN_PROMPT).toContain('Les étapes ne s\'écrivent que pour les idées hors bibliothèque.');
+  });
+});
+
+describe('a meal from the stock alone, and what follows it (iPhone 2026-12-10, rasam and red mullet)', () => {
+  const ASKED = 'Qu’est ce que je peux manger ce soir ? Ou j’ai l’intégralité des ingrédients';
+  const NOT_OUF = 'L’alternative est pas ouf - sachant que l’ingrédient principal est le Rouget et que j’ai pas donc pas ouf - tes recommandations pas ouf - tu ne lis pas le stock';
+  const ALONE = 'Tu manques d’intelligence - tu vois le rasam - ça se mange pas solo - c’est avec du riz';
+  const HOUSEHOLD = 'Chez nous, on l’accompagne de poulet tandoori frit - c classique';
+
+  test.each([ASKED, 'Qu’est-ce que je peux manger ce soir sans rien acheter ?', 'Une idée de repas sans faire de courses ?', 'Un dîner avec tous les ingrédients que j’ai ?'])(
+    '« %s » asks for a meal from the stock alone', text => {
+      expect(asksAllInStock(text)).toBe(true);
+      expect(isPantryRecipeRequest(text)).toBe(true);
+    });
+
+  test('a purchase asked is still an order', () => {
+    expect(asksAllInStock('Ajoute du riz à ma liste, je n’ai pas tous les ingrédients')).toBe(false);
+    expect(isPantryRecipeRequest('Achète du riz et rajoute du lait')).toBe(false);
+  });
+
+  test('a critique or a household usage after a meal question goes on with the meal', () => {
+    expect(isMealFollowUp(NOT_OUF, [ASKED])).toBe(true);
+    expect(isMealFollowUp(ALONE, [ASKED, NOT_OUF])).toBe(true);
+    expect(isMealFollowUp(HOUSEHOLD, [ASKED, NOT_OUF, ALONE])).toBe(true);
+    expect(isMealFollowUp('T’es chef non ?', ['Un plat végétarien pour ce soir ?'])).toBe(true);
+  });
+
+  test('without a meal question in the thread, or for an order, it does not', () => {
+    const DRY = 'Hier j’ai suivi tes recommandations pour les pilons, ils étaient un peu secs, tu t’en souviens ?';
+    expect(isMealFollowUp('T’es chef non ?', [DRY])).toBe(false);
+    expect(isMealFollowUp('Parce qu’en général je mettais du yaourt nature', ['Prendre du kéfir ou du lait ribot au petit déj ?'])).toBe(false);
+    expect(isMealFollowUp('Pas ouf, ajoute du rouget à ma liste', [ASKED])).toBe(false);
+    expect(isMealFollowUp(NOT_OUF, [])).toBe(false);
+  });
+
+  test('a meal from the stock pairs a side dish with a starch and what completes it (owner, 2026-12-10)', () => {
+    expect(chefSystemPrompt(false, null, true)).toContain('Associe-le à un féculent et à la protéine ou au légume qui le complète, pris dans le stock, et compte leur préparation dans le temps annoncé.');
+    expect(chefSystemPrompt(false, null, true)).not.toContain('Associe-le à un féculent ou à un autre élément du stock');
+  });
+
+  test('the two rules validated by the owner on 2026-12-10 open every prompt', () => {
+    expect(ASSISTANT_VOICE).toContain('Quand la personne critique ta réponse ou ta compétence (« pas ouf », « décevant », « t\'es chef non ? », « tu manques d\'intelligence »), ne réponds jamais par des excuses seules.');
+    expect(ASSISTANT_VOICE).toContain('Si elle t\'apprend un usage de son foyer (« chez nous, on l\'accompagne de… »), applique-le tout de suite');
+    expect(ASSISTANT_VOICE).toContain('Un plat qui ne fait pas un repas à lui seul (rasam, dal, soupe, sauce, salade) se propose avec ce qui l\'accompagne d\'habitude, pris dans son stock');
   });
 });
