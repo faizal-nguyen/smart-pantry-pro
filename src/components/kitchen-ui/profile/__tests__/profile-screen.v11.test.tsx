@@ -25,6 +25,8 @@ jest.mock('../../KitchenSheet', () => {
     },
   };
 });
+// « Ma cuisine » passe par le service du profil : le client d'API (import.meta) reste hors des tests.
+jest.mock('@/lib/api', () => ({ ApiError: jest.requireActual('@/lib/apiError').ApiError, apiGet: jest.fn(), apiPost: jest.fn() }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { signOut: () => mockSignOut() } } }));
 jest.mock('@/hooks/usePersonalization', () => ({ usePersonalization: () => ({ clearPersonalizationData: mockClearPreferences }) }));
 jest.mock('@/hooks/useNutritionProfile', () => ({ useNutritionProfile: () => ({ data: mockProfile ? { profile: mockProfile } : undefined }) }));

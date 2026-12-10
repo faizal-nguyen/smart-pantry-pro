@@ -276,6 +276,25 @@ describe('V11-08 E0 — matériel non renseigné', () => {
     const all = [...result.almost_cookable, ...(result.verify_suggestions ?? [])];
     expect(all.find(r => r.id === 'r-cuiseur')?.availability.uncertainties).toContain('Matériel manquant : rice cooker.');
   });
+
+  it('un synonyme déclaré couvre l’appareil de la recette (référentiel partagé)', async () => {
+    const { engine, ctx } = buildEngine({
+      recipes: [withEquipment('r-cuiseur', ['rice cooker'])], inventory: [makeInvRow('p-riz', 500)], profile: profile(['Cuiseur à riz']),
+    });
+    const result = await engine.suggestForUser(ctx, {});
+    expect(result.cookable_now.map(r => r.id)).toEqual(['r-cuiseur']);
+  });
+
+  it('un ustensile de base n’est jamais manquant ; un appareil non déclaré le reste', async () => {
+    const { engine, ctx } = buildEngine({
+      recipes: [withEquipment('r-base', ['plaque', 'casserole', 'poêle']), withEquipment('r-cocotte', ['plaque', 'cocotte'])],
+      inventory: [makeInvRow('p-riz', 500)], profile: profile(['rice cooker']),
+    });
+    const result = await engine.suggestForUser(ctx, {});
+    expect(result.cookable_now.map(r => r.id)).toEqual(['r-base']);
+    const all = [...result.almost_cookable, ...(result.verify_suggestions ?? [])];
+    expect(all.find(r => r.id === 'r-cocotte')?.availability.uncertainties).toContain('Matériel manquant : cocotte.');
+  });
 });
 
 describe('V10-03C — observable memory taste effect', () => {
