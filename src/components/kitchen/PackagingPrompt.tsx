@@ -1,18 +1,9 @@
-import { useId, useState, type FormEvent } from 'react';
-import { describeUnit, formatNumber, type StockLot } from '@smart/shared';
-import { parseDecimalInput } from '@/lib/decimalInput';
+import { useId } from 'react';
+import type { StockLot } from '@smart/shared';
 import { amountText } from '@/lib/cookingReviewText';
-import { useProductSetting } from '@/hooks/useProductSetting';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-const CONTENT_UNITS = ['g', 'kg', 'ml', 'cl', 'l'];
-const MAX_CONTENT = 100000;
-// The usual sizes, one tap each (V11-03 E5b); any other is typed under « Autre… ».
-const PRESETS: Record<'mass' | 'volume', Array<{ quantity: number; unit: string }>> = {
-  mass: [{ quantity: 250, unit: 'g' }, { quantity: 400, unit: 'g' }, { quantity: 500, unit: 'g' }, { quantity: 1, unit: 'kg' }],
-  volume: [{ quantity: 50, unit: 'cl' }, { quantity: 75, unit: 'cl' }, { quantity: 1, unit: 'l' }],
-};
+import { PACKAGING_CONTENT_UNITS as CONTENT_UNITS, replacedPackagingText, usePackagingPrompt } from './usePackagingPrompt';
 
 /**
  * V11-05 E9 (D11), optional since V11-03 E5b: a lot counted in a packaging (« 1 bouteille ») meets an
@@ -29,48 +20,18 @@ interface PackagingPromptProps {
 }
 
 export default function PackagingPrompt({ lot, ingredientUnit, onSaved, onLater }: PackagingPromptProps) {
-  const setting = useProductSetting(lot.product_id);
   const id = useId();
-  const countUnit = (lot.unit ?? '').trim();
-  const dimension = describeUnit(ingredientUnit)?.dimension === 'volume' ? 'volume' : 'mass';
-  const [other, setOther] = useState(false);
-  const [content, setContent] = useState('');
-  const [unit, setUnit] = useState(dimension === 'volume' ? 'cl' : 'g');
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
-  if (!setting.available || setting.isError) return null;
-  const save = async (amount: number, contentUnit: string) => {
-    if (busy) return;
-    setBusy(true); setError(null);
-    try {
-      const saved = setting.setting;
-      await setting.save({
-        isStaple: saved?.is_staple ?? false,
-        minimum: saved?.min_quantity != null && saved.min_unit ? { quantity: Number(saved.min_quantity), unit: saved.min_unit } : null,
-        packaging: { countUnit, quantity: amount, unit: contentUnit },
-      });
-      onSaved(`Conditionnement enregistré : 1 ${countUnit} de ${lot.product_name} = ${formatNumber(amount, { maximumFractionDigits: 3 })} ${contentUnit}.`);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Le conditionnement n’a pas pu être enregistré. Réessaie.');
-    } finally { setBusy(false); }
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const amount = parseDecimalInput(content) ?? Number.NaN;
-    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_CONTENT) {
-      setError('Indique ce que contient un emballage : plus de 0, jusqu’à 100 000.');
-      return;
-    }
-    void save(amount, unit);
-  };
-  const disabled = busy || setting.isLoading;
+  const { available, countUnit, presets, other, setOther, content, setContent, unit, setUnit, busy, error, save, submit, disabled } =
+    usePackagingPrompt(lot, ingredientUnit, onSaved);
+  if (!available) return null;
   return (
     <div role="group" aria-labelledby={`${id}-title`} className="kitchen-used-packaging">
       <p id={`${id}-title`}><strong>Facultatif :</strong> combien contient 1 {countUnit} ? La prochaine fois, je calculerai seul.
         {/* Review 2026-12-02: one packaging per product; the one it replaces is named. */}
-        {lot.packaging && <> Il remplace « 1 {lot.packaging.count_unit} = {formatNumber(lot.packaging.quantity, { maximumFractionDigits: 3 })} {lot.packaging.unit} », enregistré pour ce produit.</>}
+        {lot.packaging && <> {replacedPackagingText(lot)}</>}
       </p>
       <div className="kitchen-chips">
-        {PRESETS[dimension].map(preset => <button key={`${preset.quantity}${preset.unit}`} type="button" className="kitchen-chip" disabled={disabled}
+        {presets.map(preset => <button key={`${preset.quantity}${preset.unit}`} type="button" className="kitchen-chip" disabled={disabled}
           aria-label={`1 ${countUnit} = ${amountText(preset.quantity, preset.unit)}`} onClick={() => void save(preset.quantity, preset.unit)}>{amountText(preset.quantity, preset.unit)}</button>)}
         <button type="button" className="kitchen-chip" aria-expanded={other} aria-controls={`${id}-form`} onClick={() => setOther(!other)}>Autre…</button>
         <button type="button" className="kitchen-used-link" onClick={onLater}>Plus tard</button>
@@ -79,7 +40,7 @@ export default function PackagingPrompt({ lot, ingredientUnit, onSaved, onLater 
         <label className="block space-y-1">Contenu de 1 {countUnit}
           <Input className="h-11 w-28" inputMode="decimal" value={content} disabled={disabled}
             aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
-            onChange={event => { setContent(event.target.value); setError(null); }} />
+            onChange={event => setContent(event.target.value)} />
         </label>
         <label className="block space-y-1">Unité du contenu
           <select className="block h-11 rounded-md border bg-background px-2" value={unit} disabled={busy} onChange={event => setUnit(event.target.value)}>

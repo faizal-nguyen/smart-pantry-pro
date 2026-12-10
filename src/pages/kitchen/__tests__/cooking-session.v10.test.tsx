@@ -6,6 +6,8 @@ import { kitchenAlarm } from '@/lib/kitchenAlarm';
 import { executeStockCommand,previewRecipeStock } from '@/services/stockCommands';
 const A='00000000-0000-4000-8000-000000000001',ID='40000000-0000-4000-8000-000000000001',R='30000000-0000-4000-8000-000000000001',LOT='20000000-0000-4000-8000-000000000001';
 jest.mock('@/hooks/useAuthenticatedUser',()=>({ useAuthenticatedUser:()=>({ id:A }) }));
+// The current interface: the new one has its own tests (components/kitchen-ui/cooking).
+jest.mock('@/hooks/useUiVersion',()=>({ useUiV2:()=>false }));
 jest.mock('@/integrations/supabase/client',()=>({ supabase:{ auth:{ getSession:async()=>({ data:{ session:{ user:{ id:A } } } }) } } }));
 jest.mock('@/lib/api',()=>({ ApiError:class extends Error { status=0; } }));
 const mockSaveSetting=jest.fn();let mockSettingAvailable=true;

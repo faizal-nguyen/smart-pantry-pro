@@ -15,9 +15,11 @@ import KitchenBrand from './KitchenBrand';
 import { useNavigationConfig, type NavigationItem } from './NavigationHub';
 import { isNavigationActive } from '@/lib/routineRoutes';
 import { useCollapsingTitle } from '@/hooks/useCollapsingTitle';
+import { OPEN_TASK_HELP_EVENT, type OpenTaskHelpDetail } from '@/lib/taskHelp';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 const CONVERSATION_TTL = 24 * 3600 * 1000;
-export default function RoutineHeader({ navigationConfig }: { navigationConfig?: { mainNavigation: NavigationItem[]; specialNavigation: NavigationItem[] } }) {
+/** `hidden`: the screen takes the whole screen (cooking mode of the new interface); the help stays open to it. */
+export default function RoutineHeader({ navigationConfig, hidden = false }: { navigationConfig?: { mainNavigation: NavigationItem[]; specialNavigation: NavigationItem[] }; hidden?: boolean }) {
   const user = useAuthenticatedUser(), location = useLocation();
   const defaults = useNavigationConfig();
   const navigation = navigationConfig ?? defaults;
@@ -30,6 +32,13 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
   const active = useRef(key); active.current = key;
   const [open,setOpen] = useState(false);
   const helpTrigger=useRef<HTMLButtonElement>(null),profileTrigger=useRef<HTMLButtonElement>(null);
+  // Refonte 2026-12-10: the same help, asked from a screen without this bar; the focus goes back to its button.
+  const helpOpener=useRef<HTMLElement|null>(null);
+  useEffect(() => {
+    const openHelp = (event: Event) => { helpOpener.current = (event as CustomEvent<OpenTaskHelpDetail>).detail?.opener ?? null; setOpen(true); };
+    window.addEventListener(OPEN_TASK_HELP_EVENT,openHelp);
+    return () => window.removeEventListener(OPEN_TASK_HELP_EVENT,openHelp);
+  },[]);
   // Adapt 2026-12-07: on the phone, the bar shows the page title once its large title is under the bar.
   const barRef=useRef<HTMLElement>(null), bar=useCollapsingTitle(barRef,'kitchen-content',location.pathname);
   const [state,setState] = useState<{ key: string; busy: boolean; answer: string; error: string | null;
@@ -76,7 +85,7 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
     catch (failure) { setState({ ...current,error:(failure as Error).message }); }
   };
   return <>
-    <header ref={barRef} className="kitchen-header" data-scrolled={bar.scrolled ? 'true' : undefined} data-collapsed={bar.collapsed && bar.title ? 'true' : undefined}>
+    <header ref={barRef} hidden={hidden} className="kitchen-header" data-scrolled={bar.scrolled ? 'true' : undefined} data-collapsed={bar.collapsed && bar.title ? 'true' : undefined}>
       <div className="kitchen-header-inner">
       <Link to="/kitchen" className="kitchen-header-brand flex min-h-11 shrink-0 items-center" aria-label="Kitchen OS — accueil"><KitchenBrand /></Link>
       <p className="kitchen-header-title" aria-hidden="true">{bar.title}</p>
@@ -109,7 +118,7 @@ export default function RoutineHeader({ navigationConfig }: { navigationConfig?:
       </div>
       </div>
     </header>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="routine-dialog" presentation="sheet" onCloseAutoFocus={event=>{const trigger=isHome ? profileTrigger.current:helpTrigger.current;if(trigger?.isConnected){event.preventDefault();trigger.focus();}}}><DialogHeader><DialogTitle>Aide pour cette tâche</DialogTitle><DialogDescription>{recipe ? 'Cette recette accompagne ta question.' : product ? 'Ce lot accompagne ta question.' : 'Ta question sera accompagnée de la page ouverte.'} Tu peux poursuivre cet échange.</DialogDescription></DialogHeader>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="routine-dialog" presentation="sheet" onCloseAutoFocus={event=>{const opener=helpOpener.current;helpOpener.current=null;if(opener?.isConnected){event.preventDefault();opener.focus();return;}const trigger=isHome ? profileTrigger.current:helpTrigger.current;if(trigger?.isConnected){event.preventDefault();trigger.focus();}}}><DialogHeader><DialogTitle>Aide pour cette tâche</DialogTitle><DialogDescription>{recipe ? 'Cette recette accompagne ta question.' : product ? 'Ce lot accompagne ta question.' : 'Ta question sera accompagnée de la page ouverte.'} Tu peux poursuivre cet échange.</DialogDescription></DialogHeader>
       <label className="space-y-2">Ta question<Textarea value={question} disabled={dictating} onChange={e => editQuestion(e.target.value)} placeholder="Par quoi remplacer cet ingrédient ?" /></label>
       <div className="flex items-center gap-2"><DictationMicButton dictation={dictation} disabled={current.busy || !!storageError || !!handleError} /><DictationStatusLine dictation={dictation} className="flex-1" />{dictation.status === 'idle' && <span className="text-sm text-muted-foreground">Dicte, relis, puis demande.</span>}</div>
       {(current.error || storageError || handleError) && <p role="alert" className="text-destructive">{current.error || storageError || handleError}</p>}

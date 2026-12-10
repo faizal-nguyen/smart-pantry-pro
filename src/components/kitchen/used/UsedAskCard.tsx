@@ -1,8 +1,8 @@
 import { useId, useState, type CSSProperties } from 'react';
-import { describeUnit, formatNumber, isPackagingUnit, samePackagingUnit } from '@smart/shared';
-import { gaugeLevels, quarterLabel, type AskRow, type UsedChoice } from '@/lib/cookingReview';
-import { recipeText, removedText, takenText } from '@/lib/cookingReviewText';
+import type { AskRow, UsedChoice } from '@/lib/cookingReview';
+import { recipeText, takenText } from '@/lib/cookingReviewText';
 import PackagingPrompt from '@/components/kitchen/PackagingPrompt';
+import { asksPackaging, gaugeModel, usedResultText as resultText } from './usedReviewLogic';
 
 interface UsedAskCardProps {
   row: AskRow;
@@ -11,33 +11,16 @@ interface UsedAskCardProps {
   onPackagingSaved: (notice: string) => void;
 }
 
-const exact = (value: number) => Math.round(value * 1e9) / 1e9;
-
-/** What this ingredient takes, as the review settled it, in the unit of each lot: the truth whatever was picked. */
-function resultText(row: AskRow): string {
-  const taken = takenText(row.lines, removedText);
-  return taken ? `Je retire ${taken}.` : 'Je n’y touche pas.';
-}
-
 /** « Il en reste combien ? »: as before, then down by quarters (a packaging) or by pieces. */
 function Gauge({ row, step, onChoice }: { row: AskRow; step: number; onChoice: UsedAskCardProps['onChoice'] }) {
-  const { lot, before } = row;
-  // A level picked here, « Comme avant » once above what is left now; « Comme avant » when nothing is chosen;
-  // none after an amount set in the sheet. A level picked out of the steps shown is added to them.
-  const picked = row.choice?.kind === 'left' ? Math.min(row.choice.left, before) : row.choice ? null : before;
-  const steps = gaugeLevels(before, step);
-  const levels = picked == null || steps.includes(picked) ? steps : [...steps, picked].sort((a, b) => b - a);
-  const left = exact(before - row.lines.filter(line => line.lot.id === lot.id).reduce((sum, line) => sum + line.taken, 0));
-  const label = (level: number, index: number) => index === 0 ? 'Comme avant'
-    : level === 0 ? (step === 1 ? 'Plus rien' : 'Vide') : step === 1 ? formatNumber(level, { maximumFractionDigits: 2 }) : quarterLabel(level);
-  // The opened packaging, drawn at its level: 1 ¾ shows ¾, 1 shows full.
-  const fill = left <= 0 ? 0 : exact(left % 1) || 1;
+  const { lot } = row;
+  const { levels, fill } = gaugeModel(row, step);
   return <div className="kitchen-used-gauge">
     {step < 1 && <span className="kitchen-used-jar" aria-hidden="true"><span style={{ '--used-level': fill } as CSSProperties} /></span>}
     <div className="kitchen-used-gauge-body">
       <div role="group" aria-label={`Ce qu’il reste de ${lot.product_name}`} className="kitchen-chips">
-        {levels.map((level, index) => <button key={level} type="button" className="kitchen-chip" aria-pressed={picked === level}
-          onClick={() => onChoice(row.index, index === 0 ? null : { kind: 'left', lot: lot.id, left: level })}>{label(level, index)}</button>)}
+        {levels.map(level => <button key={level.level} type="button" className="kitchen-chip" aria-pressed={level.pressed}
+          onClick={() => onChoice(row.index, level.choice)}>{level.label}</button>)}
       </div>
       <p role="status" className="kitchen-used-result">{resultText(row)}</p>
     </div>
@@ -53,10 +36,8 @@ export default function UsedAskCard({ row, onChoice, onEdit, onPackagingSaved }:
   const id = useId();
   const [later, setLater] = useState(false);
   const { lot } = row;
-  const dimension = describeUnit(row.unit)?.dimension;
   // Optional: what one packaging holds, so that next time the recipe's grams or litres convert.
-  const askPackaging = !later && isPackagingUnit(lot.unit) && (dimension === 'mass' || dimension === 'volume')
-    && !samePackagingUnit(lot.packaging?.count_unit, lot.unit);
+  const askPackaging = !later && asksPackaging(row);
   const taken = takenText(row.lines);
   return <section className="kitchen-used-ask" aria-labelledby={id}>
     <div className="kitchen-used-head">

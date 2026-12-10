@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import MobileNavigation from './MobileNavigation';
@@ -9,11 +10,15 @@ import { useUiV2 } from '@/hooks/useUiVersion';
 const KitchenTabBar = lazy(() => import('@/components/kitchen-ui/KitchenTabBar').then(module => ({ default: module.KitchenTabBar })));
 import RoutineHeader from './RoutineHeader';
 import { useNavigationConfig } from './NavigationHub';
+import { isImmersiveRoute } from '@/lib/taskHelp';
 
 /** Shared culinary shell. CSS owns the single navigation breakpoint. */
 export function AppNavigation({ children, user }: { children: React.ReactNode; user: User }) {
   const navigationConfig = useNavigationConfig();
   const isUiV2 = useUiV2();
+  // Refonte 2026-12-10: the cooking mode of the new interface takes the whole screen; it opens the help itself.
+  const { pathname } = useLocation();
+  const immersive = isUiV2 && isImmersiveRoute(pathname);
   const { expiringSoonCount: toConsumeCount, shoppingOpenCount: shoppingCount } = useNavCounts(user.id);
   const navigationConfigWithBadges = useMemo(() => {
     // Use object spreading to preserve React component references (icons)
@@ -50,9 +55,9 @@ export function AppNavigation({ children, user }: { children: React.ReactNode; u
 
   return <div data-testid="app-navigation" className="kitchen-shell min-h-screen bg-background text-foreground flex flex-col">
     <a href="#kitchen-content" className="kitchen-skip-link">Aller au contenu</a>
-    <RoutineHeader navigationConfig={navigationConfigWithBadges} />
+    <RoutineHeader navigationConfig={navigationConfigWithBadges} hidden={immersive} />
     {isUiV2
-      ? <Suspense fallback={null}><KitchenTabBar items={navigationConfigWithBadges.mainNavigation.filter(item => item.isMainSection)} /></Suspense>
+      ? !immersive && <Suspense fallback={null}><KitchenTabBar items={navigationConfigWithBadges.mainNavigation.filter(item => item.isMainSection)} /></Suspense>
       : <MobileNavigation navigationConfig={navigationConfigWithBadges} />}
     <main id="kitchen-content" tabIndex={-1} className="kitchen-main flex-1 min-w-0"><span data-scroll-edge="" aria-hidden="true" className="kitchen-scroll-edge" />{children}</main>
   </div>;
