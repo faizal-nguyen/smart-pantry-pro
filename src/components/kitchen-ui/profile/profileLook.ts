@@ -14,6 +14,13 @@ export const SECTION_EMOJI: Readonly<Record<SettingsSection, string>> = {
   appearance: 'sun',
 };
 
+/**
+ * « Ma cuisine » (V11-08 E1) n'existe que dans la nouvelle interface : `useSettingsSection` l'ignore, et
+ * l'interface actuelle ouvre son accueil pour `?section=kitchen`.
+ */
+export const KITCHEN_SECTION = 'kitchen';
+export type ProfileSection = SettingsSection | typeof KITCHEN_SECTION;
+
 /** Le nom choisi par la personne, s'il y en a un (le même que l'initiale de la barre du haut). */
 export function profileName(user: Pick<User, 'user_metadata'>): string | null {
   const name = user.user_metadata?.full_name;

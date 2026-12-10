@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { KitchenSheet } from '../KitchenSheet';
 import { Pressable } from '../Pressable';
 
-interface ConfirmSheetProps {
+export interface ConfirmSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -21,7 +21,7 @@ interface ConfirmSheetProps {
 }
 
 /** Feuille de confirmation du Profil : un titre, une phrase qui dit ce qui reste et ce qui part, deux boutons. */
-function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, danger, pending, pendingLabel, error, onConfirm, opener }: ConfirmSheetProps) {
+export function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, danger, pending, pendingLabel, error, onConfirm, opener }: ConfirmSheetProps) {
   const returnFocus = (event: Event) => {
     const button = document.querySelector<HTMLElement>(`[data-profile-action="${opener}"]`);
     if (!button) return;

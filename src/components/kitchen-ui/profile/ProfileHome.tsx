@@ -7,15 +7,16 @@ import { useNutritionProfile } from '@/hooks/useNutritionProfile';
 import type { SettingsSection } from '@/hooks/useSettingsSection';
 import { useAppStore } from '@/store/appStore';
 import { LargeTitle } from '../LargeTitle';
+import { kitchenSummary } from '../my-kitchen/myKitchenModel';
 import { ProfileDangerRow, ProfileGroup, ProfileLinkRow } from './ProfileRows';
 import { LogoutSheet } from './ProfileSheets';
-import { SECTION_EMOJI, foodProfileSummary, notificationsSummary, profileInitial, profileName } from './profileLook';
+import { KITCHEN_SECTION, SECTION_EMOJI, foodProfileSummary, notificationsSummary, profileInitial, profileName, type ProfileSection } from './profileLook';
 
 const LABELS = Object.fromEntries(SETTINGS_ROWS.map(item => [item.id, item.label])) as Record<SettingsSection, string>;
 
 export interface ProfileHomeProps {
   user: User;
-  sectionUrl: (section?: SettingsSection) => string;
+  sectionUrl: (section?: ProfileSection) => string;
 }
 
 /** L'accueil du Profil : qui tu es, puis les rubriques regroupées, chacune avec son état quand il est connu. */
@@ -47,8 +48,15 @@ export function ProfileHome({ user, sectionUrl }: ProfileHomeProps) {
         <ChevronRight className="size-5 shrink-0 text-ink/30" strokeWidth={2.4} aria-hidden="true" />
       </Link>
 
-      <ProfileGroup title="Ta cuisine" hint="L’assistant et les idées de repas s’appuient sur ton profil alimentaire.">
+      <ProfileGroup title="Ta cuisine" hint="L’assistant et les idées de repas s’appuient sur ton profil alimentaire et ta cuisine.">
         {row('cooking', foodProfileSummary(profile.data?.profile))}
+        <ProfileLinkRow
+          to={sectionUrl(KITCHEN_SECTION)}
+          rowId={KITCHEN_SECTION}
+          emoji="cooking"
+          label="Ma cuisine"
+          value={kitchenSummary(profile.data?.profile.settings.equipment)}
+        />
         {row('storage')}
       </ProfileGroup>
 

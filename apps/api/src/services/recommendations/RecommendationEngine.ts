@@ -1,6 +1,6 @@
 import {mealGroupOf,recipeMatchesCuisine,recipeMealKey,recipeNameMatchScore} from '@smart/shared';
 import { createHash } from 'node:crypto';
-import { classifyMemoryFact,ingredientNameTokens,mapLibraryRecipe,resolveRecipeImageUrl,normalizeIngredientName,calendarDaysUntil,calendarDate,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type RecommendationReason } from '@smart/shared';
+import { classifyMemoryFact,isBaseEquipment,ingredientNameTokens,mapLibraryRecipe,resolveRecipeImageUrl,normalizeIngredientName,calendarDaysUntil,calendarDate,type LibraryRecipeRow,type RecipeCatalogRow,type RecipeEvaluationInput,type RecipeEvaluation,type RecommendationReason } from '@smart/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MemoryService } from '../assistant/MemoryService.js';
 import type { RecommendationEventWriter } from './RecommendationEventWriter.js';
@@ -165,7 +165,8 @@ export class RecommendationEngine {
       if (settings.equipment.length && !recipe.required_equipment) { unavailable.push('equipment');reasons.push({ code:'EQUIPMENT_UNKNOWN',text:'Matériel de la recette non renseigné.' }); }
       // V11-08 E0 : un matériel non déclaré est inconnu, pas absent. Seul un matériel déclaré rend un appareil manquant.
       if (!settings.equipment.length && recipe.required_equipment?.length) unavailable.push('equipment');
-      const missingEquipment=settings.equipment.length ? recipe.required_equipment?.filter(item=>!settings.equipment.some(value=>normalizeEquipment(value)===normalizeEquipment(item))) ?? [] : [];
+      // V11-08 D3 : une fois le matériel renseigné, un ustensile de base (plaque, four, casserole…) n'est jamais manquant.
+      const missingEquipment=settings.equipment.length ? recipe.required_equipment?.filter(item=>!isBaseEquipment(item) && !settings.equipment.some(value=>normalizeEquipment(value)===normalizeEquipment(item))) ?? [] : [];
       const craving=input.craving && input.craving!=='any' && recipe.meal_style===input.craving;
       if (craving) reasons.push({ code:'CRAVING',text:'Style du repas renseigné correspondant à ton envie.' });
       const effort=settings.skill && recipe.difficulty ? clamp(1-Math.max(0,recipe.difficulty-(settings.skill==='beginner' ? 2 : settings.skill==='intermediate' ? 4 : 5))/3) : 0;

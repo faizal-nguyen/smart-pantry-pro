@@ -1,15 +1,22 @@
+import { APP_LOCALE, equipmentFromTerm, equipmentLabel } from '@smart/shared';
 import { capitalized } from '../today/todayLook';
 
 /**
  * La place du matériel dans la fiche (PRP V11-08 « Ma cuisine », étape 1 du découpage) : la rangée
  * « Matériel » de la recette, et plus tard le bandeau « Adapter à ton rice cooker » (E3).
  *
- * Aujourd'hui, elle n'affiche que le matériel que la recette déclare déjà (`required_equipment`), sans
- * dire ce que tu possèdes : le référentiel et ton inventaire n'existent pas encore (E0, E1). Sans matériel
- * déclaré, elle ne rend rien. L'adaptation n'est pas branchée : aucun appel au modèle n'est fait ici.
+ * Elle affiche le matériel que la recette déclare (`required_equipment`), sous les libellés du référentiel
+ * partagé (E0) et sans doublon (« plaque » et « plaques » ne font qu'un). Ce que tu possèdes n'y est pas
+ * encore comparé (E2). Sans matériel déclaré, elle ne rend rien. L'adaptation n'est pas branchée.
  */
 export function RecipeEquipmentSlot({ equipment }: { equipment: readonly string[] | null | undefined }) {
-  const items = [...new Set((equipment ?? []).map(item => item.trim()).filter(Boolean))];
+  const byKey = new Map<string, string>();
+  for (const term of equipment ?? []) {
+    if (!term.trim()) continue;
+    const key = equipmentFromTerm(term) ?? term.trim().toLocaleLowerCase(APP_LOCALE);
+    if (!byKey.has(key)) byKey.set(key, equipmentLabel(term));
+  }
+  const items = [...byKey.values()];
   if (!items.length) return null;
   return (
     <section aria-labelledby="recipe-equipment-title" className="mt-6">

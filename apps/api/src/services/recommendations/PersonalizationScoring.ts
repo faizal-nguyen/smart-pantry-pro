@@ -1,7 +1,7 @@
 import { allocateRecipeStock,boundedMemo,convertQuantity,ingredientMatchRank,normalizeIngredientName,qualifyLots,type ConstraintEvaluation,type NutritionEstimate,type NutritionProfileSettings,type QualifiedLot } from '@smart/shared';
 import { RecipePolicySanitizer } from '../recipeQuality/RecipePolicySanitizer.js';
 import type { RecipeWithIngredients } from './types.js';
-import {NUTRIENTS,nutritionFromRecipeSnapshot,SourcedRecipeNutritionSchema,conservationReviewRequired,type NutrientKey} from '@smart/shared';
+import {NUTRIENTS,nutritionFromRecipeSnapshot,SourcedRecipeNutritionSchema,conservationReviewRequired,equipmentFromTerm,type NutrientKey} from '@smart/shared';
 
 export interface IngredientProduct {
   id:string;name:string;nutrition_json?:{ source?:string;per100g?:Partial<Record<NutrientKey,number>>;rawFieldVersion?:number };
@@ -58,9 +58,9 @@ export function namesIngredient(term:string,recipes:RecipeWithIngredients[]):boo
   return !!facts(term) || ingredientAliases.some(group=>group.some(alias=>norm(alias)===norm(term))) ||
     recipes.some(recipe=>(recipe.recipe_ingredients ?? []).some(item=>aliasesFor(term).some(alias=>contains(item.ingredient_name ?? '',alias))));
 }
+/** V11-08 E0 : l'identifiant du référentiel partagé (« cuiseur à riz » et « rice cooker » se rejoignent) ; sinon le terme normalisé. */
 export function normalizeEquipment(name:string) {
-  const value=norm(name);
-  return ({ four:'oven',oven:'oven',plaque:'stove','plaque de cuisson':'stove',stove:'stove',mixeur:'blender',blender:'blender','micro ondes':'microwave',microwave:'microwave',poele:'pan',pan:'pan',casserole:'pot',pot:'pot' } as Record<string,string>)[value] ?? value;
+  return equipmentFromTerm(name) ?? norm(name);
 }
 export function vegetableCriterion(recipe:RecipeWithIngredients) {
   const names=[...new Set((recipe.recipe_ingredients ?? []).filter(item=>facts(item.ingredient_name)?.vegetable).map(item=>norm(item.ingredient_name)))];

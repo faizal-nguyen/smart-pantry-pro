@@ -78,6 +78,8 @@ export function mapLibraryRecipe(row: LibraryRecipeRow) {
     image_origin: resolveRecipeImageUrl(row.custom_photo_url) ? 'personal' as const : resolveRecipeImageUrl(catalog?.photo_url) ? 'catalog' as const : null,
     source_metadata: personalPhoto && edits.photo?.image_url===personalPhoto ? {photo:edits.photo} : undefined,
     cuisine_category: catalog?.cuisine_category ?? null, meal_type: catalog?.meal_type ?? null,
+    // V11-08 E0 (D3) : null = matériel inconnu ; [] = aucun appareil particulier. Une recette personnelle hors catalogue n'en déclare pas.
+    required_equipment: catalog?.required_equipment ?? null,
     prep_time: catalog?.prep_time ?? null, cook_time: catalog?.cook_time ?? null, rest_time: catalog?.rest_time ?? null,
     servings: catalog?.servings && Number.isFinite(catalog.servings * multiplier) && catalog.servings > 0 ? catalog.servings * multiplier : null, difficulty: catalog?.difficulty ?? null,
     instructions: edits.instructions_append ? [...normalizeRecipeInstructions(original),...normalizeRecipeInstructions(edits.instructions_append)].join('\n') : original,

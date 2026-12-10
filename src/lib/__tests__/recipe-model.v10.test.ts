@@ -13,6 +13,14 @@ test('the mapper preserves the personal identity, photo and effective adaptation
   expect(mapLibraryRecipe({ ...row,custom_photo_url:' ' })).toMatchObject({ image_url:'/catalog.jpg',image_origin:'catalog' });
   expect(mapLibraryRecipe({ ...row, is_from_catalog: false })).toMatchObject({ servings: null, prep_time: null, cook_time: null });
 });
+test('V11-08 E0 : le matériel du catalogue passe à la recette, en gardant ses trois états', () => {
+  const row = (required_equipment?: string[] | null) => ({ id: 'personal', user_id: 'owner', is_from_catalog: true, created_at: '', updated_at: '',
+    catalog_recipe: { id: 'catalog', title: 'Riz', required_equipment, created_at: '', updated_at: '' } });
+  expect(mapLibraryRecipe(row(['rice cooker'])).required_equipment).toEqual(['rice cooker']);
+  expect(mapLibraryRecipe(row([])).required_equipment).toEqual([]);
+  expect(mapLibraryRecipe(row(undefined)).required_equipment).toBeNull();
+  expect(mapLibraryRecipe({ ...row(['four']), is_from_catalog: false }).required_equipment).toBeNull();
+});
 test('empty photo and missing time remain distinct from a fallback URL and recorded zero minutes', () => {
   expect(resolveRecipeImageUrl(' ', '/catalog.jpg')).toBe('/catalog.jpg');
   expect(resolveRecipeImageUrl(null, '')).toBeNull();
