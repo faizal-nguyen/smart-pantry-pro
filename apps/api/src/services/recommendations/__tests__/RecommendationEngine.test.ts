@@ -249,6 +249,35 @@ describe('RecommendationEngine — bucket assignment', () => {
   });
 });
 
+describe('V11-08 E0 — matériel non renseigné', () => {
+  const withEquipment = (id: string, required: string[]) => ({
+    ...makeRecipe({ id, name: `Recette ${id}`, ings: [{ pid: 'p-riz', qty: 100 }] }),
+    required_equipment: required,
+  });
+  const profile = (equipment: string[]) => ({
+    user_id: USER, version: 1, schema_version: 1, updated_at: NOW.toISOString(), origin: 'explicit',
+    settings: { ...emptyNutritionProfile(), consent: true, equipment },
+  });
+
+  it('un profil sans matériel déclaré ne rend aucun appareil « manquant »', async () => {
+    const { engine, ctx } = buildEngine({ recipes: [withEquipment('r-cuiseur', ['rice cooker'])], inventory: [makeInvRow('p-riz', 500)] });
+    const result = await engine.suggestForUser(ctx, {});
+    expect(result.cookable_now.map(r => r.id)).toEqual(['r-cuiseur']);
+    expect(result.cookable_now[0].availability.uncertainties.join(' ')).not.toContain('Matériel manquant');
+    expect(result.cookable_now[0].unavailable_criteria).toContain('equipment');
+  });
+
+  it('un appareil absent d’un matériel déclaré reste signalé', async () => {
+    const { engine, ctx } = buildEngine({
+      recipes: [withEquipment('r-cuiseur', ['rice cooker'])], inventory: [makeInvRow('p-riz', 500)], profile: profile(['four']),
+    });
+    const result = await engine.suggestForUser(ctx, {});
+    expect(result.cookable_now).toHaveLength(0);
+    const all = [...result.almost_cookable, ...(result.verify_suggestions ?? [])];
+    expect(all.find(r => r.id === 'r-cuiseur')?.availability.uncertainties).toContain('Matériel manquant : rice cooker.');
+  });
+});
+
 describe('V10-03C — observable memory taste effect', () => {
   const recipes = [
     { ...makeRecipe({ id:'r-mild',name:'A plat doux',ings:[{pid:'p-one',name:'Riz'}] }),tags:['doux'] },
