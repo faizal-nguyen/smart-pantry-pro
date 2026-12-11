@@ -8,6 +8,8 @@ export interface ConfirmSheetProps {
   title: string;
   text: string;
   confirmLabel: string;
+  /** Le bouton qui referme la feuille sans rien faire ; « Annuler » par défaut. */
+  cancelLabel?: string;
   /** Rouge pour une action qu'on ne peut pas reprendre d'un geste (la déconnexion). */
   danger?: boolean;
   pending?: boolean;
@@ -21,7 +23,7 @@ export interface ConfirmSheetProps {
 }
 
 /** Feuille de confirmation : un titre, une phrase qui dit ce qui reste et ce qui part, deux boutons. */
-export function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, danger, pending, pendingLabel, error, onConfirm, opener, focusOnClose }: ConfirmSheetProps) {
+export function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, cancelLabel = 'Annuler', danger, pending, pendingLabel, error, onConfirm, opener, focusOnClose }: ConfirmSheetProps) {
   const returnFocus = (event: Event) => {
     const target = focusOnClose?.() ?? (opener ? document.querySelector<HTMLElement>(`[data-profile-action="${opener}"]`) : null);
     if (!target) return;
@@ -50,7 +52,7 @@ export function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, da
           disabled={pending}
           className="mt-2 flex h-12 w-full items-center justify-center rounded-full text-k16 font-semibold text-ink-2 disabled:opacity-60"
         >
-          Annuler
+          {cancelLabel}
         </Pressable>
       </div>
     </KitchenSheet>

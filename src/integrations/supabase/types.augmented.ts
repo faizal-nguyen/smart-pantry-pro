@@ -346,7 +346,14 @@ type LooseTable<Row,RequiredKeys extends keyof Row = never> = {
 // ---- Augmented Database type ----------------------------------------
 
 export type Database = Omit<BaseDatabase, 'public'> & {
-  public: Omit<BaseDatabase['public'], 'Tables'> & {
+  public: Omit<BaseDatabase['public'], 'Tables' | 'Functions'> & {
+    // Refonte (20261211120000): a recipe and its ingredients saved together, under the caller's rights.
+    Functions: {
+      update_recipe_with_ingredients: {
+        Args: { p_recipe_id: string; p_expected_updated_at: string; p_recipe: Json; p_ingredients: Json };
+        Returns: Json;
+      };
+    };
     Tables: Omit<BaseDatabase['public']['Tables'],'inventory' | 'shopping_list'> & {
       inventory: WithLotMetadata;
       shopping_list: ShoppingListTable;

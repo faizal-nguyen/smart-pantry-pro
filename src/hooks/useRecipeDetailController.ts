@@ -158,7 +158,8 @@ export function useRecipeDetailController(id: string | undefined) {
   const minutes = recipe ? recipeDurationMinutes(recipe) : null;
   const quantityScale = recipe?.servings && servings ? servings / recipe.servings : null;
   const goToRecipes = () => navigate('/kitchen/recipes');
-  const onEdit = () => { if (recipe) navigate('/kitchen/recipes/' + recipe.id + '/edit?source=' + recipe.source); };
+  // `from: 'recipe'` : l'éditeur revient ici en arrière (même adresse, mêmes portions) au lieu d'empiler la fiche.
+  const onEdit = () => { if (recipe) navigate('/kitchen/recipes/' + recipe.id + '/edit?source=' + recipe.source, { state: { from: 'recipe' } }); };
 
   return {
     routeId: id, parsed, details, recipe, ingredients, instructions, reference,

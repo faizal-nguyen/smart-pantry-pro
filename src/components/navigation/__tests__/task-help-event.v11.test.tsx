@@ -38,11 +38,15 @@ describe('l’aide ouverte depuis un écran sans barre', () => {
     expect(screen.getByRole('button', { name: 'Aide' })).toHaveFocus();
   });
 
-  test('seul le mode cuisine prend tout l’écran', () => {
+  test('seuls le mode cuisine et l’édition d’une recette prennent tout l’écran', () => {
     expect(isImmersiveRoute('/kitchen/cooking/40000000-0000-4000-8000-000000000001')).toBe(true);
     expect(isImmersiveRoute('/kitchen/cooking/abc/')).toBe(true);
     expect(isImmersiveRoute('/kitchen/cooking')).toBe(false);
     expect(isImmersiveRoute('/kitchen/recipes/abc')).toBe(false);
     expect(isImmersiveRoute('/kitchen/cooking/abc/autre')).toBe(false);
+    expect(isImmersiveRoute('/kitchen/recipes/abc/edit')).toBe(true);
+    expect(isImmersiveRoute('/kitchen/recipes/abc/edit/')).toBe(true);
+    expect(isImmersiveRoute('/kitchen/recipes/abc/editer')).toBe(false);
+    expect(isImmersiveRoute('/kitchen/recipes/edit')).toBe(false);
   });
 });

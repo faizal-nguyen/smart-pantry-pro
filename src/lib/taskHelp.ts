@@ -11,7 +11,10 @@ export function openTaskHelp(opener: HTMLElement | null): void {
   window.dispatchEvent(new CustomEvent<OpenTaskHelpDetail>(OPEN_TASK_HELP_EVENT, { detail: { opener } }));
 }
 
-/** The screens of the new interface shown without the top bar and the tab bar. */
+/**
+ * The screens of the new interface shown without the top bar and the tab bar: the cooking mode, and the
+ * recipe editor (a form with its own « Annuler » and « Enregistrer », as an edit screen on iOS).
+ */
 export function isImmersiveRoute(pathname: string): boolean {
-  return /^\/kitchen\/cooking\/[^/]+\/?$/.test(pathname);
+  return /^\/kitchen\/cooking\/[^/]+\/?$/.test(pathname) || /^\/kitchen\/recipes\/[^/]+\/edit\/?$/.test(pathname);
 }
