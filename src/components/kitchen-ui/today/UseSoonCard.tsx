@@ -54,7 +54,7 @@ export function UseSoonCard({ inventory, loading, failed, now, estimate, onRetry
           <p className="text-k17 font-semibold text-ink">Ton stock est vide</p>
           <p className="text-k15 text-ink-3">Ajoute ce que tu as pour voir quoi utiliser en premier.</p>
         </div>
-        <Pressable onClick={onAddStock} className="flex h-11 items-center rounded-full bg-ink px-4 text-k15 font-semibold text-white">Ajouter des produits</Pressable>
+        <Pressable onClick={onAddStock} className="flex h-11 items-center rounded-full bg-ink px-4 text-k15 font-semibold text-page">Ajouter des produits</Pressable>
       </div>
     );
   } else {
@@ -94,7 +94,7 @@ export function UseSoonCard({ inventory, loading, failed, now, estimate, onRetry
   return (
     <section aria-labelledby="today-save" className="mt-9">
       <SectionHeader id="today-save" title="À sauver cette semaine" action={{ label: urgent.length > TILES ? 'Tout voir' : 'Stock', to: STOCK }} />
-      <div className="mx-4 rounded-[28px] bg-white p-5 shadow-card">{body}</div>
+      <div className="mx-4 rounded-[28px] bg-elevated p-5 shadow-card">{body}</div>
     </section>
   );
 }

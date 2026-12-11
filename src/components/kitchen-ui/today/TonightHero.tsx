@@ -33,7 +33,7 @@ export interface TonightHeroProps {
  */
 export function TonightHero({ badge, origin, name, imageUrl, href, meta, coverage, status, action, onOtherIdeas }: TonightHeroProps) {
   return (
-    <article className="relative isolate flex min-h-[452px] flex-col justify-end overflow-hidden rounded-[34px] bg-[#e9e2d6] shadow-hero transition-transform duration-200 ease-out has-[h2_a:active]:scale-[0.985] motion-reduce:transition-none">
+    <article className="relative isolate flex min-h-[452px] flex-col justify-end overflow-hidden rounded-[34px] bg-[#e9e2d6] dark:bg-[#2a2520] shadow-hero transition-transform duration-200 ease-out has-[h2_a:active]:scale-[0.985] motion-reduce:transition-none">
       <DishPhoto imageUrl={imageUrl} priority fallbackSize={120} className="-z-10" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/20 to-black/10" aria-hidden="true" />
       {badge}

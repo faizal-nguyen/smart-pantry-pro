@@ -21,7 +21,7 @@ export function CookingFeedback({ owner, recipe }: { owner: string; recipe: Cook
           const Icon = ICONS[value];
           return (
             <Pressable key={value} disabled={f.disabled(value)} onClick={() => void f.record(value)}
-              className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-white px-1 text-center text-k14 font-semibold leading-tight text-ink shadow-card disabled:opacity-40">
+              className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[20px] bg-elevated px-1 text-center text-k14 font-semibold leading-tight text-ink shadow-card disabled:opacity-40">
               <Icon className="size-5" strokeWidth={2.2} aria-hidden="true" />{label}
             </Pressable>
           );
@@ -31,7 +31,7 @@ export function CookingFeedback({ owner, recipe }: { owner: string; recipe: Cook
         <p role="status" className="mt-3 flex flex-wrap items-center gap-2 text-k14 text-ink-2">
           Un retour reste à confirmer.
           {f.pendingHere
-            ? <Pressable disabled={f.busy} onClick={() => void f.record(f.pending!.feedback)} className="min-h-11 rounded-full bg-white px-4 font-semibold text-ink shadow-card">Vérifier le retour conservé</Pressable>
+            ? <Pressable disabled={f.busy} onClick={() => void f.record(f.pending!.feedback)} className="min-h-11 rounded-full bg-elevated px-4 font-semibold text-ink shadow-card">Vérifier le retour conservé</Pressable>
             : <Link to="/kitchen" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">Reprendre depuis Aujourd’hui</Link>}
         </p>
       )}

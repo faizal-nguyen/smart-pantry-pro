@@ -24,7 +24,7 @@ export function DishPhoto({ imageUrl, priority = false, fallbackSize = 64, class
 
 function DishImage({ url, priority, fallbackSize, className }: { url: string | null; priority: boolean; fallbackSize: number; className?: string }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
-  const frame = cn('absolute inset-0 overflow-hidden bg-gradient-to-br from-[#f4ece1] to-[#e6d9c7]', className);
+  const frame = cn('absolute inset-0 overflow-hidden bg-gradient-to-br from-[#f4ece1] to-[#e6d9c7] dark:from-[#2a2520] dark:to-[#1f1b17]', className);
   if (!url || state === 'error') {
     return <div className={cn(frame, 'grid place-items-center')} aria-hidden="true"><Emoji name="plate" size={fallbackSize} className="opacity-90" /></div>;
   }

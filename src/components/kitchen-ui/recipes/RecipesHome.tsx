@@ -131,9 +131,9 @@ function ServerRecipesHome({ pendingImports, onAdd, onImport, onDisabled }: Reci
           )}
         </div>
         <Pressable id={FILTERS_BUTTON_ID} onClick={() => setFiltering(true)} aria-label={filterCount > 0 ? `Filtres, ${filterCount} ${filterCount === 1 ? 'actif' : 'actifs'}` : 'Filtres'}
-          className={cn('relative grid size-12 shrink-0 place-items-center rounded-[14px]', filterCount > 0 ? 'bg-ink text-white' : 'bg-canvas text-ink')}>
+          className={cn('relative grid size-12 shrink-0 place-items-center rounded-[14px]', filterCount > 0 ? 'bg-ink text-page' : 'bg-canvas text-ink')}>
           <SlidersHorizontal className="size-5" strokeWidth={2.3} aria-hidden="true" />
-          {filterCount > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border-2 border-white bg-late text-[11px] font-bold tabular-nums text-white">{filterCount}</span>}
+          {filterCount > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border-2 border-page bg-late text-[11px] font-bold tabular-nums text-white">{filterCount}</span>}
         </Pressable>
       </div>
       {/* Gardé dans la page, vide et caché, pour que son texte soit annoncé quand il apparaît. */}
@@ -144,7 +144,7 @@ function ServerRecipesHome({ pendingImports, onAdd, onImport, onDisabled }: Reci
           const on = origin === option.value;
           return (
             <Pressable key={option.value} aria-pressed={on} onClick={() => update({ filter: option.value === 'all' ? null : option.value })}
-              className={cn('relative h-11 shrink-0 rounded-full px-4 text-k14 font-semibold transition-colors', on ? 'text-white' : 'bg-canvas text-ink-2')}>
+              className={cn('relative h-11 shrink-0 rounded-full px-4 text-k14 font-semibold transition-colors', on ? 'text-page' : 'bg-canvas text-ink-2')}>
               {on && <motion.span layoutId="recipes-origin" transition={spring} className="absolute inset-0 rounded-full bg-ink" />}
               <span className="relative">{option.label}</span>
             </Pressable>
@@ -196,7 +196,7 @@ function ServerRecipesHome({ pendingImports, onAdd, onImport, onDisabled }: Reci
               <span className="block text-k17 font-bold text-lilac-ink">Importe une recette</span>
               <span className="block text-k14 text-lilac-ink/80">Un lien, une capture, une photo de livre.</span>
             </span>
-            {pendingImports > 0 && <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-k12 font-bold tabular-nums text-white">{pendingImports}</span>}
+            {pendingImports > 0 && <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-k12 font-bold tabular-nums text-page">{pendingImports}</span>}
           </Pressable>
         </div>
       )}
@@ -209,9 +209,9 @@ function ServerRecipesHome({ pendingImports, onAdd, onImport, onDisabled }: Reci
 function AddButton({ pending, onAdd }: { pending: number; onAdd: () => void }) {
   return (
     <Pressable id={ADD_BUTTON_ID} onClick={onAdd} aria-label={pending > 0 ? `Ajouter une recette, ${pending} import${pending > 1 ? 's' : ''} à vérifier` : 'Ajouter une recette'}
-      className="relative grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white shadow-float">
+      className="relative grid size-11 shrink-0 place-items-center rounded-full bg-ink text-page shadow-float">
       <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
-      {pending > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-2 border-white bg-late" />}
+      {pending > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-2 border-page bg-late" />}
     </Pressable>
   );
 }

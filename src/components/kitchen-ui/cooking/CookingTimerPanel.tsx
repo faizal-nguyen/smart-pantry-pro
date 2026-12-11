@@ -64,10 +64,10 @@ export function CookingTimerPanel({ timers, step, stepText, canStart, now, sound
           <label className="flex min-w-0 flex-1 items-center gap-2 text-k15 font-semibold text-ink-2">
             <span className="shrink-0">{proposed.length ? 'Autre durée' : 'Durée'}</span>
             <input aria-label="Durée du minuteur en minutes" inputMode="decimal" value={controls.minutes} onChange={event => controls.setMinutes(event.target.value)}
-              className="h-11 w-16 min-w-0 rounded-[14px] bg-white text-center text-k17 font-bold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40" />
+              className="h-11 w-16 min-w-0 rounded-[14px] bg-elevated text-center text-k17 font-bold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40" />
             <span className="shrink-0">min</span>
           </label>
-          <Pressable onClick={controls.startTyped} aria-label="Démarrer le minuteur" className="h-11 shrink-0 rounded-full bg-ink px-4 text-k15 font-bold text-white">Démarrer</Pressable>
+          <Pressable onClick={controls.startTyped} aria-label="Démarrer le minuteur" className="h-11 shrink-0 rounded-full bg-ink px-4 text-k15 font-bold text-page">Démarrer</Pressable>
         </div>
       )}
       {timers.length > 0 && (
@@ -89,7 +89,7 @@ function StartCard({ duration, describedBy, onStart }: { duration: CookingDurati
   return (
     <Pressable onClick={onStart} aria-label={`Démarrer ${shortDuration(duration.minMinutes)}`} aria-describedby={describedBy}
       className="mt-3 flex h-[76px] w-full items-center gap-4 overflow-hidden rounded-[26px] bg-canvas px-4 text-left">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-white" aria-hidden="true">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-page" aria-hidden="true">
         <Play className="ml-0.5 size-5" fill="currentColor" />
       </span>
       <span className="min-w-0 flex-1" aria-hidden="true">
@@ -115,7 +115,7 @@ function TimerCard({ timer, now, onToggle, onRemove }: { timer: CookingTimer; no
           ? <span className="grid size-12 shrink-0 place-items-center" aria-hidden="true"><Emoji name="stopwatch" size={34} /></span>
           : (
             <Pressable onClick={onToggle} aria-label={paused ? 'Reprendre' : 'Pause'} scale={0.9}
-              className={cn('grid size-12 shrink-0 place-items-center rounded-full', paused ? 'bg-ink text-white' : 'bg-white text-ink shadow-card')}>
+              className={cn('grid size-12 shrink-0 place-items-center rounded-full', paused ? 'bg-ink text-page' : 'bg-elevated text-ink shadow-card')}>
               {paused ? <Play className="ml-0.5 size-5" fill="currentColor" aria-hidden="true" /> : <Pause className="size-5" fill="currentColor" aria-hidden="true" />}
             </Pressable>
           )}
@@ -150,7 +150,7 @@ export function TimerAlarmBanner({ due, onAcknowledge }: { due: readonly Cooking
           {due.length > ALARM_BANNER_LINES && <li>et {due.length - ALARM_BANNER_LINES} autres</li>}
         </ul>
       </div>
-      <Pressable onClick={onAcknowledge} className="h-12 shrink-0 rounded-full bg-ink px-5 text-k16 font-bold text-white">J’ai vu</Pressable>
+      <Pressable onClick={onAcknowledge} className="h-12 shrink-0 rounded-full bg-ink px-5 text-k16 font-bold text-page">J’ai vu</Pressable>
     </div>
   );
 }

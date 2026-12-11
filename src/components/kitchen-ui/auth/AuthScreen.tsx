@@ -142,7 +142,7 @@ export function AuthScreen() {
                       selected ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}>
                     {selected && (
                       <motion.span layoutId={`${ids}-thumb`} transition={spring} aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />
+                        className="absolute inset-0 rounded-full bg-thumb shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />
                     )}
                     <span className="relative">{option.label}</span>
                   </button>

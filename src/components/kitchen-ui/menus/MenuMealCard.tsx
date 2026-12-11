@@ -111,7 +111,7 @@ export function MenuMealCard({ entry, actions, photoUrl, drag, holding = false, 
       } : undefined}
       onDragEnd={drag ? () => drag.onEnd() : undefined}
       className={cn(
-        'relative flex items-center bg-white shadow-card ring-1 ring-line transition-opacity motion-reduce:transition-none',
+        'relative flex items-center bg-elevated shadow-card ring-1 ring-line transition-opacity motion-reduce:transition-none',
         compact ? 'gap-2.5 rounded-[20px] p-1.5 pr-0.5' : 'gap-3 rounded-[24px] p-2 pr-1',
         drag?.enabled && 'cursor-grab active:cursor-grabbing',
         busy && 'opacity-60', drag?.dragging && 'opacity-45', holding && !drag?.dragging && 'pointer-events-none',

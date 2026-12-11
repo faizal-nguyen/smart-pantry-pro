@@ -9,8 +9,8 @@ const THEME_EVENT = 'smart-pantry-theme-change';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 /** The browser bar takes each theme's page background (`--background`, index.css); public/theme-boot.js repeats them. */
 export const THEME_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#f9f5ef', dark: '#0b0905' };
-/** Fond de la nouvelle interface (refonte 2026-12-08), aussi repris par public/theme-boot.js. */
-export const UI_V2_BAR_COLOR = '#ffffff';
+/** Fond de la nouvelle interface (refonte 2026-12-08, sombre 2026-12-11), aussi repris par public/theme-boot.js. */
+export const UI_V2_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#ffffff', dark: '#000000' };
 let fallbackPreference: ThemePreference | undefined;
 
 function readPreference(): ThemePreference {
@@ -26,8 +26,6 @@ function darkMedia(): MediaQueryList | null {
   return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
 }
 function readTheme(): Theme {
-  // Refonte 2026-12-08 : la nouvelle interface n'existe qu'en clair jusqu'à son thème sombre (phase 4).
-  if (readUiVersion() === 'v2') return 'light';
   const preference = readPreference();
   if (preference !== 'system') return preference;
   return darkMedia()?.matches ? 'dark' : 'light';
@@ -68,12 +66,10 @@ export const useTheme = () => {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
-    const barColor = isUiV2 ? UI_V2_BAR_COLOR : THEME_BAR_COLORS[theme];
+    const barColor = (isUiV2 ? UI_V2_BAR_COLORS : THEME_BAR_COLORS)[theme];
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barColor);
   }, [theme, isUiV2]);
   const toggleTheme = useCallback(() => {
-    // La nouvelle interface n'a pas encore de sombre : basculer enregistrerait un choix sans effet visible.
-    if (readUiVersion() === 'v2') return;
     setSharedPreference(readTheme() === 'dark' ? 'light' : 'dark');
   }, []);
   return { theme, preference, setTheme: setSharedPreference, toggleTheme };

@@ -46,7 +46,7 @@ export function RecipeTile({ reference, name, imageUrl, minutes, detail, warning
           shelf ? 'aspect-square rounded-[22px]' : 'aspect-[4/5] rounded-[24px]')}>
           <DishPhoto imageUrl={imageUrl} priority={priority} fallbackSize={shelf ? 56 : 64} className="absolute inset-0" />
           {minutes != null && minutes > 0 && (
-            <span className="absolute bottom-2.5 left-2.5 flex h-7 items-center gap-1 rounded-full bg-white/90 px-2.5 text-k12 font-semibold tabular-nums text-ink backdrop-blur">
+            <span className="absolute bottom-2.5 left-2.5 flex h-7 items-center gap-1 rounded-full bg-elevated/90 px-2.5 text-k12 font-semibold tabular-nums text-ink backdrop-blur">
               <Emoji name="stopwatch" size={14} /> {minutes} min
             </span>
           )}

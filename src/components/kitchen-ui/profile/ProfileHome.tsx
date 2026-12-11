@@ -35,9 +35,9 @@ export function ProfileHome({ user, sectionUrl }: ProfileHomeProps) {
       <Link
         to={sectionUrl('account')}
         data-profile-row="account"
-        className="mx-4 flex items-center gap-4 rounded-[28px] bg-gradient-to-br from-[#fff1e8] via-[#ffe9f0] to-[#efeaff] p-5 outline-none transition-transform active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ink"
+        className="mx-4 flex items-center gap-4 rounded-[28px] bg-gradient-to-br from-[#fff1e8] via-[#ffe9f0] to-[#efeaff] dark:from-[#3b1d0b] dark:via-[#3e1820] dark:to-[#291e45] p-5 outline-none transition-transform active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ink"
       >
-        <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f2733b] to-[#d9481f] text-k26 font-extrabold text-white shadow-card ring-4 ring-white">
+        <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f2733b] to-[#d9481f] text-k26 font-extrabold text-white shadow-card ring-4 ring-elevated">
           {profileInitial(user)}
         </span>
         <span className="min-w-0 flex-1">

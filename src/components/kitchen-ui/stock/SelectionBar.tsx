@@ -31,7 +31,7 @@ export function SelectionBar({ open, count, disabled, onAction }: SelectionBarPr
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 24, opacity: 0 }}
           transition={spring}
-          className="fixed inset-x-3 z-50 mx-auto flex max-w-[560px] items-center gap-1 rounded-[26px] bg-ink p-1.5 text-white shadow-float"
+          className="fixed inset-x-3 z-50 mx-auto flex max-w-[560px] items-center gap-1 rounded-[26px] bg-ink p-1.5 text-page shadow-float"
           style={{ bottom: 'calc(var(--mobile-nav-total-height, 0px) + max(14px, env(safe-area-inset-bottom)))' }}
         >
           <p className="min-w-0 flex-1 truncate pl-3 text-k15 font-semibold tabular-nums" aria-live="polite">
@@ -39,7 +39,7 @@ export function SelectionBar({ open, count, disabled, onAction }: SelectionBarPr
           </p>
           {ACTIONS.map(({ action, label, icon: Icon }) => (
             <button key={action} type="button" disabled={disabled || count === 0} onClick={() => onAction(action)}
-              className="flex min-h-12 min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-[20px] px-2 text-k12 font-semibold outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-35">
+              className="flex min-h-12 min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-[20px] px-2 text-k12 font-semibold outline-none transition-colors hover:bg-page/10 focus-visible:ring-2 focus-visible:ring-page disabled:opacity-35">
               <Icon className="size-[18px]" strokeWidth={2.3} aria-hidden="true" />
               {label}
             </button>

@@ -86,12 +86,8 @@ export default function AppearanceSection() {
             </div>
             <Switch id="ui-v2-switch" aria-describedby="ui-v2-switch-hint" checked={isUiV2} onCheckedChange={chooseInterface} className="relative mt-0.5 !min-h-0 after:absolute after:-inset-3 after:content-['']" />
           </div>
-          <SegmentedControl<ThemePreference> legend="Thème" options={THEME_OPTIONS} value={preference} onValueChange={choose} disabled={isUiV2} />
-          <p className="mt-2 text-sm text-muted-foreground">
-            {isUiV2
-              ? 'La nouvelle interface existe pour l’instant en clair : ton choix de thème reviendra avec son thème sombre.'
-              : '« Système » suit le réglage clair ou sombre de ton appareil.'}
-          </p>
+          <SegmentedControl<ThemePreference> legend="Thème" options={THEME_OPTIONS} value={preference} onValueChange={choose} />
+          <p className="mt-2 text-sm text-muted-foreground">« Système » suit le réglage clair ou sombre de ton appareil.</p>
         </CardContent>
       </Card>
 

@@ -66,7 +66,7 @@ export function TextAreaField({ id, label, value, onChange, error, ...rest }: Te
 
 /** Les portions : moins, le nombre, plus ; de 1 à 100. */
 export function ServingsStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const button = 'grid size-11 cursor-pointer place-items-center rounded-full bg-white text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-default disabled:opacity-40';
+  const button = 'grid size-11 cursor-pointer place-items-center rounded-full bg-elevated text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-default disabled:opacity-40';
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-canvas py-1.5 pl-4 pr-1.5">
       <span id="servings-label" className="text-k17 font-semibold text-ink">Portions</span>
@@ -101,7 +101,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
             <button key={String(option.value)} type="button" aria-pressed={selected} onClick={() => onChange(option.value)}
               className={cn('relative min-h-11 cursor-pointer rounded-full px-2 text-k15 font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink/40',
                 selected ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}>
-              {selected && <motion.span layoutId={thumb} transition={spring} aria-hidden="true" className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />}
+              {selected && <motion.span layoutId={thumb} transition={spring} aria-hidden="true" className="absolute inset-0 rounded-full bg-thumb shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />}
               <span className="relative">{option.label}</span>
             </button>
           );

@@ -81,7 +81,7 @@ export function LotSheet(props: LotSheetProps) {
           {props.failed && props.onRetry && (
             <div role="alert" className="mt-3 flex items-center justify-between gap-3 rounded-[18px] bg-rose px-4 py-2.5 text-k14 font-semibold text-rose-ink">
               La dernière quantité n’a pas été confirmée.
-              <button type="button" onClick={props.onRetry} className="min-h-11 shrink-0 rounded-full bg-white px-4 text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink">Renvoyer</button>
+              <button type="button" onClick={props.onRetry} className="min-h-11 shrink-0 rounded-full bg-elevated px-4 text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink">Renvoyer</button>
             </div>
           )}
 
@@ -96,7 +96,7 @@ export function LotSheet(props: LotSheetProps) {
               <Pressable
                 disabled={disabled || props.failed || !steps.some(step => step === 'minus' || step === 'half')}
                 onClick={() => props.onStep(steps.includes('minus') ? 'minus' : 'half')}
-                className="h-14 rounded-full bg-ink text-k16 font-semibold text-white disabled:opacity-40"
+                className="h-14 rounded-full bg-ink text-k16 font-semibold text-page disabled:opacity-40"
               >
                 J’en ai utilisé
               </Pressable>
@@ -105,7 +105,7 @@ export function LotSheet(props: LotSheetProps) {
               </Pressable>
             </div>
           ) : (
-            <Pressable disabled={disabled} onClick={props.onShopping} className="mt-6 h-14 w-full rounded-full bg-ink text-k16 font-semibold text-white">
+            <Pressable disabled={disabled} onClick={props.onShopping} className="mt-6 h-14 w-full rounded-full bg-ink text-k16 font-semibold text-page">
               Ajouter aux courses
             </Pressable>
           )}
@@ -125,7 +125,7 @@ export function LotSheet(props: LotSheetProps) {
 function QuantityCard({ quantity, unit, steps, disabled, onStep, onCorrect }:
   { quantity: number; unit: string; steps: StockStep[]; disabled?: boolean; onStep: (step: StockStep) => void; onCorrect: () => void }) {
   const pieces = steps.includes('minus');
-  const side = 'grid size-14 place-items-center rounded-[20px] bg-white shadow-card disabled:opacity-40';
+  const side = 'grid size-14 place-items-center rounded-[20px] bg-elevated shadow-card disabled:opacity-40';
   return (
     <div className="mt-6 flex items-center justify-between rounded-[26px] bg-canvas p-2">
       {pieces
@@ -176,7 +176,7 @@ function DateRow({ lot, hintText, now, disabled, onSetDate }: LotSheetProps) {
         className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-k15 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
       >
         <span className="text-ink-3">{label}</span>
-        <span className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold transition-colors', open ? 'bg-ink text-white' : 'bg-canvas text-ink')}>
+        <span className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold transition-colors', open ? 'bg-ink text-page' : 'bg-canvas text-ink')}>
           <CalendarDays className="size-4 opacity-70" strokeWidth={2.4} aria-hidden="true" />
           {shown}
         </span>
@@ -191,7 +191,7 @@ function DateRow({ lot, hintText, now, disabled, onSetDate }: LotSheetProps) {
                   const day = dayInDays(now, days);
                   return (
                     <Pressable key={days} scale={0.94} aria-pressed={written === day} disabled={disabled} onClick={() => onSetDate(day)}
-                      className={cn('h-11 shrink-0 rounded-full px-4 text-k14 font-semibold transition-colors', written === day ? 'bg-ink text-white' : 'bg-canvas text-ink-2')}>
+                      className={cn('h-11 shrink-0 rounded-full px-4 text-k14 font-semibold transition-colors', written === day ? 'bg-ink text-page' : 'bg-canvas text-ink-2')}>
                       {text}
                     </Pressable>
                   );

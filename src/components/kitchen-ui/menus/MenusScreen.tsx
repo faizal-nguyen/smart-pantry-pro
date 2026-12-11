@@ -105,7 +105,7 @@ export default function MenusScreen() {
           <div role="alert" className="mx-4 mt-4 flex flex-col items-center gap-3 rounded-[26px] bg-canvas px-6 py-10 text-center">
             <Emoji name="plate" size={56} />
             <p className="text-k16 font-semibold text-ink">Impossible de charger le menu pour cette semaine.</p>
-            <Pressable onClick={() => void menu.refetch()} className="min-h-11 rounded-full bg-ink px-5 text-k15 font-semibold text-white">Réessayer</Pressable>
+            <Pressable onClick={() => void menu.refetch()} className="min-h-11 rounded-full bg-ink px-5 text-k15 font-semibold text-page">Réessayer</Pressable>
           </div>
         ) : (
           <>
@@ -203,7 +203,7 @@ function WeekTools({ weekStart, hasMeals, busy, onAsk, onCopy, onCalendar, note,
   return (
     <section aria-labelledby="menu-week-tools" className="mt-8 px-4 lg:max-w-[592px]">
       <h2 id="menu-week-tools" className="px-1 pb-3 text-k22 !font-bold leading-tight !tracking-[-0.02em] text-ink">Ta semaine</h2>
-      <ul className="divide-y divide-line overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line">
+      <ul className="divide-y divide-line overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line">
         <li>
           <Link to={`/shopping/week?week=${weekStart}`} className={row}>
             <Emoji name="cart" size={26} /> Courses du menu {chevron}

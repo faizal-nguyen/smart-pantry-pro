@@ -65,7 +65,7 @@ interface LineEditorProps {
 function LineEditor({ row, ingredient, review, lots, onSave, onCancel }: LineEditorProps) {
   const radios = useId();
   const e = useUsedLineEditor({ row, ingredient, review, lots, onSave });
-  const side = 'grid size-11 shrink-0 place-items-center rounded-full bg-white text-ink shadow-card disabled:opacity-40';
+  const side = 'grid size-11 shrink-0 place-items-center rounded-full bg-elevated text-ink shadow-card disabled:opacity-40';
   return (
     <>
       <fieldset className={fieldset}>
@@ -82,10 +82,10 @@ function LineEditor({ row, ingredient, review, lots, onSave, onCancel }: LineEdi
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
             <input inputMode="decimal" aria-label={`Quantité utilisée de ${row.name}`} value={e.text} aria-invalid={e.quantity == null || e.over ? true : undefined}
               onChange={event => e.setText(event.target.value)}
-              className="h-12 w-24 min-w-0 rounded-[14px] bg-white text-center text-k20 font-bold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40 aria-[invalid]:ring-2 aria-[invalid]:ring-rose-ink/50" />
+              className="h-12 w-24 min-w-0 rounded-[14px] bg-elevated text-center text-k20 font-bold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40 aria-[invalid]:ring-2 aria-[invalid]:ring-rose-ink/50" />
             {e.units.length > 1
               ? <select aria-label="Unité" value={e.unit} onChange={event => e.changeUnit(event.target.value)}
-                className="h-12 rounded-[14px] bg-white px-2 text-k16 font-semibold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
+                className="h-12 rounded-[14px] bg-elevated px-2 text-k16 font-semibold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
                 {e.units.map(option => <option key={option} value={option}>{option}</option>)}
               </select>
               : <span className="text-k16 font-semibold text-ink-2">{e.unit}</span>}
@@ -122,7 +122,7 @@ function LineEditor({ row, ingredient, review, lots, onSave, onCancel }: LineEdi
         )}
       </fieldset>
       <div className="mt-6 grid gap-2">
-        <Pressable onClick={e.save} disabled={!e.ready} className="h-14 rounded-full bg-ink text-k16 font-bold text-white disabled:opacity-40">Valider</Pressable>
+        <Pressable onClick={e.save} disabled={!e.ready} className="h-14 rounded-full bg-ink text-k16 font-bold text-page disabled:opacity-40">Valider</Pressable>
         <Pressable onClick={onCancel} className="h-12 rounded-full bg-canvas text-k16 font-semibold text-ink">Annuler</Pressable>
       </div>
     </>

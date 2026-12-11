@@ -54,7 +54,7 @@ export function AddRecipeSheet({ open, onOpenChange, onCloseAutoFocus, slot, ini
             <Emoji name="plate" size={56} />
             <p className="text-k15 text-ink-3">Aucune recette ne correspond à ta recherche.</p>
             <Link to="/kitchen/recipes?tab=import" onClick={() => onOpenChange(false)}
-              className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-k15 font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
+              className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-k15 font-semibold text-page outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
               Importer une recette
             </Link>
           </div>

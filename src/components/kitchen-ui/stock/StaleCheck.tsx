@@ -57,7 +57,7 @@ export function StaleCheck({ items, now, disabled, onKeep, onCheck }: StaleCheck
           <p className="mt-0.5 text-k13 text-sky-ink">Pas revus depuis un moment. Il en reste ? Sinon, touche le produit.</p>
         </div>
         {error && <p role="alert" className="px-3.5 pb-2 text-k13 font-semibold text-rose-ink">{error}</p>}
-        <ul className="overflow-hidden rounded-[22px] bg-white">
+        <ul className="overflow-hidden rounded-[22px] bg-elevated">
           <AnimatePresence initial={false}>
             {(expanded ? due : due.slice(0, SHOWN)).map(({ item, days }) => {
               const name = item.product?.name ?? 'Produit';
@@ -76,7 +76,7 @@ export function StaleCheck({ items, now, disabled, onKeep, onCheck }: StaleCheck
                     </span>
                   </button>
                   <Pressable scale={0.94} aria-label={`Il en reste : ${name}`} disabled={disabled || busy !== null} onClick={() => { void keep(item); }}
-                    className="h-11 shrink-0 rounded-full bg-ink px-4 text-k14 font-semibold text-white disabled:opacity-40">
+                    className="h-11 shrink-0 rounded-full bg-ink px-4 text-k14 font-semibold text-page disabled:opacity-40">
                     Il en reste
                   </Pressable>
                 </motion.li>

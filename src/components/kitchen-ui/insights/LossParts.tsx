@@ -24,7 +24,7 @@ export const PeriodSwitch = forwardRef<HTMLDivElement, PeriodSwitchProps>(functi
               selected ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}>
             {selected && (
               <motion.span layoutId={thumb} transition={spring} aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />
+                className="absolute inset-0 rounded-full bg-thumb shadow-[0_1px_3px_rgba(16,16,20,0.12)]" />
             )}
             <span className="relative">{option.label}</span>
           </button>
@@ -62,7 +62,7 @@ export function LossTotal({ period, summary }: { period: WastePeriod; summary: W
 function Bars({ id, title, bars }: { id: string; title: string; bars: Bar[] }) {
   const max = Math.max(1, ...bars.map(bar => bar.count));
   return (
-    <section aria-labelledby={id} className="rounded-[26px] bg-white p-4 shadow-card ring-1 ring-line">
+    <section aria-labelledby={id} className="rounded-[26px] bg-elevated p-4 shadow-card ring-1 ring-line">
       <h3 id={id} className="text-k15 font-bold text-ink">{title}</h3>
       <ul className="mt-2.5 space-y-2.5">
         {bars.map(bar => (

@@ -41,7 +41,7 @@ export function QueueToggle({ recipe, queuedAs, name }: { recipe: RecipeRef; que
   return (
     <Pressable onClick={() => void toggle()} disabled={busy || life.isLoading || life.isError} aria-pressed={queued}
       aria-label={`${queued ? 'Retirer de' : 'Ajouter à'} À cuisiner bientôt : ${name}`} scale={0.9}
-      className={cn('grid size-11 place-items-center rounded-full shadow-card backdrop-blur disabled:opacity-60', queued ? 'bg-ink text-white' : 'bg-white/90 text-ink')}>
+      className={cn('grid size-11 place-items-center rounded-full shadow-card backdrop-blur disabled:opacity-60', queued ? 'bg-ink text-page' : 'bg-elevated/90 text-ink')}>
       <Bookmark className={cn('size-5', queued && 'fill-current')} strokeWidth={2.3} aria-hidden="true" />
     </Pressable>
   );

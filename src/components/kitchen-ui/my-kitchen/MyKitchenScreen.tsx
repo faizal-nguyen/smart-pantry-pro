@@ -80,7 +80,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
   if (kitchen.loading) return <p role="status" className="px-5 text-k15 text-ink-2">Lecture de ta cuisine…</p>;
   if (kitchen.loadError) {
     return (
-      <div role="alert" className="mx-4 rounded-[24px] bg-white p-4 shadow-card ring-1 ring-line">
+      <div role="alert" className="mx-4 rounded-[24px] bg-elevated p-4 shadow-card ring-1 ring-line">
         <p className="text-k15 text-ink">Ton profil ne peut pas être lu pour l’instant. Ton matériel n’est pas modifié.</p>
         <Pressable onClick={kitchen.reload} className="mt-3 h-11 w-full rounded-full bg-canvas text-k15 font-semibold text-ink">Relire mon profil</Pressable>
       </div>
@@ -88,9 +88,9 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
   }
   if (kitchen.legacy) {
     return (
-      <div className="mx-4 rounded-[24px] bg-white p-4 shadow-card ring-1 ring-line">
+      <div className="mx-4 rounded-[24px] bg-elevated p-4 shadow-card ring-1 ring-line">
         <p className="text-k15 text-ink">Tes anciennes préférences doivent d’abord être vérifiées dans ton profil alimentaire. Ta cuisine sera modifiable ensuite.</p>
-        <Link to={cookingUrl} className="mt-3 flex h-11 items-center justify-center rounded-full bg-ink text-k15 font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
+        <Link to={cookingUrl} className="mt-3 flex h-11 items-center justify-center rounded-full bg-ink text-k15 font-semibold text-page outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
           Ouvrir mon profil alimentaire
         </Link>
       </div>
@@ -100,7 +100,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
   return (
     <div className="pb-32">
       <p aria-live="polite" className="sr-only">{note}</p>
-      <div className="mx-4 rounded-[26px] bg-gradient-to-br from-[#eef6ff] via-[#f3efff] to-[#fff0f4] p-5">
+      <div className="mx-4 rounded-[26px] bg-gradient-to-br from-[#eef6ff] via-[#f3efff] to-[#fff0f4] dark:from-[#102743] dark:via-[#291e45] dark:to-[#3e1820] p-5">
         <p ref={summary} tabIndex={-1} className="text-k17 font-bold leading-snug tracking-[-0.01em] text-ink outline-none">
           {kitchen.declared || kitchen.dirty ? (count ? `${deviceLabel(count)} dans ta cuisine` : 'Les bases seulement') : 'Ta cuisine n’est pas encore renseignée'}
         </p>
@@ -113,15 +113,15 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
         <div role="status" className="mx-4 mt-4 rounded-[20px] bg-amber px-4 py-3">
           <p className="text-k15 font-medium text-ink">Ton matériel a changé ailleurs depuis ta sélection en cours.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Pressable onClick={() => { kitchen.keepSelection(); setNote('Ta sélection est gardée.'); }} className="h-11 flex-1 rounded-full bg-ink px-4 text-k15 font-semibold text-white">Garder ma sélection</Pressable>
-            <Pressable onClick={() => { kitchen.discard(); setNote('Ton matériel enregistré est affiché.'); }} className="h-11 flex-1 rounded-full bg-white px-4 text-k15 font-semibold text-ink">Repartir du profil</Pressable>
+            <Pressable onClick={() => { kitchen.keepSelection(); setNote('Ta sélection est gardée.'); }} className="h-11 flex-1 rounded-full bg-ink px-4 text-k15 font-semibold text-page">Garder ma sélection</Pressable>
+            <Pressable onClick={() => { kitchen.discard(); setNote('Ton matériel enregistré est affiché.'); }} className="h-11 flex-1 rounded-full bg-elevated px-4 text-k15 font-semibold text-ink">Repartir du profil</Pressable>
           </div>
         </div>
       )}
       {kitchen.pending && !kitchen.resumable && (
         <div role="status" className="mx-4 mt-4 rounded-[20px] bg-amber px-4 py-3">
           <p className="text-k15 font-medium text-ink">Une modification de ton profil alimentaire attend sa confirmation. Reprends-la dans ton profil alimentaire.</p>
-          <Link to={cookingUrl} className="mt-2 flex h-11 items-center justify-center rounded-full bg-ink text-k15 font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
+          <Link to={cookingUrl} className="mt-2 flex h-11 items-center justify-center rounded-full bg-ink text-k15 font-semibold text-page outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
             Ouvrir mon profil alimentaire
           </Link>
         </div>
@@ -132,7 +132,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
           <Pressable
             onClick={() => void kitchen.resumePending().then(result => { if (result === 'saved') toast.success('Ton profil est enregistré.'); })}
             aria-disabled={kitchen.busy || undefined}
-            className="mt-2 h-11 w-full rounded-full bg-ink text-k15 font-semibold text-white aria-disabled:opacity-60"
+            className="mt-2 h-11 w-full rounded-full bg-ink text-k15 font-semibold text-page aria-disabled:opacity-60"
           >
             {kitchen.busy ? 'Envoi…' : 'Reprendre l’envoi'}
           </Pressable>
@@ -147,7 +147,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
       {kitchen.unreadableDraft && (
         <div role="alert" className="mx-4 mt-4 rounded-[20px] bg-rose px-4 py-3">
           <p className="text-k15 font-medium text-rose-ink">{UNREADABLE_DRAFT}</p>
-          <Pressable onClick={kitchen.discard} className="mt-2 h-11 w-full rounded-full bg-white text-k15 font-semibold text-ink">Repartir du profil enregistré</Pressable>
+          <Pressable onClick={kitchen.discard} className="mt-2 h-11 w-full rounded-full bg-elevated text-k15 font-semibold text-ink">Repartir du profil enregistré</Pressable>
         </div>
       )}
 
@@ -199,10 +199,10 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
                 initial={{ scale: 0.7, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.7, opacity: 0 }}
-                className="flex h-11 max-w-full items-center gap-1 rounded-full bg-ink pl-4 pr-1 text-k14 font-semibold text-white"
+                className="flex h-11 max-w-full items-center gap-1 rounded-full bg-ink pl-4 pr-1 text-k14 font-semibold text-page"
               >
                 <span className="min-w-0 truncate">{item}</span>
-                <Pressable aria-label={`Retirer ${item}`} onClick={() => remove(item)} scale={0.85} className="grid size-9 shrink-0 place-items-center rounded-full focus-visible:ring-white/70">
+                <Pressable aria-label={`Retirer ${item}`} onClick={() => remove(item)} scale={0.85} className="grid size-9 shrink-0 place-items-center rounded-full focus-visible:ring-page/70">
                   <X className="size-4" strokeWidth={2.6} aria-hidden="true" />
                 </Pressable>
               </motion.li>
@@ -228,7 +228,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
               maxLength={80}
               className="h-12 min-w-[12rem] flex-1 rounded-[14px] bg-canvas px-4 text-[16px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
             />
-            <Pressable type="submit" className="h-12 rounded-full bg-ink px-5 text-k15 font-semibold text-white">Ajouter</Pressable>
+            <Pressable type="submit" className="h-12 rounded-full bg-ink px-5 text-k15 font-semibold text-page">Ajouter</Pressable>
             <Pressable onClick={closeAdd} className="h-12 rounded-full px-3 text-k15 font-semibold text-ink-2">Annuler</Pressable>
           </form>
         )}
@@ -246,7 +246,7 @@ export function MyKitchenScreen({ cookingUrl }: { cookingUrl: string }) {
               onClick={() => { if (!kitchen.busy) onSave(); }}
               aria-disabled={kitchen.busy || undefined}
               data-profile-action="save-kitchen"
-              className="h-12 shrink-0 rounded-full bg-ink px-5 text-k16 font-bold text-white aria-disabled:opacity-60"
+              className="h-12 shrink-0 rounded-full bg-ink px-5 text-k16 font-bold text-page aria-disabled:opacity-60"
             >
               {kitchen.busy && !consent ? 'Enregistrement…' : 'Enregistrer'}
             </Pressable>

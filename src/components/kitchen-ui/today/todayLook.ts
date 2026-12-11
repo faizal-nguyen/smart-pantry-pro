@@ -77,6 +77,6 @@ export function capitalized(text: string): string {
 
 /** Le bouton blanc plein de la carte : « Cuisiner », ou le lien vers la recette ou les menus. */
 export const heroActionClass = cn(
-  'flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-k17 font-bold text-ink',
+  'flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-elevated px-5 text-k17 font-bold text-ink',
   'outline-none focus-visible:ring-4 focus-visible:ring-white/60 disabled:opacity-70',
 );

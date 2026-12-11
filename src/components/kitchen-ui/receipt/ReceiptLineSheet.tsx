@@ -92,7 +92,7 @@ export function ReceiptLineSheet({ open, onOpenChange, line, read, rows, check, 
           </label>
         </div>
 
-        <Pressable onClick={() => onOpenChange(false)} className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-bold text-white">
+        <Pressable onClick={() => onOpenChange(false)} className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-bold text-page">
           OK
         </Pressable>
       </div>

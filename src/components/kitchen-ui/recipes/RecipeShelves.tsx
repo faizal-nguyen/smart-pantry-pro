@@ -14,7 +14,7 @@ export function RecipeShelves({ shelves, onOpen }: { shelves: RecipeShelvesData;
     return (
       <div role="alert" className="mx-4 mt-8 rounded-[22px] bg-rose p-4">
         <p className="text-k15 font-semibold text-rose-ink">Tes envies et tes recettes à redécouvrir ne peuvent pas être relues.</p>
-        <Pressable onClick={shelves.retry} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+        <Pressable onClick={shelves.retry} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
       </div>
     );
   }
@@ -23,7 +23,7 @@ export function RecipeShelves({ shelves, onOpen }: { shelves: RecipeShelvesData;
       {shelves.catalogFailed && (
         <div role="alert" className="mx-4 mt-8 rounded-[22px] bg-rose p-4">
           <p className="text-k15 font-semibold text-rose-ink">Les recettes du catalogue que tu as gardées ne peuvent pas être relues.</p>
-          <Pressable onClick={shelves.retryCatalog} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+          <Pressable onClick={shelves.retryCatalog} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
         </div>
       )}
       {shelves.soon.length > 0 && <Shelf id="recipes-soon" title="À cuisiner bientôt" items={shelves.soon} onOpen={onOpen} />}

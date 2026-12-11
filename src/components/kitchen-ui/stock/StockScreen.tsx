@@ -177,7 +177,7 @@ export default function StockScreen() {
             <div className="mb-1 flex items-center gap-1">
               <button type="button" onClick={() => setSelected(new Set(shown.map(lot => lot.id)))}
                 className="min-h-11 rounded-full px-3 text-k15 font-semibold text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-ink">Tout</button>
-              <Pressable onClick={endSelection} className="h-11 rounded-full bg-ink px-5 text-k15 font-semibold text-white">OK</Pressable>
+              <Pressable onClick={endSelection} className="h-11 rounded-full bg-ink px-5 text-k15 font-semibold text-page">OK</Pressable>
             </div>
           ) : (
             <div className="mb-1 flex items-center gap-1">
@@ -185,7 +185,7 @@ export default function StockScreen() {
                 <button type="button" onClick={() => { setSheetId(null); setSelecting(true); }}
                   className="min-h-11 rounded-full px-3 text-k15 font-semibold text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-ink">Sélectionner</button>
               )}
-              <Pressable aria-label="Ajouter au stock" onClick={() => setAddOpen(true)} className="grid size-11 place-items-center rounded-full bg-ink text-white shadow-float">
+              <Pressable aria-label="Ajouter au stock" onClick={() => setAddOpen(true)} className="grid size-11 place-items-center rounded-full bg-ink text-page shadow-float">
                 <Plus className="size-5" strokeWidth={2.8} aria-hidden="true" />
               </Pressable>
             </div>
@@ -234,7 +234,7 @@ export default function StockScreen() {
                       <h2 id="stock-urgent" className="text-k17 font-bold tracking-[-0.01em] text-ink">À utiliser vite</h2>
                       <span className="ml-auto text-k13 font-semibold text-peach-ink [@media(hover:hover)]:hidden">Glisse pour agir</span>
                     </div>
-                    <ul className="overflow-hidden rounded-[22px] bg-white">
+                    <ul className="overflow-hidden rounded-[22px] bg-elevated">
                       <AnimatePresence initial={false}>{urgent.map(row)}</AnimatePresence>
                     </ul>
                   </div>
@@ -252,7 +252,7 @@ export default function StockScreen() {
                 <h2 id={`stock-group-${group.key ?? 'none'}`} className="px-1 pb-2.5 text-k20 font-bold tracking-[-0.02em] text-ink">
                   {group.label}<span className="ml-2 text-k16 font-semibold tabular-nums text-ink-3">{group.lots.length}</span>
                 </h2>
-                <ul className="overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line">
+                <ul className="overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line">
                   <AnimatePresence initial={false}>{group.lots.map(row)}</AnimatePresence>
                 </ul>
               </motion.section>
@@ -265,7 +265,7 @@ export default function StockScreen() {
                   <h2 id="stock-empty" className="text-k17 font-bold text-ink-2">Épuisés <span className="tabular-nums text-ink-3">{empties.length}</span></h2>
                   <ChevronDown className={cn('ml-auto size-5 text-ink-3 transition-transform', showEmpty && 'rotate-180')} aria-hidden="true" />
                 </button>
-                {showEmpty && <ul className="mt-2 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">{empties.map(row)}</ul>}
+                {showEmpty && <ul className="mt-2 overflow-hidden rounded-[24px] bg-elevated ring-1 ring-line">{empties.map(row)}</ul>}
               </section>
             )}
 
@@ -361,7 +361,7 @@ function EmptyState({ searching, onScan, onAdd }: { searching: boolean; onScan: 
       <p className="text-k15 text-ink-3">{searching ? 'Essaie un autre mot, ou ajoute-le avec le bouton +.' : 'Scanne ton dernier ticket : chaque produit se range tout seul.'}</p>
       {!searching && (
         <div className="mt-2 flex flex-col gap-2 self-stretch">
-          <Pressable onClick={onScan} className="h-14 rounded-full bg-ink text-k16 font-semibold text-white">Scanner un ticket</Pressable>
+          <Pressable onClick={onScan} className="h-14 rounded-full bg-ink text-k16 font-semibold text-page">Scanner un ticket</Pressable>
           <Pressable onClick={onAdd} className="h-12 text-k16 font-semibold text-ink-3">Autres façons d’ajouter</Pressable>
         </div>
       )}

@@ -65,7 +65,7 @@ function CopyForm({ sourceWeek, description, entries, busy, error, onClose, onCo
       {target.isError ? (
         <div role="alert" className="mt-5 flex flex-wrap items-center gap-3 rounded-[18px] bg-rose px-4 py-3 text-k14 font-semibold text-rose-ink">
           Cette semaine n’a pas pu être lue.
-          <Pressable onClick={() => void target.refetch()} className="min-h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+          <Pressable onClick={() => void target.refetch()} className="min-h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
         </div>
       ) : plan && plan.conflicts.length > 0 && (
         <>

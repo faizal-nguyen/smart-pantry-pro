@@ -26,14 +26,14 @@ function TopBar({ onCancel, cancelRef, onSave, saving }: {
   saving?: boolean;
 }) {
   return (
-    <div className="sticky top-0 z-30 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <div className="sticky top-0 z-30 bg-page/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[640px] items-center justify-between gap-3 px-2">
         {/* Pendant l'envoi, « Annuler » ne fait rien : l'enregistrement part quand même, on ne peut plus l'abandonner. */}
         <button ref={cancelRef} type="button" onClick={() => { if (!saving) onCancel(); }} aria-disabled={saving || undefined}
           className={`${barButton} text-ink-2 hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-50`}>Annuler</button>
         {onSave && (
           <Pressable onClick={onSave} aria-disabled={saving || undefined} aria-busy={saving || undefined}
-            className="min-h-11 rounded-full bg-ink px-5 text-k16 font-bold text-white aria-disabled:opacity-60">
+            className="min-h-11 rounded-full bg-ink px-5 text-k16 font-bold text-page aria-disabled:opacity-60">
             {saving ? 'Enregistrement…' : 'Enregistrer'}
           </Pressable>
         )}
@@ -97,13 +97,13 @@ export default function RecipeEditScreen() {
           {missing ? 'Elle n’existe plus, ou ce n’est pas une de tes recettes.' : 'Vérifie ta connexion, puis réessaie.'}
         </p>
         {missing
-          ? <Link to="/kitchen/recipes" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line">Mes recettes</Link>
-          : <button type="button" onClick={() => { void query.refetch(); }} className="mt-4 min-h-11 cursor-pointer rounded-full bg-white px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line">Réessayer</button>}
+          ? <Link to="/kitchen/recipes" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-elevated px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line">Mes recettes</Link>
+          : <button type="button" onClick={() => { void query.refetch(); }} className="mt-4 min-h-11 cursor-pointer rounded-full bg-elevated px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line">Réessayer</button>}
       </div>
     );
   }
   return (
-    <div className="min-h-dvh bg-white pb-12 font-kitchen text-ink">
+    <div className="min-h-dvh bg-page pb-12 font-kitchen text-ink">
       <TopBar onCancel={leave} />
       <div className="mx-auto max-w-[640px]">
         <LargeTitle title="Modifier la recette" />
@@ -162,7 +162,7 @@ function RecipeEditForm({ recipe, owner, onReload, reloading, reloadFailed, focu
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-dvh bg-white pb-16 font-kitchen text-ink">
+      <div className="min-h-dvh bg-page pb-16 font-kitchen text-ink">
         {inDataRouter && <BackGuard shouldBlock={() => editor.dirty && !editor.leaving.current} onBlocked={setBlocked} />}
         <TopBar onCancel={cancel} cancelRef={cancelRef} onSave={() => { void editor.save(); }} saving={editor.saving} />
         <form noValidate onSubmit={event => { event.preventDefault(); void editor.save(); }} className="mx-auto max-w-[640px]">
@@ -176,7 +176,7 @@ function RecipeEditForm({ recipe, owner, onReload, reloading, reloadFailed, focu
               )}
               {editor.problem.kind === 'changed' && (
                 <button type="button" onClick={onReload} disabled={reloading}
-                  className="mt-2 min-h-11 cursor-pointer rounded-full bg-white px-4 text-k15 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-60">
+                  className="mt-2 min-h-11 cursor-pointer rounded-full bg-elevated px-4 text-k15 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-60">
                   Repartir de la dernière version
                 </button>
               )}

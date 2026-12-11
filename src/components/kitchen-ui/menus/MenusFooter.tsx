@@ -25,7 +25,7 @@ export function MenusFooter({ edit, undoButton, closeButton, proposalPath }: Men
   const shown = !!(edit.error || edit.lastChange);
   return (
     <div className="pointer-events-none fixed inset-x-4 z-40 mx-auto flex max-w-[560px] flex-col gap-2.5" style={{ bottom: FLOATING_BOTTOM }}>
-      <div className={shown ? 'pointer-events-auto flex items-start gap-1 rounded-[24px] bg-white py-1.5 pl-4 pr-1.5 shadow-float ring-1 ring-line' : 'contents'}>
+      <div className={shown ? 'pointer-events-auto flex items-start gap-1 rounded-[24px] bg-elevated py-1.5 pl-4 pr-1.5 shadow-float ring-1 ring-line' : 'contents'}>
         <div className="min-w-0 flex-1">
           {edit.error && <p role="alert" className="py-2.5 text-k14 font-semibold text-rose-ink">{edit.error}</p>}
           {/* Toujours là, pour qu'une modification confirmée qui s'y écrit soit annoncée. */}
@@ -37,7 +37,7 @@ export function MenusFooter({ edit, undoButton, closeButton, proposalPath }: Men
                 {!edit.lastChange.undone && (
                   <button ref={undoButton} type="button" aria-disabled={!!edit.busyId || undefined} aria-label={`Annuler : ${edit.lastChange.message}`}
                     onClick={() => { if (!edit.busyId) void edit.undoLast().then(() => closeButton.current?.focus()); }}
-                    className="min-h-11 rounded-full bg-ink px-4 text-k14 font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 aria-disabled:opacity-50">
+                    className="min-h-11 rounded-full bg-ink px-4 text-k14 font-semibold text-page outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 aria-disabled:opacity-50">
                     Annuler
                   </button>
                 )}
@@ -57,7 +57,7 @@ export function MenusFooter({ edit, undoButton, closeButton, proposalPath }: Men
         {proposalPath && (
           <motion.div key="propose" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} transition={spring} className="pointer-events-auto">
             <Link to={proposalPath}
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-white shadow-float outline-none transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 motion-reduce:transform-none">
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-page shadow-float outline-none transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 motion-reduce:transform-none">
               <Sparkles className="size-[18px]" strokeWidth={2.4} aria-hidden="true" /> Compléter ma semaine
             </Link>
           </motion.div>

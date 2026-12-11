@@ -44,7 +44,7 @@ export function RecipeStockCard(props: RecipeStockCardProps) {
       <div role="alert" className={cn(card, 'space-y-3')}>
         <p className="text-k16 font-semibold text-ink">{error.message}</p>
         <p className="text-k14 text-ink-3">Stock et contraintes ne peuvent pas être confirmés pour le moment.</p>
-        <Pressable onClick={() => void onRetry()} className="h-11 rounded-full bg-white px-4 text-k15 font-semibold text-ink shadow-card">
+        <Pressable onClick={() => void onRetry()} className="h-11 rounded-full bg-elevated px-4 text-k15 font-semibold text-ink shadow-card">
           Réessayer la vérification
         </Pressable>
       </div>
@@ -53,7 +53,7 @@ export function RecipeStockCard(props: RecipeStockCardProps) {
   if (loading || refreshing || !evaluation) {
     return (
       <div role="status" className={cn(card, 'flex items-center gap-4')}>
-        <div className="size-[52px] shrink-0 animate-pulse rounded-full bg-white motion-reduce:animate-none" aria-hidden="true" />
+        <div className="size-[52px] shrink-0 animate-pulse rounded-full bg-elevated motion-reduce:animate-none" aria-hidden="true" />
         <p className="text-k15 text-ink-2">Vérification de ton profil, des ingrédients et de ton stock…</p>
       </div>
     );
@@ -90,7 +90,7 @@ function StockSummary({ evaluation, canAdd, addCount, adding, added, onAdd }: Re
         <AnimatePresence mode="popLayout" initial={false}>
           {added ? (
             <motion.span key="done" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={spring}
-              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-fresh text-white" aria-hidden="true">
+              className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-fresh text-page" aria-hidden="true">
               <Check className="size-5" strokeWidth={3} />
             </motion.span>
           ) : canAdd ? (
@@ -98,7 +98,7 @@ function StockSummary({ evaluation, canAdd, addCount, adding, added, onAdd }: Re
             <motion.div key="add" className="ml-auto shrink-0" exit={{ scale: 0.5, opacity: 0 }} transition={spring}>
               <Pressable onClick={onAdd} disabled={adding}
                 aria-label={`Ajouter ${addCount} ingrédient${addCount > 1 ? 's' : ''} manquant${addCount > 1 ? 's' : ''} aux courses`}
-                className="flex h-11 items-center gap-1 rounded-full bg-ink px-3.5 text-k14 font-semibold text-white disabled:opacity-60">
+                className="flex h-11 items-center gap-1 rounded-full bg-ink px-3.5 text-k14 font-semibold text-page disabled:opacity-60">
                 <Plus className="size-4" strokeWidth={3} aria-hidden="true" /> {adding ? 'Ajout…' : 'Ajouter'}
               </Pressable>
             </motion.div>

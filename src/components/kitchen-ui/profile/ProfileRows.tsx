@@ -17,7 +17,7 @@ export function ProfileGroup({ title, hint, children }: ProfileGroupProps) {
   return (
     <section aria-labelledby={title ? id : undefined} className="mt-7 px-4">
       {title && <h2 id={id} className="px-1 pb-2 text-k18 !font-bold !tracking-[-0.02em] text-ink">{title}</h2>}
-      <div className="overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line [&>*+*]:border-t [&>*+*]:border-line">{children}</div>
+      <div className="overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line [&>*+*]:border-t [&>*+*]:border-line">{children}</div>
       {hint && <p className="px-1 pt-2 text-k13 text-ink-3">{hint}</p>}
     </section>
   );

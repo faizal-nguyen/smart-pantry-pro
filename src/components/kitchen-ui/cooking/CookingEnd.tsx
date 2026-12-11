@@ -97,7 +97,7 @@ function StockCard({ rows, animate }: { rows: UsedRow[]; animate: boolean }) {
   const lines = rows.flatMap(item => item.lines.map(line => ({ key: `${item.index}:${line.lot.id}`, line })));
   return (
     <motion.section aria-labelledby={id} initial={animate ? { y: 30, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }} transition={{ ...softSpring, delay: 0.4 }}
-      className="mt-6 rounded-[28px] bg-white p-2 text-ink shadow-card ring-1 ring-line">
+      className="mt-6 rounded-[28px] bg-elevated p-2 text-ink shadow-card ring-1 ring-line">
       <div className="flex items-center justify-between gap-3 px-3 pb-1 pt-2">
         {/* Le serveur ne renvoie pas les quantités : la carte montre ce que la revue confirmée retire, sans prétendre relire le stock. */}
         <h2 id={id} className="text-k15 font-bold">Retiré de ton stock</h2>

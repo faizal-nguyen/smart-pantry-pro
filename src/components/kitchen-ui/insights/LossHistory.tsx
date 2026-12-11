@@ -36,7 +36,7 @@ export const LossHistory = forwardRef<HTMLHeadingElement, LossHistoryProps>(func
       <h3 id="insights-history" ref={ref} tabIndex={-1} className="scroll-mt-24 px-1 pb-2 text-k18 !font-bold !tracking-[-0.02em] text-ink outline-none">
         Historique
       </h3>
-      <ul ref={list} aria-labelledby="insights-history" className="overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line [&>*+*]:border-t [&>*+*]:border-line">
+      <ul ref={list} aria-labelledby="insights-history" className="overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line [&>*+*]:border-t [&>*+*]:border-line">
         {events.slice(0, shown).map((event, index) => (
           <li key={event.id} data-row={index} tabIndex={-1} className="flex items-start gap-2 py-2.5 pl-4 pr-1.5 outline-none focus-visible:bg-canvas">
             <div className="min-w-0 flex-1 py-1">

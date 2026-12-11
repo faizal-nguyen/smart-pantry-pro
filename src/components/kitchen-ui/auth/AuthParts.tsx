@@ -8,7 +8,7 @@ import { EmojiCloud } from '../EmojiCloud';
 
 /** Les pièces communes à la connexion et au nouveau mot de passe. */
 
-export const primaryButton = 'flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-ink text-k17 font-bold text-white shadow-float aria-disabled:opacity-50';
+export const primaryButton = 'flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-ink text-k17 font-bold text-page shadow-float aria-disabled:opacity-50';
 export const secondaryButton = 'flex min-h-12 w-full items-center justify-center rounded-full text-k16 font-semibold text-ink-3 hover:text-ink aria-disabled:opacity-50';
 export const fieldClass = 'mt-1.5 h-14 w-full rounded-2xl bg-canvas px-4 text-k17 text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-ink/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-rose-ink';
 export const fieldLabelClass = 'text-k14 font-semibold text-ink-2';
@@ -25,7 +25,7 @@ export interface AuthShellProps {
 export function AuthShell({ children, privacy = false }: AuthShellProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <main className="min-h-dvh bg-white font-kitchen text-ink">
+      <main className="min-h-dvh bg-page font-kitchen text-ink">
         <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
           <EmojiCloud className="h-[min(220px,26dvh)] [@media(max-height:700px)]:hidden" scale={0.78} />
           {children}

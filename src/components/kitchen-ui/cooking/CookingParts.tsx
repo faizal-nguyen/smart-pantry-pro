@@ -10,7 +10,7 @@ import { Pressable } from '../Pressable';
 import { emojiForProduct } from '../stock/stockLook';
 import { ABANDON_BUTTON_ID } from './cookingLook';
 
-const stepperButton = 'grid size-11 place-items-center rounded-full bg-white text-ink shadow-card disabled:opacity-40';
+const stepperButton = 'grid size-11 place-items-center rounded-full bg-elevated text-ink shadow-card disabled:opacity-40';
 
 /** Les portions, de 1 à 100, comme le champ de l'écran actuel : changées, elles remettent la revue à zéro. */
 export function ServingsStepper({ servings, onChange, className }: { servings: number; onChange: (value: number) => void; className?: string }) {
@@ -52,7 +52,7 @@ export function AwakeLine({ wakeLock }: { wakeLock: ScreenWakeLock }) {
         <p className="min-w-0 flex-1 text-k14 text-ink-2">{SCREEN_AWAKE_TEXT[wakeLock.state]}</p>
       </div>
       {wakeLock.state === 'refused' && (
-        <Pressable onClick={wakeLock.retry} className="ml-[34px] mt-2 min-h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink shadow-card">Garder l’écran allumé</Pressable>
+        <Pressable onClick={wakeLock.retry} className="ml-[34px] mt-2 min-h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink shadow-card">Garder l’écran allumé</Pressable>
       )}
     </div>
   );

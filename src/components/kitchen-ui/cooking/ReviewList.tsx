@@ -18,7 +18,7 @@ export interface ReviewListProps {
   onPackagingSaved: (notice: string) => void;
 }
 
-const linkButton = 'min-h-11 shrink-0 rounded-full bg-white px-4 text-k14 font-semibold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
+const linkButton = 'min-h-11 shrink-0 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
 
 /**
  * « Ce que tu as utilisé », déjà rempli (V11-03 E5b) : ce que je retire (avant → après), ce qui est à
@@ -54,7 +54,7 @@ export function LotChange({ line, named }: { line: UsedLotLine; named: boolean }
 function TakeGroup({ rows, onEdit }: { rows: TakeRow[]; onEdit: (index: number, opener: HTMLElement) => void }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mt-5 rounded-[28px] bg-white p-2 shadow-card ring-1 ring-line">
+    <section aria-labelledby={id} className="mt-5 rounded-[28px] bg-elevated p-2 shadow-card ring-1 ring-line">
       <div className="flex items-baseline justify-between gap-3 px-3 pb-1 pt-2">
         <h3 id={id} className="text-k16 font-bold text-ink">Je retire de ton stock</h3>
         <span className="shrink-0 text-k13 font-semibold text-ink-3">{rows.length} {rows.length > 1 ? 'produits' : 'produit'}</span>

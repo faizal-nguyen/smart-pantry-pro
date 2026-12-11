@@ -67,12 +67,12 @@ export function MenuDayTabs({ days, today, openDay, ...slot }: MenuDayTabsProps)
               aria-label={`${item.label} ${item.long}${isToday ? ', aujourd’hui' : ''}, ${count ? meals(count) : 'rien de prévu'}`}
               className="relative flex h-[76px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ink">
               {on && <motion.span layoutId="menu-day" transition={spring} className="absolute inset-0 rounded-[18px] bg-ink" />}
-              <span aria-hidden="true" className={cn('relative text-k12 font-semibold', on ? 'text-white/60' : isToday ? 'text-peach-ink' : 'text-ink-3')}>{item.letter}</span>
-              <span aria-hidden="true" className={cn('relative text-k19 font-bold tabular-nums', on ? 'text-white' : past ? 'text-ink-3' : 'text-ink')}>{item.number}</span>
+              <span aria-hidden="true" className={cn('relative text-k12 font-semibold', on ? 'text-page/60' : isToday ? 'text-peach-ink' : 'text-ink-3')}>{item.letter}</span>
+              <span aria-hidden="true" className={cn('relative text-k19 font-bold tabular-nums', on ? 'text-page' : past ? 'text-ink-3' : 'text-ink')}>{item.number}</span>
               <span aria-hidden="true" className="relative flex h-1.5 items-center gap-[3px]">
                 {count ? Array.from({ length: Math.min(count, MAX_DOTS) }, (_, index) => (
-                  <span key={index} className={cn('size-1.5 rounded-full', on ? 'bg-white' : past ? 'bg-ink/20' : 'bg-ink')} />
-                )) : <span className={cn('size-1.5 rounded-full border-[1.5px] border-dashed', on ? 'border-white/50' : 'border-ink/25')} />}
+                  <span key={index} className={cn('size-1.5 rounded-full', on ? 'bg-page' : past ? 'bg-ink/20' : 'bg-ink')} />
+                )) : <span className={cn('size-1.5 rounded-full border-[1.5px] border-dashed', on ? 'border-page/50' : 'border-ink/25')} />}
               </span>
             </button>
           );

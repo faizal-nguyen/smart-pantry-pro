@@ -68,7 +68,7 @@ export function MealSheet(props: MealSheetProps) {
         {error && <p role="alert" className="mt-3 rounded-[18px] bg-rose px-4 py-3 text-k14 font-semibold text-rose-ink">{error}</p>}
 
         {props.path && (
-          <Link to={props.path} className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-semibold text-white outline-none transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 motion-reduce:transform-none">
+          <Link to={props.path} className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-semibold text-page outline-none transition-transform active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 motion-reduce:transform-none">
             Voir la recette
           </Link>
         )}
@@ -87,7 +87,7 @@ export function MealSheet(props: MealSheetProps) {
 function ServingsCard({ name, servings, busy, canLess, canMore, onServings }:
   { name: string; servings: number; busy: boolean; canLess: boolean; canMore: boolean; onServings: (servings: number) => void }) {
   // aria-disabled, not disabled: a focused button that becomes disabled drops keyboard focus.
-  const side = 'grid size-14 place-items-center rounded-[20px] bg-white shadow-card aria-disabled:opacity-40';
+  const side = 'grid size-14 place-items-center rounded-[20px] bg-elevated shadow-card aria-disabled:opacity-40';
   return (
     <div role="group" aria-label={`Portions de ${name}`} aria-busy={busy || undefined} className="mt-6 flex items-center justify-between rounded-[26px] bg-canvas p-2">
       <Pressable aria-label={`Une portion de moins pour ${name}`} aria-disabled={!canLess} onClick={() => { if (canLess) onServings(servings - 1); }} className={side}>
@@ -129,7 +129,7 @@ function CookRow({ name, cooking, busy }: { name: string; cooking: NonNullable<M
         </p>
         <button ref={undoButton} type="button" aria-disabled={undoing || undefined} aria-label={`Annuler : ${name} n’est pas cuisinée`}
           onClick={() => { if (!undoing) { handover.current = true; void cooking.undo(); } }}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-k14 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink aria-disabled:opacity-50">
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink aria-disabled:opacity-50">
           <Undo2 className="size-4" aria-hidden="true" />Annuler
         </button>
       </div>

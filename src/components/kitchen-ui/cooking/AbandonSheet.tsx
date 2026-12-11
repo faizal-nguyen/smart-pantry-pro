@@ -26,7 +26,7 @@ export function AbandonSheet({ open, onOpenChange, onConfirm }: AbandonSheetProp
         <p aria-hidden="true" className="text-k22 font-bold tracking-[-0.02em] text-ink">Abandonner cette cuisine ?</p>
         <p aria-hidden="true" className="mt-2 text-k16 text-ink-2">{DESCRIPTION}</p>
         <div className="mt-5 grid gap-2">
-          <Pressable onClick={onConfirm} className="h-12 rounded-full bg-rose-ink text-k16 font-semibold text-white">Confirmer l’abandon</Pressable>
+          <Pressable onClick={onConfirm} className="h-12 rounded-full bg-danger text-k16 font-semibold text-white">Confirmer l’abandon</Pressable>
           <Pressable onClick={() => onOpenChange(false)} className="h-12 rounded-full bg-canvas text-k16 font-semibold text-ink">Continuer la cuisine</Pressable>
         </div>
       </div>

@@ -28,7 +28,7 @@ export interface CookingFrameProps {
 export function CookingFrame({ top, children, bottom, timerAlarm, onClickCapture }: CookingFrameProps) {
   return (
     <div data-timer-alarm={timerAlarm ? 'true' : undefined} onClickCapture={onClickCapture}
-      className="fixed inset-0 z-30 flex flex-col bg-white font-kitchen text-ink">
+      className="fixed inset-0 z-30 flex flex-col bg-page font-kitchen text-ink">
       {top && <div className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))]"><div className="mx-auto w-full max-w-[680px]">{top}</div></div>}
       <div data-cooking-scroll="" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="mx-auto w-full max-w-[680px] px-5 pb-10">{children}</div>

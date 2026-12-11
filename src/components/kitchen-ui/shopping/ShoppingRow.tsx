@@ -112,7 +112,7 @@ export function ShoppingRow({ id, name, quantity, price, emoji, checked, locked 
         onDragEnd={settle}
         onPointerDownCapture={event => { dragged.current = false; downAt.current = { x: event.clientX, y: event.clientY }; }}
         style={{ x }}
-        className={cn('relative flex items-center', checked ? 'bg-canvas' : 'bg-white')}
+        className={cn('relative flex items-center', checked ? 'bg-canvas' : 'bg-flush')}
       >
         <button
           type="button"
@@ -133,11 +133,11 @@ export function ShoppingRow({ id, name, quantity, price, emoji, checked, locked 
             animate={{ scale: checked ? [1, 1.18, 1] : 1 }}
             transition={{ duration: 0.28 }}
             className={cn('grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors',
-              checked ? 'border-fresh bg-fresh text-white' : 'border-ink/20 bg-white')}
+              checked ? 'border-fresh bg-fresh text-page' : 'border-ink/20 bg-elevated')}
           >
             {checked && <Check className="size-4" strokeWidth={3.5} />}
           </motion.span>
-          <span className={cn('grid size-11 shrink-0 place-items-center rounded-[14px] bg-canvas transition-opacity', checked && 'bg-white opacity-50')}>
+          <span className={cn('grid size-11 shrink-0 place-items-center rounded-[14px] bg-canvas transition-opacity', checked && 'bg-elevated opacity-50')}>
             <Emoji name={emoji} size={30} />
           </span>
           <span className="min-w-0 flex-1">

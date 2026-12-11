@@ -44,7 +44,7 @@ export function CookingReview({ controller: c, session, alert }: CookingReviewPr
         {c.recipeChanged && (
           <div className="mt-4 space-y-3 rounded-[22px] bg-amber/60 p-4">
             <p role="alert" className="text-k15 font-semibold text-amber-ink">La recette a changé depuis le début de cette cuisine.</p>
-            <Pressable onClick={c.rereadRecipe} className="min-h-11 rounded-full bg-white px-4 text-k15 font-semibold text-ink shadow-card">Relire les ingrédients actuels</Pressable>
+            <Pressable onClick={c.rereadRecipe} className="min-h-11 rounded-full bg-elevated px-4 text-k15 font-semibold text-ink shadow-card">Relire les ingrédients actuels</Pressable>
           </div>
         )}
         {!c.preview && c.error && (

@@ -135,7 +135,7 @@ export function StockLotRow({
       className="relative overflow-hidden border-b border-line last:border-0"
     >
       {hasLeading && step && (
-        <motion.div className={`absolute inset-0 flex justify-start bg-[#e4e4ea] ${revealed === 'leading' ? '' : 'pointer-events-none'}`} style={{ opacity: leadingOpacity }} aria-hidden={revealed !== 'leading'}>
+        <motion.div className={`absolute inset-0 flex justify-start bg-[#e4e4ea] dark:bg-[#3a3a3c] ${revealed === 'leading' ? '' : 'pointer-events-none'}`} style={{ opacity: leadingOpacity }} aria-hidden={revealed !== 'leading'}>
           <motion.button
             type="button"
             tabIndex={revealed === 'leading' ? 0 : -1}
@@ -172,7 +172,7 @@ export function StockLotRow({
         onDragStart={() => { dragged.current = true; }}
         onDragEnd={settle}
         style={{ x }}
-        className="relative bg-white"
+        className="relative bg-flush"
       >
         <button
           type="button"
@@ -199,7 +199,7 @@ export function StockLotRow({
             {selecting && (
               <motion.span key="check" aria-hidden="true" initial={{ width: 0, opacity: 0 }} animate={{ width: 26, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={spring}
                 className="grid shrink-0 place-items-center">
-                <span className={`grid size-[22px] place-items-center rounded-full border-2 transition-colors ${selected ? 'border-ink bg-ink text-white' : 'border-ink-3/40'}`}>
+                <span className={`grid size-[22px] place-items-center rounded-full border-2 transition-colors ${selected ? 'border-ink bg-ink text-page' : 'border-ink-3/40'}`}>
                   {selected && <Check className="size-3.5" strokeWidth={3.2} />}
                 </span>
               </motion.span>
