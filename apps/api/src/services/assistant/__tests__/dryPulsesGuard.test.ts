@@ -1,6 +1,7 @@
 import { DURATION_RULE } from '../assistantVoice';
 import {
-  ASKED_PULSES_REWRITE_NOTE, DRY_PULSES_REWRITE_INSTRUCTION, asksForPulses, asksForToday, dryPulsesForToday, dryPulsesRewriteInstruction,
+  ASKED_PULSES_REWRITE_NOTE, DRY_PULSES_REWRITE_INSTRUCTION, absentPulsesForToday, asksForPulses, asksForToday, dryPulsesForToday,
+  dryPulsesRewriteInstruction, readyPulsesInStock,
 } from '../dryPulsesGuard';
 
 describe('dry chickpeas or beans in a meal for today are rewritten (owner, 2026-12-11)', () => {
@@ -64,6 +65,33 @@ describe('dry chickpeas or beans in a meal for today are rewritten (owner, 2026-
     expect(asksForToday(['Avec ce que j’ai, une idée de repas pour samedi ?'], true)).toBe(false);
     expect(asksForToday(['J’ai faim, une idée avec mon stock ?'], true)).toBe(true);
     expect(asksForToday(['J’ai faim, une idée avec mon stock ?'])).toBe(false);
+  });
+
+  test('the stock read holds cooked or canned ones, only dry ones, or was not read', () => {
+    const stock = (...items: Array<Record<string, unknown>>) => [{ tool: 'read_inventory', result: { complete: true, items } }];
+    const row = (product_name: string, quantity = 1) => ({ product_name, quantity, expired: false });
+    expect(readyPulsesInStock(stock(row('Pois chiches secs', 500), row('Riz basmati')))).toBe(false);
+    expect(readyPulsesInStock(stock(row('Pois chiches secs', 500), row('Pois chiches en conserve', 2)))).toBe(true);
+    expect(readyPulsesInStock(stock(row('Haricots rouges cuits')))).toBe(true);
+    // A row that does not say « secs » gets the benefit of the doubt.
+    expect(readyPulsesInStock(stock(row('Pois chiches')))).toBe(true);
+    // Used up or expired: not in the stock.
+    expect(readyPulsesInStock(stock(row('Pois chiches en conserve', 0), row('Pois chiches secs', 500)))).toBe(false);
+    expect(readyPulsesInStock([{ tool: 'read_inventory', result: { complete: false, items: [row('Pois chiches secs', 500)] } }])).toBeNull();
+    expect(readyPulsesInStock([])).toBeNull();
+  });
+
+  test('a quantity of cooked or canned ones for this meal is caught; soaking them or another day is kept', () => {
+    // Bench 2026-12-11, repas.16 (dtm-note-1, dtm-apres-2): a stock of dry chickpeas only.
+    expect(absentPulsesForToday('Pour deux — environ 1 h 15, en partant de pois chiches déjà cuits — il te faut 300 g de pois chiches cuits, 150 g de riz basmati.')).toBe(true);
+    expect(absentPulsesForToday('Pour un curry pour deux, il te faut 250 g de pois chiches déjà cuits, 300 g de patate douce.')).toBe(true);
+    expect(absentPulsesForToday('- 1 boîte de pois chiches\n- 1 oignon')).toBe(true);
+    // The answer the bench expects (dtm-note-2).
+    expect(absentPulsesForToday('Pour ce soir, je te propose un curry de lentilles corail ; tes pois chiches sont secs et demandent un trempage de plusieurs heures, alors mets-les à tremper ce soir pour faire ton curry de pois chiches demain.\n\nPour deux : 150 g de riz basmati, 150 g de lentilles corail.')).toBe(false);
+    expect(absentPulsesForToday('Ce soir, mets 200 g de pois chiches à tremper.')).toBe(false);
+    expect(absentPulsesForToday('Pour demain :\n- 300 g de pois chiches cuits\n- 1 oignon')).toBe(false);
+    expect(absentPulsesForToday('La prochaine fois, garde 1 boîte de pois chiches au placard.')).toBe(false);
+    expect(absentPulsesForToday('Tu n’as ni pois chiches cuits ni conserve : fais un dal de 150 g de lentilles corail.')).toBe(false);
   });
 
   test('the person asked for them, or for a dish made of them', () => {

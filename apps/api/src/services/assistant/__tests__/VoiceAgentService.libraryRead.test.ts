@@ -34,13 +34,16 @@ const usage = { prompt_tokens: 10, completion_tokens: 10 };
 const empty = { pipeline_version: 3, profile_version: 0, cookable_now: [], almost_cookable: [], verify_suggestions: [], excluded_suggestions: [],
   recent_suggestions: [], request_constraints: { exclude_ingredients: [], diets: [] } };
 
-function setup(found: Record<string, unknown>, reply: (request: AICompletionRequest, index: number) => { content: string; tool_calls?: unknown[] }) {
+const STOCK = { items: [{ name: 'Riz basmati' }, { name: 'Poudre de rasam' }] };
+
+function setup(found: Record<string, unknown>, reply: (request: AICompletionRequest, index: number) => { content: string; tool_calls?: unknown[] },
+  stock: Record<string, unknown> = STOCK) {
   const requests: AICompletionRequest[] = [];
   const ai: AICompletionClient = { complete: jest.fn(async (request: AICompletionRequest) => {
     requests.push(request);
     return { model: request.model, usage, ...reply(request, requests.length - 1) };
   }) } as unknown as AICompletionClient;
-  const inventory = { execute: jest.fn(async () => ({ result: { items: [{ name: 'Riz basmati' }, { name: 'Poudre de rasam' }] } })) };
+  const inventory = { execute: jest.fn(async () => ({ result: stock })) };
   const suggest = { execute: jest.fn(async () => ({ result: { ...empty, ...found } })) };
   const read = { execute: jest.fn(async (_ctx: unknown, args: { recipe_id: string; servings?: number }) => ({ result: {
     reference: { id: args.recipe_id, source: 'recipes' }, name: args.recipe_id === RAMEN.id ? RAMEN.name : RASAM.name, servings: args.servings,
@@ -146,6 +149,37 @@ describe('dry chickpeas announced for tonight are rewritten under the rule on th
     const rewrite = requests[requests.length - 1];
     expect(rewrite.messages.slice(-2)).toEqual([{ role: 'assistant', content: DRY }, { role: 'user', content: dryPulsesRewriteInstruction(true) }]);
     expect(response.message).toBe(MEAL);
+  });
+
+  // Bench 2026-12-11, repas.16 (two passes in four): « avec ce que j'ai », a stock of dry chickpeas only, and a curry of cooked ones.
+  describe('cooked chickpeas the stock does not hold, for a curry asked from the stock alone', () => {
+    const COOKED = 'Curry de pois chiches pour deux, environ 40 min : il te faut 250 g de pois chiches déjà cuits et 150 g de riz basmati.';
+    const ASKED = 'J’ai envie d’un curry de pois chiches ce soir, avec ce que j’ai';
+    const row = (product_name: string, quantity: number) => ({ product_name, quantity, expired: false });
+    const cooking = (request: AICompletionRequest, index: number) => {
+      // The server reads the stock itself before a meal from the stock; the model then looks up recipes.
+      if (index === 0 && request.tools?.length) return { content: '', tool_calls: [{ id: 'lookup', name: 'suggest_recipes_for_context', arguments: '{}' }] };
+      return { content: REWRITES.includes(String(request.messages[request.messages.length - 1].content)) ? MEAL : COOKED };
+    };
+
+    test('a stock of dry ones only: the reply is rewritten with the note the owner validated', async () => {
+      const { service, requests } = setup({}, cooking, { complete: true, items: [row('Pois chiches secs', 500), row('Riz basmati', 1000)] });
+
+      const response = await service.handleRequest({ ...input, text: ASKED }, ctx);
+
+      expect(requests[requests.length - 1].messages.slice(-1)).toEqual([{ role: 'user', content: dryPulsesRewriteInstruction(true) }]);
+      expect(response.message).toBe(MEAL);
+    });
+
+    test('canned ones in the stock, or no « avec ce que j’ai »: the reply is kept', async () => {
+      const canned = setup({}, cooking, { complete: true, items: [row('Pois chiches secs', 500), row('Pois chiches en conserve', 2)] });
+      expect((await canned.service.handleRequest({ ...input, text: ASKED }, ctx)).message).toBe(COOKED);
+      expect(rewritten(canned.requests)).toBe(false);
+
+      const shopping = setup({}, cooking, { complete: true, items: [row('Pois chiches secs', 500)] });
+      expect((await shopping.service.handleRequest({ ...input, text: 'J’ai envie d’un curry de pois chiches ce soir' }, ctx)).message).toBe(COOKED);
+      expect(rewritten(shopping.requests)).toBe(false);
+    });
   });
 
   test('a meal for the dinner, without « ce soir », is for today', async () => {
