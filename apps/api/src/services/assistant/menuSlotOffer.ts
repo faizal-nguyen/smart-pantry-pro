@@ -68,6 +68,18 @@ export function slotFree(slot: WeekPlanSlot, dish: LibraryDish, upcoming: readon
     || (meal.recipe_name !== null && plain(meal.recipe_name) === plain(dish.name)));
 }
 
+/**
+ * « Tu veux que je le mette au menu jeudi soir ? » asked through ask_clarification: it changes nothing and asks what the
+ * button offers, so it does not hold the button back. The chef asked so on the iPhone (2026-12-11, 14 h 47), and the
+ * offer, kept for turns that only read, never came. Any other question keeps its own options.
+ */
+export function asksForMenu(action: { tool: string; result: unknown }): boolean {
+  if (action.tool !== 'ask_clarification' || !isRow(action.result)) return false;
+  const { question, options } = action.result;
+  const texts = [question, ...(Array.isArray(options) ? options : [])].filter((text): text is string => typeof text === 'string');
+  return texts.some(text => /\bmenu\b/u.test(plain(text)));
+}
+
 /** The reply names the dish the button would plan. */
 export function namesDish(message: string, dish: LibraryDish): boolean {
   return plain(message).includes(plain(dish.name));

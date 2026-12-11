@@ -26,13 +26,16 @@ const entry = (id: number, day: number, meal: string, name: string) =>
   ({ id: `88888888-0000-4000-8000-00000000000${id}`, week_start_date: '2026-12-07', day_of_week: day, meal_type: meal, recipe_name: name, servings: 2 });
 
 /** Today is Tuesday 8 December 2026, 11 h in Paris unless said otherwise. */
-function setup(options: { reply?: string; planned?: unknown[]; now?: string } = {}) {
+function setup(options: { reply?: string; planned?: unknown[]; now?: string; clarify?: { question: string; options: string[] } } = {}) {
   const requests: AICompletionRequest[] = [];
   const ai: AICompletionClient = { complete: jest.fn(async (request: AICompletionRequest) => {
     requests.push(request);
-    return requests.length === 1 && request.tools?.length
-      ? { content: '', model: request.model, usage, tool_calls: [{ id: 'lookup', name: 'suggest_recipes_for_context', arguments: '{"query":"ramen"}' }] }
-      : { content: options.reply ?? REPLY, model: request.model, usage };
+    if (requests.length === 1 && request.tools?.length)
+      return { content: '', model: request.model, usage, tool_calls: [{ id: 'lookup', name: 'suggest_recipes_for_context', arguments: '{"query":"ramen"}' }] };
+    // After the cards and the card read, the chef asks its own question (iPhone 2026-12-11, 14 h 47).
+    if (requests.length === 2 && options.clarify && request.tools?.length)
+      return { content: '', model: request.model, usage, tool_calls: [{ id: 'ask', name: 'ask_clarification', arguments: JSON.stringify(options.clarify) }] };
+    return { content: options.reply ?? REPLY, model: request.model, usage };
   }) } as unknown as AICompletionClient;
   const handlers = {
     suggest_recipes_for_context: { execute: jest.fn(async () => ({ result: lookup })) },
@@ -40,6 +43,7 @@ function setup(options: { reply?: string; planned?: unknown[]; now?: string } = 
       reference: { id: args.recipe_id, source: 'recipes' }, name: RAMEN.name,
       ingredients: [{ ingredient_name: 'Nouilles ramen', quantity: 200, unit: 'g', is_essential: true }], instructions: ['Cuire les nouilles 3 minutes.'] } })) },
     read_meal_plan: { execute: jest.fn(async () => ({ result: { entries: options.planned ?? [] } })) },
+    ask_clarification: { execute: jest.fn(async (_ctx: unknown, args: { question: string; options?: string[] }) => ({ result: { question: args.question, options: args.options ?? [] } })) },
     add_recipe_to_meal_plan: { execute: jest.fn(async () => ({ result: { entry_id: 'e', recipe_id: RAMEN_ID, recipe_name: RAMEN.name, date: '2026-12-10', meal_type: 'dinner' },
       reversibleAction: { tool: '_undo_stock_command', args: { original_command_id: 'c' } } })) },
   };
@@ -78,6 +82,27 @@ describe('a library dish asked for a named slot is offered for the menu (bench 2
     const response = await service.handleRequest({ ...input, text: RAMEN_REQUEST }, ctx);
     expect(response.message).toBe('Je te propose Chicken Katsu Ramen jeudi soir. Touche « Mettre au menu jeudi soir » si tu veux que je l’ajoute.');
     expect(response.choices?.map(choice => choice.label)).toEqual(['Mettre au menu jeudi soir']);
+  });
+
+  test('the chef asking « mets-le au menu ? » itself gets the button instead of its two options (iPhone 2026-12-11, 14 h 47)', async () => {
+    const { service, handlers, requests } = setup({ clarify: { question: 'Tu veux que je le mette au menu jeudi soir ?',
+      options: ['Oui, mets-le au menu', 'Non, je voulais juste une idée'] } });
+
+    const response = await service.handleRequest({ ...input, text: 'Je veux faire un ramen jeudi soir' }, ctx);
+
+    expect(response.actions_executed.map(action => action.tool)).toEqual(['suggest_recipes_for_context', 'read_recipe', 'ask_clarification']);
+    expect(handlers.add_recipe_to_meal_plan.execute).not.toHaveBeenCalled();
+    expect(response.choices).toEqual([{ label: 'Mettre au menu jeudi soir', reply: 'Mets Chicken Katsu Ramen au menu jeudi soir',
+      action: { tool: 'add_recipe_to_meal_plan', args: PLAN_ARGS } }]);
+    expect(JSON.stringify(requests[requests.length - 1].messages)).toContain(NOTE);
+  });
+
+  test('another question of the chef keeps its options and gets no button', async () => {
+    const { service } = setup({ clarify: { question: 'Tu as du bouillon de volaille ?', options: ['Oui', 'Non'] } });
+
+    const response = await service.handleRequest({ ...input, text: 'Je veux faire un ramen jeudi soir' }, ctx);
+
+    expect(response.choices).toEqual([{ label: 'Oui', reply: 'Oui' }, { label: 'Non', reply: 'Non' }]);
   });
 
   test('the tapped button plans it, without a model call', async () => {

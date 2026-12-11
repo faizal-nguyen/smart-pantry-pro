@@ -101,7 +101,7 @@ import { APOLOGY_REWRITE_INSTRUCTION, apologyOnly } from './apologyGuard.js';
 import { doubtAsked, looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
-import { librarySlotOffer, namesDish, type SlotOffer, type SlotOfferInput } from './menuSlotOffer.js';
+import { asksForMenu, librarySlotOffer, namesDish, type SlotOffer, type SlotOfferInput } from './menuSlotOffer.js';
 import { findPastExchanges, pastExchangeAsked, pastExchangesContext, type PastMatch } from './pastExchange.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
@@ -1207,7 +1207,7 @@ export class VoiceAgentService {
     // « Pour jeudi soir, j'ai envie de ramen »: the library dish asked for is offered for the slot named, as a button
     // (bench 2026-12-11, plat.05). A menu proposal of the model, an order or a write of this turn keeps its own path.
     const slotOffer = !menuOffer && !chosen && !weekPlan && !menuAsked && !toolIssue && !pending.length && !unverified.length &&
-      !RECIPE_ACTION.test(transcript) && executed.every(action => action.risk_tier === 'read')
+      !RECIPE_ACTION.test(transcript) && executed.every(action => action.risk_tier === 'read' || asksForMenu(action))
       ? this.slotOfferFor({ transcript, executed, upcoming, today, now: this.now(), servings: servingsAsked }, scopedTools) : null;
     menuOffer ??= slotOffer?.proposal ?? null;
 

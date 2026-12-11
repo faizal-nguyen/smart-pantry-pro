@@ -1,4 +1,4 @@
-import { librarySlotOffer, namesDish, requestedLibraryDish, slotAhead, slotFree, type SlotOfferInput } from '../menuSlotOffer';
+import { asksForMenu, librarySlotOffer, namesDish, requestedLibraryDish, slotAhead, slotFree, type SlotOfferInput } from '../menuSlotOffer';
 import type { UpcomingMeal } from '../upcomingMenu';
 
 const TODAY = '2026-12-08'; // a Tuesday
@@ -63,5 +63,21 @@ describe('the offer', () => {
   test('stays only under a reply that names the dish', () => {
     expect(namesDish('Pour jeudi soir, **Chicken Katsu Ramen** est mon choix.', DISH)).toBe(true);
     expect(namesDish('Pour jeudi soir, un ramen au poulet pané.', DISH)).toBe(false);
+  });
+});
+
+describe('a question of the chef about the menu', () => {
+  const asked = (question: string, options: string[] = []) => ({ tool: 'ask_clarification', result: { question, options } });
+
+  test('asks what the button offers (iPhone 2026-12-11, 14 h 47)', () => {
+    expect(asksForMenu(asked('Tu veux que je le mette au menu jeudi soir ?', ['Oui, mets-le au menu', 'Non, je voulais juste une idée']))).toBe(true);
+    expect(asksForMenu(asked('Je l’ajoute ?', ['Oui, au MENU de jeudi', 'Non']))).toBe(true);
+  });
+
+  test('another question, or another tool, does not', () => {
+    expect(asksForMenu(asked('Tu as du bouillon de volaille ?', ['Oui', 'Non']))).toBe(false);
+    expect(asksForMenu(asked('Tomate cerise ou tomate ronde ?'))).toBe(false);
+    expect(asksForMenu({ tool: 'add_recipe_to_meal_plan', result: { recipe_name: 'Chicken Katsu Ramen', note: 'menu' } })).toBe(false);
+    expect(asksForMenu({ tool: 'ask_clarification', result: null })).toBe(false);
   });
 });
