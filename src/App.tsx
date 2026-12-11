@@ -16,6 +16,9 @@ import { useUiV2 } from "./hooks/useUiVersion";
 // Pages critiques (chargées immédiatement)
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import { NewPasswordScreen } from "./components/kitchen-ui/auth/NewPasswordScreen";
+import { useRecoveryRedirect } from "./components/kitchen-ui/auth/useRecoveryRedirect";
+import { RESET_PATH } from "./components/kitchen-ui/auth/authModel";
 import NotFound from "./pages/NotFound";
 
 // Pages avec lazy loading (code splitting)
@@ -83,6 +86,8 @@ const queryClient = new QueryClient({
 
 const publicRoutes: RouteObject[] = [
   { path: "/auth", element: <Auth /> },
+  // Le nouveau mot de passe, depuis le lien de réinitialisation reçu par e-mail.
+  { path: RESET_PATH, element: <NewPasswordScreen /> },
   { path: "/share-target", element: withSuspense(ShareTarget) },
   { path: "/onboarding", element: withSuspense(OnboardingPage) },
   { path: "/confidentialite", element: withSuspense(PrivacyPolicyPage) },
@@ -133,6 +138,7 @@ const protectedRoutes: RouteObject[] = [
 const RootLayout = () => {
   const newVersion = useNewVersion();
   useUiV2();
+  useRecoveryRedirect();
   return (
     <>
       <NewVersionBanner available={newVersion} />

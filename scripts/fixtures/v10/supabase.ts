@@ -183,7 +183,12 @@ export const supabase = {
     getUser: async () => ({ data: { user: signedOut ? null : session.user }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), signOut: async () => ({ error: null }),
     signInWithPassword: async () => ({ data: { user: null, session: null }, error: { message: 'Invalid login credentials' } }),
-    signUp: async () => ({ data: { user: { id: 'nouveau-compte-fictif' }, session: null }, error: null }) },
+    signUp: async () => ({ data: { user: { id: 'nouveau-compte-fictif' }, session: null }, error: null }),
+    resetPasswordForEmail: async () => ({ data: {}, error: null }),
+    // Un mot de passe « ancien12 » est refusé comme identique à l'ancien ; les autres sont acceptés.
+    updateUser: async ({ password }: { password?: string }) => (password === 'ancien12'
+      ? { data: { user: null }, error: { code: 'same_password', message: 'New password should be different from the old password.' } }
+      : { data: { user: session.user }, error: null }) },
   from: (table: string) => { recordFixtureRequest(`table:${table}`); return new Query(table); }, channel: () => channel, removeChannel: async () => {},
   rpc: async (name: string) => { recordFixtureRequest(`rpc:${name}`); return { data: [], error: null }; },
   functions: { invoke: async () => ({ data: null, error: new Error('Service indisponible dans le test local.') }) },
