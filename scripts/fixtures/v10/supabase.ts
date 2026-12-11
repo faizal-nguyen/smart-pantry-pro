@@ -112,7 +112,7 @@ type Answer = { data: unknown; error: { message: string } | null; count: number 
 class Query implements PromiseLike<Answer> {
   private filters: Array<(row: Row) => boolean> = [];
   private mode = 'read'; private patch: Row = {}; private added: Row[] = []; private singleResult = false;
-  private offset=0;private maximum=Infinity;private sortKey:string|null=null;private ascending=true;
+  private offset=0;private maximum=Infinity;private sorts:Array<[string,boolean]>=[];
   constructor(private table: string) {}
   select() { return this; }
   eq(key: string,value: unknown) { this.filters.push(row => row[key] === value); return this; }
@@ -124,7 +124,8 @@ class Query implements PromiseLike<Answer> {
   or() { return this; }
   ilike(key:string,value:string) { const needle=value.replace(/^%|%$/g,'').replace(/\\([%_\\])/g,'$1').toLowerCase();this.filters.push(row=>String(row[key] ?? '').toLowerCase().includes(needle));return this; }
   gt(key: string,value: number) { this.filters.push(row => Number(row[key]) > value); return this; }
-  order(key:string,options?:{ ascending?:boolean }) { this.sortKey=key;this.ascending=options?.ascending!==false;return this; }
+  // Several orders: the first one decides, the next ones break ties (as in PostgREST). Numbers compare as numbers.
+  order(key:string,options?:{ ascending?:boolean }) { this.sorts.push([key,options?.ascending!==false]);return this; }
   limit(value:number) { this.maximum=value;return this; }
   range(from:number,to:number) { this.offset=from;this.maximum=to-from+1;return this; }
   abortSignal() { return this; }
@@ -158,7 +159,14 @@ class Query implements PromiseLike<Answer> {
     }
     if (this.mode!=='read') persistFixtureData();
     const count=rows.length;
-    if (this.sortKey) rows=[...rows].sort((a,b)=>String(a[this.sortKey!] ?? '').localeCompare(String(b[this.sortKey!] ?? ''))*(this.ascending ? 1:-1));
+    if (this.sorts.length) rows=[...rows].sort((a,b)=>{
+      for (const [key,ascending] of this.sorts) {
+        const left=a[key],right=b[key];
+        const order=typeof left==='number' && typeof right==='number' ? left-right : String(left ?? '').localeCompare(String(right ?? ''));
+        if (order) return order*(ascending ? 1:-1);
+      }
+      return 0;
+    });
     const mapped = rows.slice(this.offset,this.offset+this.maximum).map(row => ({ ...row,
       ...(row.product_id ? { product: data.products.find(product => product.id === row.product_id), products: data.products.find(product => product.id === row.product_id) } : {}),
       ...(this.table === 'weekly_meal_plans' ? { meal_plan_entries:(data.meal_plan_entries ?? []).filter(entry=>entry.meal_plan_id===row.id) } : {}),
@@ -167,6 +175,31 @@ class Query implements PromiseLike<Answer> {
     }));
     return Promise.resolve<Answer>({ data: this.singleResult ? mapped[0] ?? null : mapped, error: null, count }).then(resolve,reject);
   }
+}
+/**
+ * Refonte, édition d'une recette : la fonction d'enregistrement (20261211120000), simulée. `&saveFails=changed`
+ * (la recette a changé ailleurs), `invalid` ou `network` la fait échouer sans rien écrire.
+ */
+function updateRecipeWithIngredients(params: Row): { data: unknown; error: { message: string } | null } {
+  const failure = states.get('saveFails');
+  if (failure === 'changed') return { data: null, error: { message: 'RECIPE_CHANGED' } };
+  if (failure === 'invalid') return { data: null, error: { message: 'INVALID_INGREDIENT' } };
+  if (failure === 'network') return { data: null, error: { message: 'TypeError: Failed to fetch' } };
+  const recipe = data.recipes.find(row => row.id === params.p_recipe_id && row.user_id === OWNER);
+  if (!recipe) return { data: null, error: { message: 'RECIPE_NOT_FOUND' } };
+  if (recipe.updated_at !== params.p_expected_updated_at) return { data: null, error: { message: 'RECIPE_CHANGED' } };
+  const updatedAt = new Date().toISOString();
+  Object.assign(recipe, params.p_recipe as Row, { updated_at: updatedAt, nutrition_info: null });
+  const previous = data.recipe_ingredients.filter(row => row.recipe_id === recipe.id);
+  const added = (params.p_ingredients as Row[]).map((item, index) => {
+    const before = previous.find(row => row.id === item.id && row.ingredient_name === item.ingredient_name);
+    return { id: crypto.randomUUID(), recipe_id: recipe.id, ingredient_name: item.ingredient_name, quantity: item.quantity, unit: item.unit,
+      is_essential: item.is_essential, notes: item.notes, inventory_product_id: before?.inventory_product_id ?? null, order_index: index,
+      created_at: updatedAt };
+  });
+  data.recipe_ingredients = [...data.recipe_ingredients.filter(row => row.recipe_id !== recipe.id), ...added];
+  persistFixtureData();
+  return { data: { recipe_id: recipe.id, updated_at: updatedAt, ingredients: added.length }, error: null };
 }
 const channel = { on: () => channel, subscribe: () => channel, unsubscribe: async () => {} };
 /**
@@ -190,7 +223,11 @@ export const supabase = {
       ? { data: { user: null }, error: { code: 'same_password', message: 'New password should be different from the old password.' } }
       : { data: { user: session.user }, error: null }) },
   from: (table: string) => { recordFixtureRequest(`table:${table}`); return new Query(table); }, channel: () => channel, removeChannel: async () => {},
-  rpc: async (name: string) => { recordFixtureRequest(`rpc:${name}`); return { data: [], error: null }; },
+  rpc: async (name: string, params?: Row) => {
+    recordFixtureRequest(`rpc:${name}`);
+    if (name === 'update_recipe_with_ingredients' && params) return updateRecipeWithIngredients(params);
+    return { data: [], error: null };
+  },
   functions: { invoke: async () => ({ data: null, error: new Error('Service indisponible dans le test local.') }) },
   storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
 };

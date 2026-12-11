@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { Suspense, lazy, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +10,6 @@ import {
   Save, 
   Plus, 
   Trash2, 
-  Upload,
   X
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +17,22 @@ import { useRecipes } from "@/hooks/useRecipes";
 import { supabase } from "@/integrations/supabase/client";
 import { PhotoUploadError, uploadRecipePhoto } from "@/lib/photoUpload";
 import { NativeSelect } from '@/components/ui/native-select';
+import { useUiV2 } from '@/hooks/useUiVersion';
+
+// Nouvelle interface : l'édition d'une recette, enregistrée d'un seul tenant, chargée à la demande.
+const RecipeEditScreen = lazy(() => import('@/components/kitchen-ui/recipe-edit/RecipeEditScreen'));
+
+/** `/kitchen/recipes/:id/edit` : l'écran de la nouvelle interface, ou l'actuel tant que l'ancienne est choisie. */
+export default function RecipeEdit() {
+  if (useUiV2()) {
+    return (
+      <Suspense fallback={<p role="status" className="px-4 pt-6 text-sm">Chargement…</p>}>
+        <RecipeEditScreen />
+      </Suspense>
+    );
+  }
+  return <LegacyRecipeEdit />;
+}
 
 interface RecipeIngredient {
   id?: string;
@@ -28,10 +43,10 @@ interface RecipeIngredient {
   notes?: string;
 }
 
-const RecipeEdit = () => {
+const LegacyRecipeEdit = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { recipes, updateRecipe } = useRecipes();
+  const { recipes } = useRecipes();
   
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -716,5 +731,3 @@ const RecipeEdit = () => {
     </div>
   );
 };
-
-export default RecipeEdit;

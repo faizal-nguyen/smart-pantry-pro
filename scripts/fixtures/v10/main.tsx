@@ -36,6 +36,7 @@ import { dispatchAgentDbChanged } from '@/lib/agentEvents';
 import { CulinaryDesignContext } from '@/contexts/CulinaryDesignContext';
 import AssistantDashboard from '@/pages/assistant/AssistantDashboard';
 import InsightsPage from '@/pages/InsightsPage';
+import RecipeEdit from '@/pages/RecipeEdit';
 
 if(carnetScene) document.title='Kitchen OS — Démo · données fictives';
 // `still=1` (visual captures): framer-motion ends its animations at once; it ignores the reduced-motion preference.
@@ -109,6 +110,7 @@ function Fixture() {
     {!carnetScene && controls}
     <Routes><Route path="/onboarding" element={<OnboardingPage/>}/><Route path="/auth" element={<Auth/>}/><Route path="/auth/nouveau-mot-de-passe" element={<NewPasswordScreen/>}/><Route element={<AuthenticatedLayout/>}>
       <Route path="/kitchen" element={<KitchenDashboard/>}/><Route path="/kitchen/meal-planning" element={<MenusPage/>}/><Route path="/kitchen/meal-planning/proposition" element={<WeekProposalPage/>}/><Route path="/kitchen/cooking/:sessionId" element={<CookingSessionPage/>}/><Route path="/kitchen/recipes" element={<Recipes/>}/>
+      <Route path="/kitchen/recipes/:id/edit" element={<RecipeEdit/>}/>
       <Route path="/kitchen/recipes/:id" element={<RecipeDetail/>}/><Route path="/shopping/list" element={<SmartShoppingList/>}/><Route path="/shopping/week" element={<WeekShoppingPage/>}/><Route path="/shopping/ticket" element={<ReceiptScanPage/>}/><Route path="/insights" element={<InsightsPage/>}/>
       <Route path="/settings" element={<Settings/>}/><Route path="/fixture/manual" element={<ManualRecipe/>}/>
       <Route path="/assistant" element={<AssistantDashboard/>}/>

@@ -99,6 +99,7 @@
     "test:lot:dates:db": "python3 scripts/test-lot-dates-db.py",
     "test:packaging:db": "python3 scripts/test-packaging-db.py",
     "test:stock:edit:db": "python3 scripts/test-stock-edit-db.py",
+    "test:recipe:edit:db": "python3 scripts/test-recipe-edit-db.py",
     "test:v11:03:e0:db": "python3 scripts/test-v11-03-e0-reference-db.py",
     "test:assistant:memory:db": "python3 scripts/test-assistant-memory-thread-db.py",
     "test:assistant:actions:db": "python3 scripts/test-assistant-action-log-db.py",

@@ -23,7 +23,9 @@ export async function getRecipeDetails(owner:string,reference:RecipeReference,si
       is_essential:item.is_essential!==false,notes:item.notes,
     }));
   } else {
-    let query=supabase.from('recipe_ingredients').select('*').eq('recipe_id',recipe.id).order('created_at');
+    // L'ordre enregistré d'abord : un même enregistrement donne à tous ses ingrédients la même date.
+    let query=supabase.from('recipe_ingredients').select('*').eq('recipe_id',recipe.id)
+      .order('order_index',{ ascending:true,nullsFirst:false }).order('created_at');
     if (signal) query=query.abortSignal(signal);
     const { data,error }=await query;
     if (error) throw new ApiError('Les ingrédients ne peuvent pas être lus. Réessaie.',{ status:503,code:'RECIPE_DETAILS_UNAVAILABLE' });
