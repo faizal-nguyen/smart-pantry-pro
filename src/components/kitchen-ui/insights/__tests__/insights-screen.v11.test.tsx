@@ -204,13 +204,9 @@ test('le retour mène au Profil, ou au stock après une perte déclarée ; #pert
   expect(screen.getByText('Arrivée sur /pantry/inventory')).toBeInTheDocument();
 });
 
-test('l’écran s’ouvre en haut, sauf quand on vient voir ses pertes', () => {
+test('l’écran ne défile pas de lui-même : la remontée en haut est celle de la racine (useRouteArrival)', () => {
   ready();
-  const view = show();
-  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
-  view.unmount();
-  jest.mocked(window.scrollTo).mockClear();
-  show({ pathname: '/insights', hash: '#pertes' });
+  show();
   expect(window.scrollTo).not.toHaveBeenCalled();
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ChevronLeft } from 'lucide-react';
@@ -20,9 +20,6 @@ export default function InsightsScreen() {
   const [lossesSettled, setLossesSettled] = useState(false);
   const settleStock = useCallback(() => setStockSettled(true), []);
   const settleLosses = useCallback(() => setLossesSettled(true), []);
-  // L'application ne remonte pas en haut d'un écran à l'autre : venu du bas du Profil, le titre serait hors de vue.
-  const [arrivedAtLosses] = useState(hash === '#pertes');
-  useLayoutEffect(() => { if (!arrivedAtLosses) window.scrollTo(0, 0); }, [arrivedAtLosses]);
   // « Voir mes pertes » et les anciennes adresses mènent à #pertes. Le stock, au-dessus, change de hauteur en se
   // chargeant : on ne défile qu'une fois les deux sections lues, sinon la section tomberait hors de l'écran.
   useEffect(() => {

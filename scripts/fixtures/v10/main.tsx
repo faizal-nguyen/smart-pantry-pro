@@ -32,6 +32,7 @@ import { RECIPE, CATALOG, WRAPPER, OWNER, data, failures, persistFixtureData } f
 import { reviewSceneStock } from './inventoryReview';
 import '@/index.css';
 import { useTheme } from '@/hooks/useTheme';
+import { useRouteArrival } from '@/hooks/useRouteArrival';
 import { dispatchAgentDbChanged } from '@/lib/agentEvents';
 import { CulinaryDesignContext } from '@/contexts/CulinaryDesignContext';
 import AssistantDashboard from '@/pages/assistant/AssistantDashboard';
@@ -60,6 +61,8 @@ function ManualRecipe() {
 }
 function Fixture() {
   const route = useLocation();
+  // Comme la racine de l'application : chaque nouvel écran s'ouvre en haut, son titre reçoit le focus.
+  useRouteArrival();
   const queries=useQueryClient();
   const loadMemory=()=>{
     data.assistant_memory_items=[

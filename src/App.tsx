@@ -12,6 +12,7 @@ import NewVersionBanner from "./components/layout/NewVersionBanner";
 import RouteError from "./components/RouteError";
 import { useNewVersion } from "./hooks/useNewVersion";
 import { useUiV2 } from "./hooks/useUiVersion";
+import { useRouteArrival } from "./hooks/useRouteArrival";
 
 // Pages critiques (chargées immédiatement)
 import Index from "./pages/Index";
@@ -139,6 +140,8 @@ const RootLayout = () => {
   const newVersion = useNewVersion();
   useUiV2();
   useRecoveryRedirect();
+  // Chaque nouvel écran s'ouvre en haut, et son titre reçoit le focus.
+  useRouteArrival();
   return (
     <>
       <NewVersionBanner available={newVersion} />
