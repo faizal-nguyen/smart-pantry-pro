@@ -6,8 +6,13 @@ import { routineDestination } from '@/lib/routineRoutes';
 import { useAuthSessionOptional } from '@/hooks/useAuthenticatedUser';
 
 import KitchenBrand from '@/components/navigation/KitchenBrand';
+import { AuthScreen } from '@/components/kitchen-ui/auth/AuthScreen';
+import { useUiV2 } from '@/hooks/useUiVersion';
 
-const Auth = () => {
+/** La connexion : celle de la nouvelle interface, ou l'écran actuel tant que l'ancienne est choisie. */
+const Auth = () => (useUiV2() ? <AuthScreen /> : <LegacyAuth />);
+
+const LegacyAuth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
