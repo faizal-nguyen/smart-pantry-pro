@@ -2222,10 +2222,12 @@ describe('a dish the library answers: no Web search, no list of ideas (angles mo
     return { response, requests };
   }
 
-  it('the follow-up offers read_recipe, not search_web_recipes, and the ideas are dropped', async () => {
+  it('the server reads the library dish, the follow-up offers no Web search, and the ideas are dropped', async () => {
     const { response, requests } = run('Pour jeudi soir, j’ai envie de ramen', [RAMEN]);
-    const message = (await response).message;
-    expect(requests[1].tools?.map(t => t.function.name)).toContain('read_recipe');
+    const done = await response;
+    const message = done.message;
+    // Bench 2026-12-11: the server reads the recipe found itself, so the reply gives its quantities.
+    expect(done.actions_executed.find(action => action.tool === 'read_recipe')?.args).toEqual(expect.objectContaining({ recipe_id: RAMEN.id }));
     expect(requests[1].tools?.map(t => t.function.name)).not.toContain('search_web_recipes');
     expect(message).toBe('**Chicken Katsu Ramen** est mon choix pour jeudi : il te manque les nouilles et le panko.\n\nJe le mets au menu de jeudi soir ?');
   });

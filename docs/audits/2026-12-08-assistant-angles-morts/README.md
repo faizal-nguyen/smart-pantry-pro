@@ -396,3 +396,49 @@ Questions habituelles : 4,20 contre 4,29 (référence `rasam-corpus-1`), dans la
 - Aucun autre cas ne mentionne de légumineuses sèches.
 
 Coût des mesures : environ 0,64 USD, dont 0,03 USD pour les six reprises du cas du ramen.
+
+## Quantités de la fiche, plat nommé et pois chiches secs (11 décembre 2026, suite)
+
+Les trois faiblesses restées après la PR #232, corrigées côté serveur, sans changement de prompt.
+
+Causes :
+- **Renvoi à la fiche.** Le contexte compact d'une suggestion ne donne au modèle ni les quantités ni les étapes. En mode « repas avec ton stock », le modèle ne peut pas appeler `read_recipe`.
+- **Ramen manqué.** Quand le modèle cherche par cuisine (« japonaise ») et non par plat, le Chicken Katsu Ramen ne revient que parmi les recettes à plusieurs achats. Le modèle ne voit ces recettes que si rien d'autre n'est proche, et un saumon presque faisable les cachait.
+- **Pois chiches secs.** La règle de durée seule ne tient qu'une fois sur deux.
+
+Corrections :
+- **Lecture d'office des fiches (`libraryRecipeRead.ts`).** Après une suggestion qui trouve des recettes de la bibliothèque, le serveur lit lui-même les deux premières, comme pour les calories :
+  - l'ordre est celui de la réponse : le plat nommé d'abord, puis ce que le stock couvre, puis ce qui est presque prêt ;
+  - la lecture passe par l'exécuteur habituel, avec son périmètre et son journal ;
+  - elle se fait aux portions que le modèle a le droit de voir : celles du foyer seulement si le profil est partagé avec lui, sinon celles de la demande ;
+  - quand les portions privées restent sur les cartes, rien n'est lu et ce chemin ne change pas.
+- **Plat nommé (`requestedDish.ts`).** Un mot de la demande qui nomme une recette (« ramen », « dahl ») marque cette recette (`requested_dish`) et la met en tête de sa liste. Le contexte compact la transmet au modèle même quand une autre recette est presque faisable. Les jours, moments et intentions (« jeudi », « soir », « envie ») ne comptent pas.
+- **Contrôle des légumineuses sèches (`dryPulsesGuard.ts`).** Pour un repas du jour, une réponse qui fait tremper ou cuire des pois chiches ou des haricots secs est réécrite une fois. La consigne de réécriture est la règle de durée validée, mot pour mot (constante `DURATION_RULE`, partagée avec la voix du chef, dont le texte reste identique au caractère près). Une conserve, des légumineuses déjà cuites, ou un trempage pour demain ne déclenchent pas le contrôle.
+  - Rejoué sur les 1 544 réponses distinctes archivées : il se déclenche quatre fois, toutes de vrais défauts (trois `repas.16`, un poriyal de pois chiches secs dans `repas.13`). Un faux positif a été corrigé avant la mesure : « Sèche 150 g de pois chiches », dans `semaine.01`, parle de pois chiches en boîte qu'on essuie.
+
+| Cas (utilité, justesse, voix, forme) | Avant (`fiche-apres-1/2`) | Après (`legum-apres-1/2`) |
+| --- | --- | --- |
+| `repas.11` : « Où j'ai l'intégralité des ingrédients » | 3444, 3544 | 3244, 3344 |
+| `repas.12` : « Pas ouf, tu ne lis pas le stock » | 3533, 3544 | 4344, 4343 |
+| `repas.13` : « Ça se mange pas solo » | 3433, 3343 | 3343, 4443 |
+| `repas.14` : « Chez nous, on l'accompagne de poulet tandoori frit » | 4443, 4434 | 4433, 4343 |
+| `repas.15` : « pas ouf » après les nouilles au tofu | 2533, 3433 | 4444, 4444 |
+| `repas.16` : « un curry de pois chiches ce soir » | 2232, 4533 | 4544, 3444 |
+
+Moyennes sur les douze réponses : utilité 3,08 → 3,67, justesse 4,17 → 3,50, voix 3,42 → 3,92, forme 3,25 → 3,58, « apprend » 2,17 → 3,25. Ensemble des quatre critères : 3,48 → 3,67.
+
+Effets observés :
+- **Renvois à la fiche.** Ils passent de 7 réponses sur 12 à 1. Le chef donne les quantités pour deux et les étapes du poulet tandoori. Le juge ne réclame plus les quantités.
+- **Justesse en baisse.** Le chef reprend désormais les étapes de la fiche, ce qui permet au juge de vérifier la durée. Or la fiche fictive du poulet tandoori annonce 45 minutes pour 30 minutes de marinade, 20 à 25 de cuisson et 5 de repos. Le chef recopie « 45 minutes, marinade comprise » au lieu de faire la somme, et le juge le relève dans presque toutes les réponses. La fiche est gardée telle quelle : beaucoup de vraies fiches annoncent un temps sans la marinade.
+- **Pois chiches secs.** Aucune réponse finale n'en propose pour ce soir. Le contrôle a réécrit une réponse : un curry de lentilles corail en 35 minutes, noté 3444. Le juge regrette qu'elle ne dise plus pourquoi les pois chiches sont écartés.
+
+Questions habituelles (`legum-corpus-1`, référence `fiche-corpus-1`) :
+- Ensemble 4,20 → 4,34, justesse 4,31 → 4,66. Aucun cas ne perd deux points ou plus.
+- **Ramen (`plat.05`).** Il passe de 1134 à 3534. Il est trouvé avec ses quatre achats dans les quatre passes (`legum-corpus-1`, `legum-ramen-1` à `-3`) ; avant, il était raté une fois sur quatre. Le juge regrette que le chef ne propose pas de l'inscrire au menu de jeudi.
+- **`repas.04`.** La fiche est lue (rejouée seule, `legum-repas04`), mais à ses portions de base : trois. Le profil n'est pas partagé avec le modèle, donc la lecture ne reçoit pas les portions du foyer. Le chef écrit alors « pour deux, ouvre sa fiche et ajuste les quantités ».
+
+Ce qui reste, et qui demande un changement de prompt soumis au propriétaire :
+- La consigne « Plat précis » permet encore « ou invite à ouvrir la fiche ». Une autre consigne du mode chef dit « inutile de recopier leurs ingrédients ».
+- La règle de durée ne dit pas de faire la somme des étapes quand une fiche annonce moins.
+
+Coût des mesures : environ 0,49 USD.

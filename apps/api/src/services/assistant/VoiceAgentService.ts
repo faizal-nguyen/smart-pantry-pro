@@ -37,7 +37,7 @@ import { StockCommandError } from '../stock/StockCommandService.js';
 import { sameMemoryPolicy } from './MemoryPolicy.js';
 import { memoryModelToolResult } from './MemoryModelOutput.js';
 import { ConversationSummaryService, type SummaryResult } from './ConversationSummaryService.js';
-import { recommendationModelContext,recommendationProfileChanged,recommendationUsesCardPortions } from '../recommendations/RecommendationModelContext.js';
+import { modelServings,recommendationModelContext,recommendationProfileChanged,recommendationUsesCardPortions } from '../recommendations/RecommendationModelContext.js';
 
 import type {
   AICompletionClient,
@@ -105,6 +105,9 @@ import { findPastExchanges, pastExchangeAsked, pastExchangesContext, type PastMa
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
 import { calorieRecipeToRead } from './calorieQuestion.js';
+import { libraryRecipesToRead } from './libraryRecipeRead.js';
+import { markRequestedDishes } from './requestedDish.js';
+import { DRY_PULSES_REWRITE_INSTRUCTION, asksForToday, dryPulsesForToday } from './dryPulsesGuard.js';
 import { stockClaimRewriteInstruction, unsupportedStockClaims } from './stockClaimGuard.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
@@ -230,6 +233,8 @@ export interface VoiceAgentRequestInput {
 
 /** A choice the client may send back as `choice`: the exact action of one candidate. */
 export interface RecipeChoiceAction { tool: string; args: Record<string, unknown> }
+/** The server's own reads of the library recipes a meal request found. */
+const LIBRARY_READ_ID = 'library-recipe-read-';
 const CHOICE_CALL_ID = 'tapped-choice';
 
 export interface ExecutedActionDescriptor {
@@ -549,6 +554,22 @@ export class VoiceAgentService {
     }
   }
 
+  private async withoutDryPulses(message: string, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
+    guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
+    if (!dryPulsesForToday(message)) return message;
+    console.warn('[assistant.dry_pulses_guard] rewriting');
+    try {
+      const rewrite = await this.callLLMSafe(invocation, role, [
+        ...context,
+        { role: 'assistant', content: message },
+        { role: 'user', content: DRY_PULSES_REWRITE_INSTRUCTION },
+      ], [], guard, 'dry_pulses_rewrite');
+      return rewrite.content?.trim() || message;
+    } catch {
+      return message;
+    }
+  }
+
   private async previewPending(tool: string, args: unknown, ctx: ToolExecutionContext): Promise<string[] | undefined> {
     if (!this.handlerRegistry.has(tool)) return undefined;
     const handler = this.handlerRegistry.get(tool);
@@ -838,13 +859,15 @@ export class VoiceAgentService {
     let library: Promise<RecipeName[] | null> | null = null;
     const loadLibrary = () => (library ??= loadRecipeLibrary(ctx));
 
+    // The ids of the library recipes the server reads itself: the only calls a stock meal allows past its lookup.
+    const libraryReadIds = new Set<string>();
     for (let i = 0; i < toolCalls.length; i++) {
       try { invocation.checkWork(); } catch { toolIssue=true; break; }
       let tc = toolCalls[i];
       const pantryLibraryLookup = pantryRecipes && tc.name === 'suggest_recipes_for_context';
       if (groceryReviewPending && tc.name === 'add_inventory_items') { outcomes.set(tc.id,{status:'forbidden_scope'}); toolIssue=true; continue; }
       if (input.allowedTools && !input.allowedTools.includes(tc.name as ToolName)) { outcomes.set(tc.id,{status:'forbidden_scope'}); toolIssue=true; continue; }
-      if (pantryRecipes && i > 0 && (tc.name !== 'suggest_recipes_for_context' || executed.some(action => action.tool === tc.name))) {
+      if (pantryRecipes && i > 0 && !libraryReadIds.has(tc.id) && (tc.name !== 'suggest_recipes_for_context' || executed.some(action => action.tool === tc.name))) {
         outcomes.set(tc.id, { status: 'forbidden_scope' });
         toolIssue = true;
         continue;
@@ -1015,7 +1038,9 @@ export class VoiceAgentService {
             parsedArgs,
           );
           // « Où j'ai l'intégralité des ingrédients »: a recipe that needs a purchase is neither offered nor shown (2026-12-10).
-          const execResult = pantryLibraryLookup && allInStock ? onlyCookable(exec.result) : exec.result;
+          // The recipes the request names come first and reach the model (bench 2026-12-11, plat.05).
+          const named = tc.name === 'suggest_recipes_for_context' ? markRequestedDishes(exec.result, transcript) : exec.result;
+          const execResult = pantryLibraryLookup && allInStock ? onlyCookable(named) : named;
           if(exec.extraCostUsd!==undefined) invocation.addToolCost(planned.id,tc.name,exec.extraCostUsd);
           await this.writer.markExecuted(planned.id, {
             result: ['read_user_memories','search_conversation_history'].includes(tc.name)
@@ -1098,6 +1123,21 @@ export class VoiceAgentService {
         ? calorieRecipeToRead(transcript,executed) : null;
       if (calorieRecipe) {
         toolCalls.push({ id:'calorie-recipe-read',name:'read_recipe',arguments:JSON.stringify(calorieRecipe) });
+        continue;
+      }
+      // The library recipes a meal request found are read too, so the reply gives their quantities and steps
+      // instead of sending the person to the card (bench 2026-12-11, owner's go).
+      const libraryReads=i===toolCalls.length-1 && !chosen && !weekPlan && !toolIssue && !pending.length && !unverified.length &&
+        !RECIPE_ACTION.test(transcript) && !libraryReadIds.size && !toolCalls.some(call=>call.name==='read_recipe') &&
+        executed.length>0 && executed.every(action=>action.risk_tier==='read') && (!input.allowedTools || input.allowedTools.includes('read_recipe')) && this.handlerRegistry.has('read_recipe') &&
+        // Private portions stay on the cards, whose reply replaces the model's: that path is left as it was.
+        !executed.some(action=>recommendationUsesCardPortions(action.result,allowedProfileVersion))
+        ? libraryRecipesToRead(executed,recipe=>modelServings(recipe,allowedProfileVersion)).slice(0, Math.max(0, this.maxToolCalls - toolCalls.length)) : [];
+      if (libraryReads.length) {
+        libraryReads.forEach((recipe, index) => {
+          libraryReadIds.add(`${LIBRARY_READ_ID}${index}`);
+          toolCalls.push({ id:`${LIBRARY_READ_ID}${index}`,name:'read_recipe',arguments:JSON.stringify(recipe) });
+        });
         continue;
       }
       // Permit one bounded follow-up after reads, so read → write ("ajoute…"
@@ -1399,6 +1439,10 @@ export class VoiceAgentService {
     // A reply that only owns a mistake is rewritten into the corrected answer (owner decision, 2026-12-10).
     if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read'))
       message = await this.withoutApologies(message, answerContext, invocation, answerRole, providerGuard);
+    // A meal for today built on dry chickpeas or beans is rewritten under the rule on the announced time (owner, 2026-12-11).
+    if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read') &&
+        (mealStock || asksForToday([transcript, ...earlierUserMessages.slice(-3)])))
+      message = await this.withoutDryPulses(message, answerContext, invocation, answerRole, providerGuard);
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
     // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given

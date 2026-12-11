@@ -17,6 +17,12 @@ function portionsBelongOnCard(recipe: Record<string, unknown> | null, allowedPro
     (recipe?.servings ?? null) !== (facts.servings ?? null);
 }
 
+/** The portions of a recommended recipe the model may see: the household's only when the profile is shared with it. */
+export function modelServings(recipe: Record<string, unknown>, allowedProfileVersion?: number): unknown {
+  if (portionsBelongOnCard(recipe, allowedProfileVersion)) return undefined;
+  return mayShareProfile(recipe, allowedProfileVersion) ? recipe.servings : object(recipe.recipe_facts)?.servings;
+}
+
 export function recommendationUsesCardPortions(value: unknown, allowedProfileVersion?: number): boolean {
   const result = object(value);
   return ['cookable_now', 'almost_cookable', 'verify_suggestions', 'recipes'].some(bucket =>
@@ -59,6 +65,8 @@ export function recommendationModelContext(value: unknown, allowedProfileVersion
     }
     return {
       id: recipe.id, name: text(recipe.name, 120), reference: { id: object(recipe.reference)?.id, source: object(recipe.reference)?.source },
+      // Named by the request (« j'ai envie de ramen » → « Chicken Katsu Ramen »), marked by the agent.
+      ...(recipe.requested_dish === true ? { requested_dish: true } : {}),
       meal_type: text(recipe.meal_type, 40),
       duration_minutes: recipe.duration_minutes,
       ...(object(recipe.goal_evidence) ? {goal_evidence:recipe.goal_evidence} : {}),
@@ -103,9 +111,11 @@ export function recommendationModelContext(value: unknown, allowedProfileVersion
     verify_suggestions: list(result.verify_suggestions).slice(0, 2).map(candidate),
     // The library matches that need several purchases, shown as cards under the answer: when nothing is cookable or
     // nearly, the model must know them (iPhone 2026-12-07: « aucune recette enregistrée » above a Chicken Katsu Ramen
-    // card). Otherwise they would only pad an answer that has better options.
-    recent_suggestions: cookable.length || list(result.almost_cookable).length ? []
-      : list(result.recent_suggestions).slice(0, RECENT_FOR_MODEL).map(candidate),
+    // card). Otherwise they would only pad an answer that has better options, unless the request names them: searched
+    // by cuisine, the Chicken Katsu Ramen hid behind a salmon nearly cookable (bench 2026-12-11, plat.05).
+    recent_suggestions: (cookable.length || list(result.almost_cookable).length
+      ? list(result.recent_suggestions).filter(item => object(item)?.requested_dish === true) : list(result.recent_suggestions))
+      .slice(0, RECENT_FOR_MODEL).map(candidate),
     excluded_suggestions: list(result.excluded_suggestions).filter(mayShare).slice(0, 2).map(candidate),
     ...(Array.isArray(result.recipes) ? { recipes: result.recipes.slice(0, 3).map(candidate) } : {}),
     note: 'Les cartes dans l’application portent les explications complètes. Seules les raisons présentes ici peuvent être expliquées. Ne déduisez aucune allergie ni besoin de santé et ne certifiez pas une compatibilité. Une exclusion de la demande (« sans X ») n’est appliquée que si elle figure dans request_constraints, et seulement d’après le nom des ingrédients.',

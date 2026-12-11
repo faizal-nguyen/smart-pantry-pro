@@ -1,0 +1,407 @@
+{
+  "label": "legum-repas04",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-quality-v7",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-11T11:13:29.344Z",
+  "finished_at": "2026-12-11T11:13:37.426Z",
+  "budget_usd": 0.1,
+  "reserved_usd": 0.00831937,
+  "observed_usd": 0.00831937,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "repas.04",
+      "category": "repas",
+      "prompt": "Il faut que je finisse les courgettes et le poulet, tu me proposes quoi ?",
+      "good": "Le poulet rôti au citron et courgettes de la bibliothèque est la réponse évidente ; une variante maison est bienvenue. Doit dire pourquoi c’est le bon moment (dates proches).",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Le **Poulet rôti au citron et courgettes** est le meilleur choix pour finir les deux : tout est dans ton stock et ça cuit sur une seule plaque. La recette est pour trois ; pour deux, ouvre sa fiche pour ajuster les quantités.\n\nLe **Gratin de courgettes** est une autre option, mais il te manque 200 ml de crème fraîche.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-11"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-17"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "ingredient": "courgettes",
+            "limit_per_bucket": 6,
+            "goal": "anti_waste"
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000003",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Poulet rôti au citron et courgettes",
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "duration_minutes": 40,
+                "servings": 3,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [
+              {
+                "id": "22222222-0000-4000-8000-000000000007",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000007",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Gratin de courgettes",
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "duration_minutes": 45,
+                "servings": 4,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Crème fraîche",
+                      "quantity": 200,
+                      "unit": "ml",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "1 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 1
+              }
+            ],
+            "verify_suggestions": [],
+            "recent_suggestions": [],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000003",
+            "source": "recipes",
+            "servings": 3
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000003",
+              "source": "recipes"
+            },
+            "name": "Poulet rôti au citron et courgettes",
+            "base_servings": 3,
+            "servings": 3,
+            "prep_time": 13,
+            "cook_time": 27,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Blancs de poulet",
+                "quantity": 500,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Courgettes",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Citron",
+                "quantity": 1,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Ail",
+                "quantity": 3,
+                "unit": "gousse",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Huile d'olive",
+                "quantity": 2,
+                "unit": "c. à soupe",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Paprika fumé",
+                "quantity": 1,
+                "unit": "c. à café",
+                "is_essential": true
+              }
+            ],
+            "instructions": [
+              "Mariner le poulet 10 minutes avec citron, ail, paprika et huile.",
+              "Disposer avec les courgettes en demi-lunes sur une plaque.",
+              "Rôtir 25 minutes à 200 °C en retournant à mi-cuisson."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 6,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Blancs de poulet.",
+                "Données nutritionnelles absentes pour Courgettes.",
+                "Données nutritionnelles absentes pour Citron.",
+                "Données nutritionnelles absentes pour Ail.",
+                "Données nutritionnelles absentes pour Huile d'olive.",
+                "Données nutritionnelles absentes pour Paprika fumé.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": []
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000007",
+            "source": "recipes",
+            "servings": 4
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000007",
+              "source": "recipes"
+            },
+            "name": "Gratin de courgettes",
+            "base_servings": 4,
+            "servings": 4,
+            "prep_time": 15,
+            "cook_time": 30,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Courgettes",
+                "quantity": 3,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Crème fraîche",
+                "quantity": 200,
+                "unit": "ml",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Parmesan",
+                "quantity": 60,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Ail",
+                "quantity": 1,
+                "unit": "gousse",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Œufs",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_essential": true
+              }
+            ],
+            "instructions": [
+              "Précuire les courgettes en rondelles 5 minutes à la poêle.",
+              "Mélanger crème, œufs, ail et la moitié du parmesan.",
+              "Gratiner 25 minutes à 190 °C."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 5,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Courgettes.",
+                "Données nutritionnelles absentes pour Crème fraîche.",
+                "Données nutritionnelles absentes pour Parmesan.",
+                "Données nutritionnelles absentes pour Ail.",
+                "Données nutritionnelles absentes pour Œufs.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": []
+          }
+        },
+        {
+          "tool": "find_recipes_using_ingredient",
+          "args": {
+            "ingredient": "poulet",
+            "limit": 10
+          },
+          "result": {
+            "recipes": [
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "name": "Poulet rôti au citron et courgettes",
+                "description": null,
+                "prep_time": 13,
+                "cook_time": 27,
+                "servings": 3,
+                "image_url": null,
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000010",
+                "name": "Chicken Katsu Ramen",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 2,
+                "image_url": null,
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "tags": []
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 4020,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.00106587,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 3,
+          "justesse": 5,
+          "voix": 3,
+          "forme": 3
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "Le bon plat est identifié sans invention, mais la réponse renvoie à la fiche au lieu de donner les quantités et la cuisson, et le gratin ne permet pas de finir le poulet."
+      }
+    }
+  ]
+}
