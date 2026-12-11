@@ -437,8 +437,31 @@ Questions habituelles (`legum-corpus-1`, référence `fiche-corpus-1`) :
 - **Ramen (`plat.05`).** Il passe de 1134 à 3534. Il est trouvé avec ses quatre achats dans les quatre passes (`legum-corpus-1`, `legum-ramen-1` à `-3`) ; avant, il était raté une fois sur quatre. Le juge regrette que le chef ne propose pas de l'inscrire au menu de jeudi.
 - **`repas.04`.** La fiche est lue (rejouée seule, `legum-repas04`), mais à ses portions de base : trois. Le profil n'est pas partagé avec le modèle, donc la lecture ne reçoit pas les portions du foyer. Le chef écrit alors « pour deux, ouvre sa fiche et ajuste les quantités ».
 
-Ce qui reste, et qui demande un changement de prompt soumis au propriétaire :
-- La consigne « Plat précis » permet encore « ou invite à ouvrir la fiche ». Une autre consigne du mode chef dit « inutile de recopier leurs ingrédients ».
-- La règle de durée ne dit pas de faire la somme des étapes quand une fiche annonce moins.
-
 Coût des mesures : environ 0,49 USD.
+
+### Textes de prompt A, B et C (validés par le propriétaire le 11 décembre 2026)
+
+- **A. « Plat précis » (mode chef).** « Pour une fiche enregistrée, reprends les quantités et les étapes de read_recipe, ramenées au nombre de personnes du repas et arrondies à une mesure de cuisine ; ne renvoie pas à la fiche pour les quantités. » Il remplace « reprends les détails de read_recipe ou invite à ouvrir la fiche ».
+- **B. Cartes (mode chef).** « L'UI affiche déjà les cartes recettes en parallèle : ne recopie pas les ingrédients des autres cartes, mais donne ceux du plat que tu choisis, avec leurs quantités. » Il remplace « inutile de recopier leurs ingrédients ».
+- **C. Règle de durée.** Ajout : « Quand une fiche annonce une durée plus courte que la somme de ses étapes (une marinade, un repos), annonce la somme. » La réécriture des légumineuses sèches reprend la règle entière, donc cette phrase aussi.
+- La consigne des portions privées (« si details_on_card=true, renvoie à la carte ») ne change pas.
+
+| Six cas `repas.11` à `.16`, deux passes | Production (`fiche-apres`) | Serveur seul (`legum-apres`) | Serveur et textes (`abc-apres`) |
+| --- | --- | --- | --- |
+| Utilité | 3,08 | 3,67 | 3,75 |
+| Justesse | 4,17 | 3,50 | 3,50 |
+| Voix | 3,42 | 3,92 | 3,83 |
+| Forme | 3,25 | 3,58 | 3,92 |
+| Ensemble | 3,48 | 3,67 | 3,75 |
+| Réponses qui citent la fiche | 7 sur 12 | 1 sur 12 | 1 sur 12 |
+
+Questions habituelles (`abc-corpus-1`) : ensemble 4,34, comme `legum-corpus-1`, contre 4,20 en production ; justesse 4,52.
+- **`repas.04`.** Il passe de 3533 à 4545 : « Pour deux, compte 350 g de blancs de poulet, 2 courgettes, ½ citron… », puis les étapes, au lieu de « ouvre sa fiche et ajuste les quantités ».
+- Deux cas de substitution perdent deux points, sur des conseils sans lien avec la bibliothèque (le mirin d'une teriyaki, un gratin). Ils sont comptés comme du bruit du juge.
+
+Ce qui reste :
+- **Durée d'une fiche dont les étapes dépassent le temps annoncé.** Le texte C ne suffit pas : le chef annonce 50 minutes au lieu de 45 pour le poulet tandoori, et non la somme des étapes (environ 1 h 05). Une prochaine piste, côté serveur : additionner les durées écrites dans les étapes lues et donner ce total au modèle.
+- **Réponse réécrite pour les pois chiches.** Elle ne dit plus pourquoi les pois chiches secs sont écartés, et ne propose pas de les mettre à tremper pour demain.
+- **Ramen (`plat.05`).** Le chef ne propose pas de l'inscrire au menu de jeudi.
+
+Coût des mesures avec les textes : environ 0,46 USD.

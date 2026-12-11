@@ -555,8 +555,17 @@ describe('a meal from the stock alone, and what follows it (iPhone 2026-12-10, r
     expect(ASSISTANT_VOICE).toContain('propose ensuite en option un ou deux accompagnements qui vont avec : la cuisine indienne en a toujours (un curry, une viande tandoori, un légume sauté, un raïta). Cite d\'abord une recette de sa bibliothèque qui s\'y prête, sinon ce que son stock permet, et laisse-la choisir.');
   });
 
+  test('a saved recipe is given with its quantities, not sent to its card (owner, 2026-12-11)', () => {
+    for (const prompt of [chefSystemPrompt(false), chefSystemPrompt(false, null, true)]) {
+      expect(prompt).toContain('Pour une fiche enregistrée, reprends les quantités et les étapes de read_recipe, ramenées au nombre de personnes du repas et arrondies à une mesure de cuisine ; ne renvoie pas à la fiche pour les quantités.');
+      expect(prompt).toContain('L\'UI affiche déjà les cartes recettes en parallèle : ne recopie pas les ingrédients des autres cartes, mais donne ceux du plat que tu choisis, avec leurs quantités.');
+      expect(prompt).not.toContain('invite à ouvrir la fiche');
+    }
+  });
+
   test('the announced time covers the whole meal, and dry chickpeas are not for tonight (owner, 2026-12-11)', () => {
     expect(ASSISTANT_VOICE).toContain('La durée annoncée couvre tout le repas, étapes longues comprises : jamais moins qu\'une étape que tu cites.');
+    expect(ASSISTANT_VOICE).toContain('Quand une fiche annonce une durée plus courte que la somme de ses étapes (une marinade, un repos), annonce la somme.');
     expect(ASSISTANT_VOICE).toContain('Pour un repas du jour, ne propose pas de pois chiches ni de haricots secs, qui demandent un trempage de plusieurs heures puis une longue cuisson, sauf s\'ils sont en conserve ou déjà cuits.');
   });
 });
