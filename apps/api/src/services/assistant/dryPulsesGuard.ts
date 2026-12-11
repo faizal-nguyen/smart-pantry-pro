@@ -31,6 +31,12 @@ const TOMORROW = '(?<!jusqu a )(?:demain|lendemain)';
 const DEFERRED = new RegExp(`\\b(?:${TOMORROW}|(?<!trempes )la veille|plus tard|une autre fois|prochaine|pas pour ce soir|pas ce soir|ne seront pas prets?|en conserve|deja cuits?|cuits d avance|bocal)\\b`, 'u');
 // « Mets-les à tremper ce soir. Demain, … »: the plan for tomorrow can sit in the sentence just before or after.
 const NEXT_TO_TOMORROW = new RegExp(`\\b${TOMORROW}\\b`, 'u');
+// Another day, or not now: the cooked or canned ones of such a sentence are not for this meal.
+const LATER = new RegExp(`\\b(?:${TOMORROW}|la veille|plus tard|une autre fois|prochaine|pas pour ce soir|pas ce soir|ne seront pas prets?)\\b`, 'u');
+// A quantity of them, dry or not: « 300 g de pois chiches cuits », « 1 boîte de pois chiches ».
+const ANY_QUANTITY = new RegExp(`\\b(?:\\d+(?:[.,]\\d+)?\\s*(?:g|kg|grammes?)|(?:\\d+|une?|deux|½)\\s+(?:boites?|bocal|bocaux|conserves?))\\s+(?:de\\s+|d\\s+)?${PULSE}\\b`, 'u');
+// Said of a stock row: only these are dry (« Pois chiches secs »); « Pois chiches », « en conserve », « cuits » are ready.
+const DRY_ROW = /\bsec(?:s|he|hes)?\b/u;
 
 type MealDay = 'today' | 'other' | null;
 
@@ -67,6 +73,37 @@ function proposedNow(sentence: string): boolean {
 /** Whether the person asked for chickpeas or beans, or a dish made of them, in their request or the thread just before. */
 export function asksForPulses(requests: readonly string[]): boolean {
   return requests.some(request => ASKED_PULSES.test(plain(request)));
+}
+
+interface Action { tool: string; result: unknown }
+type Row = Record<string, unknown>;
+const isRow = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Whether the complete stock read holds cooked or canned chickpeas or beans; null when no complete stock was read.
+ * A row that does not say « secs » counts as ready: the doubt never makes a reply rewritten.
+ */
+export function readyPulsesInStock(executed: readonly Action[]): boolean | null {
+  const read = executed.find(action => action.tool === 'read_inventory');
+  const result = isRow(read?.result) ? read.result : null;
+  if (!result || result.complete !== true) return null;
+  const rows = Array.isArray(result.items) ? result.items.filter(isRow) : [];
+  const names = [
+    ...rows.filter(row => Number(row.quantity) > 0 && row.expired !== true).map(row => row.product_name ?? row.name),
+    ...(Array.isArray(result.stock_names) ? result.stock_names : []),
+  ].filter((name): name is string => typeof name === 'string').map(plain);
+  return names.some(name => DRY_PULSES.test(name) && !DRY_ROW.test(name));
+}
+
+/**
+ * Whether a reply counts on a quantity of chickpeas or beans for this meal, cooked or canned ones included. Called when
+ * the person asked for them from their stock alone and the stock holds only dry ones: « 300 g de pois chiches déjà
+ * cuits » was then no way out (bench 2026-12-11, repas.16, two passes in four). Soaking them, or another day, is kept.
+ */
+export function absentPulsesForToday(reply: string): boolean {
+  const all = sentences(reply);
+  return all.some((sentence, index) => ANY_QUANTITY.test(sentence) && !LATER.test(sentence) && !/\btremp/u.test(sentence) &&
+    !NEXT_TO_TOMORROW.test(all[index - 1] ?? '') && !NEXT_TO_TOMORROW.test(all[index + 1] ?? ''));
 }
 
 /** Whether a reply proposes dry chickpeas or beans for a meal today. */

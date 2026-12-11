@@ -526,3 +526,29 @@ Ce qui reste :
 - **Durée totale.** Corriger les sur-comptes connus : une durée répétée entre parenthèses, un parallèle qui porte sur l'étape suivante.
 
 Coût des mesures : environ 0,49 USD.
+
+## Pois chiches « déjà cuits » absents du stock (11 décembre 2026, nuit)
+
+Le premier point de la section précédente, laissé ouvert après la PR #236, corrigé côté serveur sans nouveau texte de prompt (accord du propriétaire le 11 décembre 2026).
+
+- **Cause.** La personne demande « un curry de pois chiches ce soir, avec ce que j'ai ». Son stock ne contient que des pois chiches secs. Le chef propose pourtant « 250 g de pois chiches déjà cuits ». Le contrôle ne se déclenchait pas, puisque des pois chiches cuits ou en conserve n'ont pas besoin de trempage.
+- **Correction (`dryPulsesGuard.ts`).** Trois conditions doivent être réunies :
+  - la personne a demandé ces légumineuses ;
+  - elle veut faire avec son seul stock (« avec ce que j'ai », « sans rien acheter », la même détection que pour les fiches) ;
+  - le stock lu en entier ne contient que des légumineuses sèches.
+
+  Une quantité de pois chiches ou de haricots prévue pour ce repas (« 300 g de pois chiches cuits », « 1 boîte de pois chiches ») déclenche alors la réécriture, avec la phrase validée (« Donne-lui un plat faisable avec son stock pour ce repas… »).
+  - Une ligne du stock qui ne dit pas « secs » compte comme prête : dans le doute, la réponse n'est jamais réécrite.
+  - Le trempage, un autre jour, ou une phrase voisine qui parle de demain ne déclenchent pas la réécriture.
+  - Si le chef ajoute de lui-même des pois chiches que la personne n'a pas demandés, la règle de durée seule autorise encore les conserves et les légumineuses déjà cuites. Ce cas n'est pas traité, faute de texte validé.
+- **Rejeu sur les 1 428 réponses distinctes archivées.** Quand la personne avait demandé des légumineuses, la nouvelle détection ne se déclenche que sur quatre réponses de `repas.16`, toutes mauvaises : les deux réponses aux pois chiches « déjà cuits » (`dtm-apres-2`, `dtm-note-1`) et deux plus anciennes aux pois chiches secs (`fiche-avant-1/2`). Aucune bonne réponse n'est touchée.
+
+| `repas.16`, quatre passes | Avant (`dtm-apres-1/2`, `dtm-note-1/2`) | Après (`cuits-1` à `-4`) |
+| --- | --- | --- |
+| Notes (utilité, justesse, voix, forme) | 4544, 2532, 2432, 5544 | 5544, 5455, 5444, 5545 |
+| Réponses avec des pois chiches cuits absents du stock | 2 sur 4 | 0 sur 4 |
+| Réponses qui proposent le trempage pour demain | 2 sur 4 | 4 sur 4 |
+
+Les quatre passes ont été réécrites. Chaque réponse finale dit pourquoi les pois chiches secs sont écartés, propose un curry de lentilles corail faisable avec le stock et suggère de mettre les pois chiches à tremper pour le lendemain.
+
+Coût des mesures : environ 0,03 USD.

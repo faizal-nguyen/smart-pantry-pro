@@ -108,7 +108,7 @@ import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './
 import { calorieRecipeToRead } from './calorieQuestion.js';
 import { libraryRecipesToRead } from './libraryRecipeRead.js';
 import { markRequestedDishes } from './requestedDish.js';
-import { asksForPulses, asksForToday, dryPulsesForToday, dryPulsesRewriteInstruction } from './dryPulsesGuard.js';
+import { absentPulsesForToday, asksForPulses, asksForToday, dryPulsesForToday, dryPulsesRewriteInstruction, readyPulsesInStock } from './dryPulsesGuard.js';
 import { stockClaimRewriteInstruction, unsupportedStockClaims } from './stockClaimGuard.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
@@ -563,11 +563,14 @@ export class VoiceAgentService {
     }
   }
 
-  /** `asked`: the person asked for them, so the rewrite answers their wish instead of dropping it (bench 2026-12-11, repas.16). */
-  private async withoutDryPulses(message: string, asked: boolean, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
+  /**
+   * `asked`: the person asked for them, so the rewrite answers their wish instead of dropping it (bench 2026-12-11, repas.16).
+   * `onlyDry`: they asked from their stock alone, which holds only dry ones, so cooked or canned ones are no way out either.
+   */
+  private async withoutDryPulses(message: string, asked: boolean, onlyDry: boolean, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
     guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
-    if (!dryPulsesForToday(message)) return message;
-    console.warn('[assistant.dry_pulses_guard] rewriting', { asked });
+    if (!dryPulsesForToday(message) && !(onlyDry && absentPulsesForToday(message))) return message;
+    console.warn('[assistant.dry_pulses_guard] rewriting', { asked, onlyDry });
     try {
       const rewrite = await this.callLLMSafe(invocation, role, [
         ...context,
@@ -1463,8 +1466,12 @@ export class VoiceAgentService {
     // The newest request naming a day decides; a meal from the stock without one is for today.
     const mealRequests = [transcript, ...earlierUserMessages.slice(-3).reverse()];
     if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read') &&
-        asksForToday(mealRequests, mealStock))
-      message = await this.withoutDryPulses(message, asksForPulses(mealRequests), answerContext, invocation, answerRole, providerGuard);
+        asksForToday(mealRequests, mealStock)) {
+      const asked = asksForPulses(mealRequests);
+      // « Avec ce que j'ai » and only dry ones in the stock read: the validated note asks for a dish the stock allows.
+      const onlyDry = asked && mealRequests.some(asksAllInStock) && readyPulsesInStock(executed) === false;
+      message = await this.withoutDryPulses(message, asked, onlyDry, answerContext, invocation, answerRole, providerGuard);
+    }
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
     // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given
