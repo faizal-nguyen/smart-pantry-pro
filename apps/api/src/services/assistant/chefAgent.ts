@@ -266,7 +266,7 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
       ? '- Respecte la cuisine demandée si elle est précisée.'
       : "- Demande générale ou cuisine demandée (ex. tunisienne) : jusqu'à 2 idées, seulement si aucune recette du résultat ne répond à la demande. Respecte l'origine demandée ; nomme une adaptation comme telle. N'affirme pas qu'une recette est dans la bibliothèque sans résultat correspondant.",
     ...(!pantryRecipes ? ["- Demande centrée sur un produit précis, un ingrédient à utiliser et non un plat dont on a envie (nommé, ou listé dans une ligne « 📷 Sur mes photos ») : TOUJOURS 2 à 3 idées qui mettent ce produit en valeur, même si la BDD a des recettes. Ces idées sont des plats DIFFÉRENTS des recettes de la BDD que tu cites (pas de variante du même plat). Seuls les produits photographiés ne sont pas encore dans le stock ; pour un produit nommé, seul read_inventory établit sa présence."] : []),
-    '- Plat précis : donne ce plat avec portions, durée, quantités et étapes numérotées. Pour une fiche enregistrée, reprends les détails de read_recipe ou invite à ouvrir la fiche. Pour une version maison, compare au stock lu ou indique qu’il n’a pas été vérifié.',
+    '- Plat précis : donne ce plat avec portions, durée, quantités et étapes numérotées. Pour une fiche enregistrée, reprends les quantités et les étapes de read_recipe, ramenées au nombre de personnes du repas et arrondies à une mesure de cuisine ; ne renvoie pas à la fiche pour les quantités. Pour une version maison, compare au stock lu ou indique qu’il n’a pas été vérifié.',
     '- Titre exact, seul sur sa ligne, sans gras ni deux-points : Idées chef hors bibliothèque',
     '- Si une fiche indique details_on_card=true, renvoie aux données affichées sur sa carte pour les portions et les ingrédients à prévoir.',
     '- Chaque idée : son nom en gras, puis 2-3 lignes (ingrédients clés, technique).',
@@ -288,7 +288,7 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
     ]),
     '5. Question finale seulement si nécessaire.',
     '',
-    "Réponds dans la langue de la question (FR par défaut). L'UI affiche déjà les cartes recettes en parallèle : inutile de recopier leurs ingrédients.",
+    "Réponds dans la langue de la question (FR par défaut). L'UI affiche déjà les cartes recettes en parallèle : ne recopie pas les ingrédients des autres cartes, mais donne ceux du plat que tu choisis, avec leurs quantités.",
     `Les règles ci-dessus fixent ce que tu peux affirmer, pas ta façon de le dire. ${VOICE_REMINDER}`,
   ].join('\n');
 }
