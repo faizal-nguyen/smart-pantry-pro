@@ -72,6 +72,8 @@ describe('accueil du Profil', () => {
     for (const name of ['Emplacements du stock', 'Mémoire de l’assistant', 'Modèles de l’assistant', 'Apparence', 'Données et confidentialité']) {
       expect(link(new RegExp(name))).toBeInTheDocument();
     }
+    // « Mes analyses » n'a plus d'entrée dans le stock : on y vient d'ici.
+    expect(link('Mes analyses')).toHaveAttribute('href', '/insights');
   });
 
   test('un profil confirmé montre ses portions habituelles ; des notifications refusées par l’appareil le disent', () => {

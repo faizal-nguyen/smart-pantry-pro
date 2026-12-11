@@ -12,6 +12,8 @@ const refetchInventory = jest.fn();
 const refetchAll = jest.fn();
 const shoppingRead = jest.fn();
 
+// L'écran actuel ; la nouvelle interface a ses propres tests (kitchen-ui/insights).
+jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
 jest.mock('@/hooks/useInventory', () => ({ useInventory: () => ({ ...state, refetchInventory, refetch: refetchAll }) }));
 jest.mock('@/hooks/useShoppingList', () => ({ useShoppingList: () => { shoppingRead(); return {}; } }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));

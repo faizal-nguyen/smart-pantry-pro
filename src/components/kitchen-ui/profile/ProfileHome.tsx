@@ -60,6 +60,10 @@ export function ProfileHome({ user, sectionUrl }: ProfileHomeProps) {
         {row('storage')}
       </ProfileGroup>
 
+      <ProfileGroup title="Tes chiffres">
+        <ProfileLinkRow to="/insights" rowId="insights" emoji="chart" label="Mes analyses" />
+      </ProfileGroup>
+
       <ProfileGroup title="Assistant">
         {row('assistant-memory')}
         {row('assistant-models')}
