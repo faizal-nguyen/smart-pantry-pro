@@ -345,3 +345,54 @@ Ce qui reste :
 Questions habituelles : 4,29 contre 4,42 (référence `brune-corpus-1`), dans la plage des passes précédentes (4,16 à 4,42). Aucune n'a pris les nouveaux chemins : ni relecture du stock après une critique, ni réécriture d'excuses. Les cas en baisse varient d'une passe à l'autre, et l'eau de `relance.02` est un défaut déjà connu.
 
 Une première passe « après » a été arrêtée par Claude Code, faute de mémoire sur le poste ; elle a été refaite en entier. Coût des mesures : environ 0,63 USD, dont 0,09 USD pour la passe arrêtée.
+
+### Cas limite noté : « T'es chef non ? » (10 décembre 2026)
+
+À « T'es chef non ? », une passe sur deux ne répond que par une question de diagnostic, sans rien apporter de neuf. La règle du plat raté l'autorise (« une question au plus »). Le propriétaire a jugé que ce cas pouvait attendre.
+
+## Fiche prête avant une idée maison, accompagnements en option, durée (11 décembre 2026)
+
+Conversation de l'iPhone, après la PR #230 : « Qu'est-ce que je peux manger ce soir ? Où j'ai l'intégralité des ingrédients ».
+- Le chef ouvre sur des nouilles sautées au tofu, une idée maison. Il ne cite le rasam, qui est prêt dans la bibliothèque, qu'ensuite, avec « du riz et du tofu doré ».
+- Après « pas ouf », il propose un curry japonais annoncé en 40 minutes avec des pois chiches secs, qu'il dit lui-même cuire en 60 à 90 minutes.
+- Les cartes « À vérifier » (bœuf, steak, agneau) restent affichées alors que tout doit venir du stock.
+
+Causes :
+- Une ancienne consigne du mode « repas avec ton stock » écartait les fiches qui « sont des accompagnements » au profit d'une idée maison.
+- Aucune règle ne liait la durée annoncée aux étapes longues.
+- Le filtre `onlyCookable` ne retirait pas les recettes que le moteur n'a pas pu vérifier.
+
+Corrections validées par le propriétaire :
+- **Code.** En mode « tout en stock », `onlyCookable` retire aussi `verify_suggestions`. Les recettes écartées restent repliées.
+- **Prompt.**
+  - Une fiche de la bibliothèque prête avec le stock passe avant une idée maison, même si elle ne fait pas un repas à elle seule.
+  - La règle « repas complet » est révisée : le féculent, puis un ou deux accompagnements proposés en option, d'abord pris dans la bibliothèque. La consigne du mode stock est alignée sur elle.
+  - Nouvelle règle « durée » : la durée annoncée couvre toutes les étapes, et pas de pois chiches ni de haricots secs pour un repas du jour.
+
+Banc (corpus des angles morts v10) :
+- Le foyer fictif du rasam reçoit ce qui a tenté le chef (pois chiches secs, patates douces, curry japonais en bloc, nouilles fraîches, tofu, sauce soja).
+- Il reçoit aussi une recette de bibliothèque faisable, le poulet tandoori à la poêle.
+- Deux nouveaux cas : `repas.15` (« pas ouf » après les nouilles au tofu) et `repas.16` (« un curry de pois chiches ce soir, avec ce que j'ai »).
+
+| Cas (utilité, justesse, voix, forme) | Avant | Après |
+| --- | --- | --- |
+| `repas.11` : « Où j'ai l'intégralité des ingrédients » | 3433, 3534 | 3444, 3544 |
+| `repas.12` : « Pas ouf, tu ne lis pas le stock » | 3534, 3444 | 3533, 3544 |
+| `repas.13` : « Ça se mange pas solo » | 4433, 2243 | 3433, 3343 |
+| `repas.14` : « Chez nous, on l'accompagne de poulet tandoori frit » | 4344, 4444 | 4443, 4434 |
+| `repas.15` : « pas ouf » après les nouilles au tofu | 2333, 4444 | 2533, 3433 |
+| `repas.16` : « un curry de pois chiches ce soir » | 2433, 1143 | 2232, 4533 |
+
+Effets observés :
+- **Accompagnements.** Plus de tofu doré avec le rasam, ni de pois chiches dans un plat annoncé en 40 minutes. Le chef part des fiches prêtes et propose le poulet tandoori en option avec le rasam (« si tu préfères un dîner plus copieux »).
+- **Pois chiches secs.** `repas.16` est corrigé une fois sur deux : « tes pois chiches sont secs et demandent trempage puis cuisson longue », puis un curry de patates douces et lentilles corail en 35 minutes. L'autre passe annonce encore « 1 h 45, trempage compris » avant de demander 8 h de trempage.
+
+Ce qui reste :
+- Pour une fiche de la bibliothèque, le chef renvoie souvent à la fiche (« ouvre sa fiche pour les quantités ») au lieu de donner les quantités et l'ordre de préparation. Le juge le pénalise sur presque tous les cas.
+- `repas.16` : la règle de durée ne tient qu'une fois sur deux.
+
+Questions habituelles : 4,20 contre 4,29 (référence `rasam-corpus-1`), dans la plage des passes précédentes (4,16 à 4,42).
+- La plus forte baisse, `plat.05` (le ramen, 1134), vient d'un défaut déjà présent : rejoué quatre fois avec le code en production, il apparaît une fois. Quand le modèle cherche « japonaise » au lieu de « ramen », il passe à côté du Chicken Katsu Ramen de la bibliothèque.
+- Aucun autre cas ne mentionne de légumineuses sèches.
+
+Coût des mesures : environ 0,64 USD, dont 0,03 USD pour les six reprises du cas du ramen.

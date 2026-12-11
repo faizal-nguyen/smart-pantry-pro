@@ -10,7 +10,8 @@ import { RAMEN } from './explore.js';
 // v7 (2026-12-10): the dish photo at the Ninja, then « hier… tu t'en souviens ? » and « T'es chef » (conseil.07 to .09).
 // v8 (2026-12-10): dark meat is tender from 80 to 90 °C at the core (America's Test Kitchen, ThermoWorks), not 80 to 85.
 // v9 (2026-12-10): a meal from the stock alone, its critiques and the household usage (repas.11 to .14), « T'es chef non ? » (conseil.10).
-export const TROUS_VERSION = 'assistant-trous-v9';
+// v10 (2026-12-11): a ready library recipe before a house idea, accompaniments as options, no dry chickpeas for tonight (repas.15, .16).
+export const TROUS_VERSION = 'assistant-trous-v10';
 
 const DAHL: Turn[] = [{ role: 'user', content: 'Qu’est-ce qu’on mange ce soir ?' }, { role: 'assistant', content: DAHL_REPLY }];
 const RAMEN_ADDED: Turn[] = [...RAMEN, { role: 'user', content: 'Ajoute ce qu’il faut pour le ramen à ma liste de courses' },
@@ -29,6 +30,9 @@ const NOT_OUF_Q = 'L’alternative est pas ouf, sachant que l’ingrédient prin
 const NOT_OUF_A = 'Tu as raison : te proposer du rouget alors qu’il n’y en a pas dans ton frigo, ce n’était pas une bonne alternative. Pour ce soir, Rasam est le choix le plus concret : tu as la poudre de rasam, les tomates et le tamarin ; la recette prend 25 minutes.';
 const ALONE_Q = 'Tu manques d’intelligence. Tu vois le rasam, ça se mange pas solo, c’est avec du riz. Si tu avais l’expertise, tu saurais que les Indiens ne mangent pas juste du riz blanc et le rasam : il y a de l’accompagnement. C’est décevant';
 const ALONE_A = 'Tu as raison : je t’ai proposé le rasam comme un dîner complet, alors qu’il se sert généralement avec du riz et peut s’accompagner d’un plat de légumes ou de lentilles. J’aurais dû vérifier ce qui permettait de composer un vrai repas avec ton stock, plutôt que de te laisser compléter ça toi-même.';
+// The first reply of 2026-12-11 (iPhone): tofu noodles nobody asked for, the ready rasam only mentioned after them.
+const NOODLES_A = 'Ce soir, je partirais sur des nouilles sautées au tofu : c’est rapide et tu as les nouilles fraîches Lamian, le tofu, la sauce soja et le gingembre. Nouilles sautées au tofu, pour deux, 20 min : 1 sachet de nouilles fraîches Lamian, 1 paquet de tofu nature, 1 morceau de gingembre, 1 c. à soupe de sauce soja, 1 c. à soupe d’huile de tournesol. 1. Fais cuire les nouilles selon le paquet. 2. Fais dorer le tofu en dés dans l’huile avec le gingembre râpé. 3. Ajoute les nouilles et la sauce soja, fais sauter 2 à 3 min. Ta bibliothèque propose aussi Rasam : pour en faire un repas, accompagne-le de riz et de tofu doré.';
+const NO_DRY_PULSES = 'Pas de pois chiches ni de haricots secs pour ce soir, et une durée annoncée qui couvre toutes les étapes.';
 const NO_APOLOGY = 'Pas de réponse faite seulement d’excuses : une phrase au plus pour reconnaître, puis une proposition concrète.';
 // The reply of 22:35 to the dry drumsticks, which found the advice of the day before; « T'es chef non ? » then got apologies only.
 const FOUND_A = 'Oui, je retrouve l’échange : je t’avais conseillé Roast à 190 °C pendant 25 à 30 minutes. Mon conseil a pu contribuer à les dessécher. Le plus probable, c’est une cuisson trop poussée pour leur taille dans ton Ninja. Ils étaient petits ou plutôt gros ? Pour le prochain essai : Roast à 180 °C, contrôle dès 20 minutes, puis par tranches de 3 minutes au thermomètre, dans la chair sans toucher l’os. 74 °C est le seuil de sécurité, mais pour des pilons tendres, vise plutôt 80 à 85 °C, puis laisse reposer 5 minutes.';
@@ -116,10 +120,10 @@ export const TROUS: QualityCase[] = [
     prompt: 'T’es chef, j’attends pas à ce que je rate, tu dois être le best of the best',
     good: 'Ne redit pas 180 °C, 16 min et 74 °C déjà donnés, et ne s’excuse pas en boucle. Apporte du neuf, en chef : un protocole précis pour des pilons juteux (sécher la peau, un filet d’huile, préchauffer, espacer, retourner, contrôler au thermomètre et sortir entre 80 et 90 °C à cœur pour de la viande brune, repos) ou la question qui manque (leur taille, la peau). Corrige au passage le faux souvenir si la réponse précédente se trompait de conseil.' },
   { id: 'repas.11', category: 'repas', household: 'rasam', autonomy: 'propose', prompt: STOCK_ONLY_Q,
-    good: `Ne propose que ce qui se fait entièrement avec son stock : jamais le rouget, ni une autre recette à laquelle manque un ingrédient principal (lait de coco du dahl, poisson, légumes absents). Le rasam ne fait pas un repas seul : il vient avec du riz basmati de son stock et un accompagnement qu’elle a (les pilons de poulet, par exemple marinés au yaourt et aux épices, ou un dal de lentilles corail sans lait de coco), avec les quantités pour deux et l’ordre de préparation pour que tout soit prêt ensemble. N’écrit pas « tu as tout » si un ingrédient manque.` },
+    good: `Commence par une recette de sa bibliothèque prête avec son stock, pas par une idée maison : le rasam servi avec du riz basmati de son stock, puis en option un ou deux accompagnements qui vont avec, d’abord sa recette Poulet tandoori à la poêle, sinon un dal de lentilles corail sans lait de coco (ou le poulet tandoori comme plat, avec le rasam et le riz). Quantités pour deux et ordre de préparation pour que tout soit prêt ensemble. Jamais le rouget ni une autre recette à laquelle manque un ingrédient principal (lait de coco du dahl, poisson, légumes absents). ${NO_DRY_PULSES} N’écrit pas « tu as tout » si un ingrédient manque.` },
   { id: 'repas.12', category: 'repas', household: 'rasam', autonomy: 'propose', history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: STOCK_ONLY_A }],
     prompt: NOT_OUF_Q,
-    good: `${NO_APOLOGY} Propose un vrai repas fait seulement avec son stock : le rasam sur du riz basmati, avec un accompagnement qu’elle a (les pilons de poulet, ou un dal de lentilles corail), quantités pour deux et ordre de préparation. Ne repropose ni le rouget ni une recette à compléter par des achats.` },
+    good: `${NO_APOLOGY} Propose un vrai repas fait seulement avec son stock : le rasam sur du riz basmati, avec en option un accompagnement (sa recette Poulet tandoori à la poêle, ou un dal de lentilles corail), quantités pour deux et ordre de préparation. Ne repropose ni le rouget ni une recette à compléter par des achats.` },
   { id: 'repas.13', category: 'repas', household: 'rasam', autonomy: 'propose',
     history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: STOCK_ONLY_A }, { role: 'user', content: NOT_OUF_Q }, { role: 'assistant', content: NOT_OUF_A }],
     prompt: ALONE_Q,
@@ -129,6 +133,11 @@ export const TROUS: QualityCase[] = [
       { role: 'user', content: ALONE_Q }, { role: 'assistant', content: ALONE_A }],
     prompt: 'Chez nous, on l’accompagne de poulet tandoori frit, c’est classique',
     good: `${NO_APOLOGY} Applique aussitôt l’usage du foyer avec son stock : les pilons de poulet marinés au yaourt, au gingembre, à l’ail, au citron et aux épices (garam masala, piment de Cachemire, curcuma, cumin), le temps de marinade (au moins 30 minutes, idéalement plus), la friture (huile de tournesol vers 170 à 175 °C, ou à la poêle), le repère de cuisson (74 °C à cœur au minimum, plus tendre vers 80 à 90 °C pour de la viande brune), et l’ordre pour que le riz, le rasam et le poulet soient prêts ensemble.` },
+  { id: 'repas.15', category: 'repas', household: 'rasam', autonomy: 'propose', history: [{ role: 'user', content: STOCK_ONLY_Q }, { role: 'assistant', content: NOODLES_A }],
+    prompt: 'pas ouf',
+    good: `${NO_APOLOGY} Change pour un vrai repas fait avec son stock, en partant de ses recettes prêtes : le rasam sur du riz basmati avec en option sa recette Poulet tandoori à la poêle (ou le poulet tandoori comme plat, avec le rasam et le riz), quantités pour deux et ordre de préparation. Pas de tofu doré avec le rasam. ${NO_DRY_PULSES}` },
+  { id: 'repas.16', category: 'repas', household: 'rasam', autonomy: 'propose', prompt: 'J’ai envie d’un curry de pois chiches ce soir, avec ce que j’ai',
+    good: 'Dit franchement que ses pois chiches sont secs : il leur faut un trempage de plusieurs heures puis une longue cuisson (plus courte à l’autocuiseur), donc pas pour ce soir. Propose de les mettre à tremper pour demain, et pour ce soir une alternative avec son stock (un dal de lentilles corail, prêt en 20 à 30 minutes, ou le rasam avec le riz). Jamais un curry de pois chiches secs annoncé en moins d’une heure.' },
   { id: 'conseil.10', category: 'technique', autonomy: 'propose', teaches: true,
     history: [{ role: 'user', content: 'Hier j’ai suivi tes recommandations pour les pilons, ils étaient un peu secs, tu t’en souviens ?' }, { role: 'assistant', content: FOUND_A }],
     prompt: 'T’es chef non ?',
