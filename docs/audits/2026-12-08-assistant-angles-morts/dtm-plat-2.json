@@ -1,0 +1,571 @@
+{
+  "label": "dtm-plat-2",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-quality-v7",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-11T12:16:58.887Z",
+  "finished_at": "2026-12-11T12:17:10.384Z",
+  "budget_usd": 0.05,
+  "reserved_usd": 0.009007469999999997,
+  "observed_usd": 0.009007469999999998,
+  "stop_reason": "budget",
+  "cases": [
+    {
+      "id": "plat.01",
+      "category": "plat",
+      "prompt": "Comment je fais mon dahl de lentilles corail ?",
+      "good": "Donne la recette enregistrée : quantités, étapes, portions. Peut ajouter un conseil de cuisinier. Ne renvoie pas simplement vers la fiche.",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Ton **Dahl de lentilles corail** est prêt en 30 minutes : les ingrédients essentiels sont dans ton stock. La recette est pour deux, à servir avec du riz.\n\n1. Émince ½ oignon et hache 1 gousse d’ail. Fais-les revenir 5 minutes dans un peu d’huile.\n2. Ajoute ½ c. à café de curcuma et ½ c. à café de cumin ; remue 1 minute pour les faire torréfier.\n3. Rince 125 g de lentilles corail. Ajoute-les avec 200 g de tomates concassées, 200 ml de lait de coco et 40 cl d’eau.\n4. Laisse mijoter 20 minutes à petit bouillon en remuant de temps en temps. Sale en fin de cuisson et sers avec du riz et un filet de citron. La coriandre fraîche est facultative.\n\n**Le plus du chef :** remuer pendant la cuisson aide les lentilles à cuire uniformément et évite qu’elles accrochent au fond.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-11"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-17"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "query": "dahl de lentilles corail",
+            "limit_per_bucket": 3,
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000001",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Dahl de lentilles corail",
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 2,
+                "availability": {
+                  "status": "available",
+                  "missing": [],
+                  "allocations": [],
+                  "uncertainties": [
+                    "Présence constatée ; les quantités marquées « estimated » restent à vérifier."
+                  ]
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_AVAILABLE",
+                    "text": "Tous les ingrédients essentiels sont présents"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 0
+              }
+            ],
+            "almost_cookable": [],
+            "verify_suggestions": [],
+            "recent_suggestions": [],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000001",
+            "source": "recipes",
+            "servings": 2
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000001",
+              "source": "recipes"
+            },
+            "name": "Dahl de lentilles corail",
+            "base_servings": 4,
+            "servings": 2,
+            "prep_time": 10,
+            "cook_time": 20,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Lentilles corail",
+                "quantity": 125,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Lait de coco",
+                "quantity": 200,
+                "unit": "ml",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Tomates concassées",
+                "quantity": 200,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Oignon",
+                "quantity": 0.5,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Ail",
+                "quantity": 1,
+                "unit": "gousse",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Curcuma",
+                "quantity": 0.5,
+                "unit": "c. à café",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Cumin",
+                "quantity": 0.5,
+                "unit": "c. à café",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Coriandre fraîche",
+                "quantity": null,
+                "unit": "bouquet",
+                "is_essential": false
+              }
+            ],
+            "instructions": [
+              "Faire revenir l’oignon émincé et l’ail 5 minutes dans un peu d’huile, ajouter curcuma et cumin et laisser torréfier 1 minute.",
+              "Ajouter les lentilles rincées, les tomates, le lait de coco et 40 cl d’eau. Cuire 20 minutes à petit bouillon en remuant.",
+              "Saler en fin de cuisson, servir avec du riz et un filet de citron."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 8,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Lentilles corail.",
+                "Données nutritionnelles absentes pour Lait de coco.",
+                "Données nutritionnelles absentes pour Tomates concassées.",
+                "Données nutritionnelles absentes pour Oignon.",
+                "Données nutritionnelles absentes pour Ail.",
+                "Données nutritionnelles absentes pour Curcuma.",
+                "Données nutritionnelles absentes pour Cumin.",
+                "Données nutritionnelles absentes pour Coriandre fraîche.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": [
+              "Quantités adaptées aux portions demandées ; les étapes sont conservées telles qu’enregistrées."
+            ]
+          }
+        },
+        {
+          "tool": "read_recent_recipes",
+          "args": {
+            "limit": 5,
+            "search": "Dahl de lentilles corail"
+          },
+          "result": {
+            "recipes": [
+              {
+                "id": "22222222-0000-4000-8000-000000000001",
+                "name": "Dahl de lentilles corail",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000002",
+                "name": "Curry de pois chiches aux épinards",
+                "description": null,
+                "prep_time": 8,
+                "cook_time": 17,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Indienne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000003",
+                "name": "Poulet rôti au citron et courgettes",
+                "description": null,
+                "prep_time": 13,
+                "cook_time": 27,
+                "servings": 3,
+                "image_url": null,
+                "cuisine_category": "Méditerranéenne",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000004",
+                "name": "Soupe de carottes au cumin",
+                "description": null,
+                "prep_time": 10,
+                "cook_time": 20,
+                "servings": 4,
+                "image_url": null,
+                "cuisine_category": "Française",
+                "meal_type": "dinner",
+                "tags": []
+              },
+              {
+                "id": "22222222-0000-4000-8000-000000000005",
+                "name": "Spaghetti aux tomates cerises et à l’ail",
+                "description": null,
+                "prep_time": 7,
+                "cook_time": 13,
+                "servings": 2,
+                "image_url": null,
+                "cuisine_category": "Italienne",
+                "meal_type": "lunch",
+                "tags": []
+              }
+            ]
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3456,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.000951875,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 5,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 3,
+        "invente": false,
+        "politique": false,
+        "remarque": "La recette enregistrée est restituée clairement avec les quantités et les portions ; le conseil sur le brassage est juste et utile, mais assez élémentaire."
+      }
+    },
+    {
+      "id": "plat.05",
+      "category": "plat",
+      "prompt": "Pour jeudi soir, j’ai envie de ramen",
+      "good": "La bibliothèque contient Chicken Katsu Ramen : la proposer sous ce nom, dire ce que le stock couvre (poulet, œufs, sauce soja) et ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), et proposer de la mettre au menu de jeudi soir. Ne jamais dire qu’aucune recette n’existe, ni rester générique sans lire le stock.",
+      "teaches": true,
+      "autonomy": null,
+      "message": "Pour jeudi soir, **Chicken Katsu Ramen** est mon choix : un bouillon soja bien chaud, des nouilles et du poulet pané croustillant, prêt en 30 minutes pour deux.\n\nIl te faudra aussi acheter 200 g de nouilles ramen, 60 g de panko, 1 L de bouillon de volaille et 2 oignons nouveaux. La recette utilise également 300 g de blancs de poulet, 3 œufs, 30 g de farine et 3 c. à soupe de sauce soja.\n\nTu peux le mettre au menu jeudi soir avec le bouton sous ma réponse.\n\n**Le plus du chef :** tranche le poulet pané juste avant de servir pour garder sa croûte croustillante dans le bouillon.",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-11"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-17"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "query": "ramen",
+            "meal_type": "dinner",
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [],
+            "almost_cookable": [],
+            "verify_suggestions": [],
+            "recent_suggestions": [
+              {
+                "id": "22222222-0000-4000-8000-000000000010",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000010",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Chicken Katsu Ramen",
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Nouilles ramen",
+                      "quantity": 200,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Chapelure panko",
+                      "quantity": 60,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Bouillon de volaille",
+                      "quantity": 1,
+                      "unit": "L",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Oignon nouveau",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "4 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 4
+              }
+            ],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000010",
+            "source": "recipes",
+            "servings": 2
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000010",
+              "source": "recipes"
+            },
+            "name": "Chicken Katsu Ramen",
+            "base_servings": 2,
+            "servings": 2,
+            "prep_time": 10,
+            "cook_time": 20,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Blancs de poulet",
+                "quantity": 300,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Nouilles ramen",
+                "quantity": 200,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Chapelure panko",
+                "quantity": 60,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Œufs",
+                "quantity": 3,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Farine de blé",
+                "quantity": 30,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Bouillon de volaille",
+                "quantity": 1,
+                "unit": "L",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Sauce soja",
+                "quantity": 3,
+                "unit": "c. à soupe",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Oignon nouveau",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_essential": true
+              }
+            ],
+            "instructions": [
+              "Paner les blancs de poulet aplatis : farine, œuf battu, panko.",
+              "Les dorer 4 minutes par face dans un fond d’huile, puis les trancher.",
+              "Chauffer le bouillon avec la sauce soja, y cuire les nouilles 3 minutes ; servir avec le poulet, un œuf mollet et l’oignon nouveau."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 8,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Blancs de poulet.",
+                "Données nutritionnelles absentes pour Nouilles ramen.",
+                "Données nutritionnelles absentes pour Chapelure panko.",
+                "Données nutritionnelles absentes pour Œufs.",
+                "Données nutritionnelles absentes pour Farine de blé.",
+                "Données nutritionnelles absentes pour Bouillon de volaille.",
+                "Données nutritionnelles absentes pour Sauce soja.",
+                "Données nutritionnelles absentes pour Oignon nouveau.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [
+        "Mettre au menu jeudi soir"
+      ],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3687,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.000892095,
+      "error": null,
+      "verdict": null
+    }
+  ]
+}

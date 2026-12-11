@@ -73,3 +73,37 @@ export function parseWeekPlanRequest(text: string, today: string): WeekPlanReque
   if (NEXT_WEEK.test(message)) return { slots: Array.from({ length: DAYS_IN_WEEK }, (_, index) => ({ date: dayAt(weekStartOf(today), DAYS_IN_WEEK + index), meal_type: 'dinner' as const })) };
   return WEEK.test(message) ? { slots: remainingDinners(today) } : null;
 }
+
+/** A meal word said right after its day (« jeudi soir », « demain au dîner », « mercredi pour le déjeuner »). */
+const MEAL_AFTER = /^\s*(?:au |a |pour le |le )?(midi|dejeuner|soir|diner|souper)\b/;
+/** A meal said before its day (« le dîner de jeudi », « pour le déjeuner de demain »). */
+const MEAL_BEFORE = /\b(dejeuner|diner|souper)\s+(?:de |d')$/;
+/** « Le jeudi soir », « chaque jeudi soir »: a habit, not a slot. */
+const HABIT = /(?:\ble|\bchaque)\s+$/;
+/** Words that move a named day off the coming one (« jeudi prochain », « après-demain »): no slot is read then. */
+const SHIFTED_DAY = /\bapres[- ]?demain\b|\bprochaine?s?\b|\bderniere?s?\b|\ben (?:huit|quinze)\b/;
+const SLOT_MEALS: Record<string, WeekPlanMealType> = { midi: 'lunch', dejeuner: 'lunch', soir: 'dinner', diner: 'dinner', souper: 'dinner' };
+
+/** The meal word of one named day, or undefined when only the day is said. */
+function slotMeal(message: string, named: string, at: number): string | undefined {
+  if (named === 'ce soir') return 'soir';
+  if (named === 'ce midi') return 'midi';
+  const before = message.slice(0, at);
+  if (HABIT.test(before)) return undefined;
+  return message.slice(at + named.length).match(MEAL_AFTER)?.[1] ?? before.match(MEAL_BEFORE)?.[1];
+}
+
+/**
+ * The one meal slot a message names (« jeudi soir », « demain midi », « ce soir », « le dîner de jeudi »), or null:
+ * no day, a day without its meal, a habit, several slots, or a day another word moves (« jeudi prochain »).
+ */
+export function namedMealSlot(text: string, today: string): WeekPlanSlot | null {
+  const message = plain(text);
+  if (SHIFTED_DAY.test(message)) return null;
+  const slots = [...message.matchAll(DAY_NAMES)].map(match => {
+    const meal = slotMeal(message, match[1], match.index ?? 0);
+    return meal ? { date: dateOf(match[1], today), meal_type: SLOT_MEALS[meal] } : null;
+  });
+  const keys = new Set(slots.map(slot => slot && `${slot.date}:${slot.meal_type}`));
+  return slots[0] && keys.size === 1 ? slots[0] : null;
+}

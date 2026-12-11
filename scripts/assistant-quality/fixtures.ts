@@ -6,6 +6,7 @@
 import { estimateNutrition } from '../../apps/api/src/services/recommendations/PersonalizationScoring.js';
 import { classifyMemoryFact } from '../../packages/shared/src/assistant-memory.js';
 import { dishKindFor, onlyDishKind } from '../../apps/api/src/services/assistant/dishKind.js';
+import { totalTimeFromSteps } from '../../apps/api/src/services/assistant/recipeTotalTime.js';
 export const USER = '11111111-1111-4111-8111-111111111111';
 export const CONVERSATION = '66666666-6666-4666-8666-666666666666';
 
@@ -301,8 +302,11 @@ function readRecipe(args: Args) {
   const recipe = library()[index];
   const servings = typeof args.servings === 'number' ? args.servings : recipe.servings;
   const factor = servings / recipe.servings;
+  const card = { prep_time: Math.round(recipe.minutes / 3), cook_time: recipe.minutes - Math.round(recipe.minutes / 3), rest_time: null };
+  // As ReadRecipeHandler: a card whose steps outlast it gets its whole time (bench 2026-12-11, repas.11 to .15).
+  const totalTime = totalTimeFromSteps(card, recipe.steps);
   return { reference: { id: args.recipe_id, source: 'recipes' }, name: recipe.name, base_servings: recipe.servings, servings,
-    prep_time: Math.round(recipe.minutes / 3), cook_time: recipe.minutes - Math.round(recipe.minutes / 3), rest_time: null,
+    ...card, ...(totalTime ? { total_time: totalTime } : {}),
     ingredients: recipe.ingredients.map(i => ({ ingredient_name: i.name, quantity: i.quantity === null ? null : Math.round(i.quantity * factor * 10) / 10, unit: i.unit, is_essential: !i.optional })),
     instructions: recipe.steps, sources: [],
     // The same estimate read_recipe gives in production: no product linked, so nothing is known (angles morts 2026-12-08).

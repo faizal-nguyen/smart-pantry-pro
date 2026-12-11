@@ -1,5 +1,7 @@
 import { DURATION_RULE } from '../assistantVoice';
-import { DRY_PULSES_REWRITE_INSTRUCTION, asksForToday, dryPulsesForToday } from '../dryPulsesGuard';
+import {
+  ASKED_PULSES_REWRITE_NOTE, DRY_PULSES_REWRITE_INSTRUCTION, asksForPulses, asksForToday, dryPulsesForToday, dryPulsesRewriteInstruction,
+} from '../dryPulsesGuard';
 
 describe('dry chickpeas or beans in a meal for today are rewritten (owner, 2026-12-11)', () => {
   test('the iPhone curry and the bench answer that soaks them are caught', () => {
@@ -11,6 +13,10 @@ describe('dry chickpeas or beans in a meal for today are rewritten (owner, 2026-
     expect(dryPulsesForToday('- 250 g de haricots rouges secs\n- 1 oignon')).toBe(true);
     // Bench repas.13, 2026-12-11: a poriyal for tonight's rasam.
     expect(dryPulsesForToday('- 200 g de pois chiches secs, trempés puis cuits')).toBe(true);
+    // A recipe for tonight that counts on a soaking done the day before.
+    expect(dryPulsesForToday('Curry de pois chiches pour ce soir, 40 min :\n- 200 g de pois chiches secs trempés la veille\n1. Fais revenir l’oignon.')).toBe(true);
+    // Leftovers kept « jusqu’à demain » do not put the soaking off.
+    expect(dryPulsesForToday('1. Fais tremper 200 g de pois chiches secs 8 h, puis cuis-les.\nLes restes se gardent jusqu’à demain.')).toBe(true);
   });
 
   test('a reply that keeps them for another day or uses canned ones is kept', () => {
@@ -22,16 +28,63 @@ describe('dry chickpeas or beans in a meal for today are rewritten (owner, 2026-
     expect(dryPulsesForToday('Fais cuire 150 g de lentilles corail 15 minutes.')).toBe(false);
     // Bench semaine.01: canned chickpeas, drained then dried with a cloth.
     expect(dryPulsesForToday('1. Sèche 150 g de pois chiches et fais-les dorer à la poêle avec 1 c. à soupe d’huile et le cumin, pendant 10 à 12 min.')).toBe(false);
+    expect(dryPulsesForToday('La prochaine fois, mets 200 g de pois chiches secs à tremper la veille.')).toBe(false);
+  });
+
+  test('soaking them tonight for tomorrow, said in the sentence just before or after, is kept (the answer the bench expects)', () => {
+    expect(dryPulsesForToday('Pour ce soir, fais un curry de lentilles corail.\nCe soir, mets 200 g de pois chiches secs à tremper. Demain, égoutte-les et cuis-les 1 h.')).toBe(false);
+    expect(dryPulsesForToday('Fais tremper tes pois chiches secs cette nuit. Ton curry sera pour demain.')).toBe(false);
+    expect(dryPulsesForToday('Mets 200 g de pois chiches secs à tremper ce soir pour le lendemain.')).toBe(false);
+    expect(dryPulsesForToday('Pour demain :\n- 200 g de pois chiches secs, à mettre à tremper ce soir\n- 1 oignon')).toBe(false);
+  });
+
+  test('fresh beans and coconut are not dry pulses', () => {
+    expect(dryPulsesForToday('Égoutte les haricots verts et sèche-les bien : il faut qu’ils soient secs avant de les poêler.')).toBe(false);
+    expect(dryPulsesForToday('Fais tremper 50 g de noix de cajou 15 minutes, puis mixe-les avec 200 ml de lait de coco.')).toBe(false);
+    expect(dryPulsesForToday('Fais tremper 250 g de haricots cocos secs 8 h, puis cuis-les.')).toBe(true);
   });
 
   test('a meal for today is said in the request or in the thread just before', () => {
     expect(asksForToday(['pas ouf', 'Qu’est-ce que je peux manger ce soir ?'])).toBe(true);
     expect(asksForToday(['Je fais quoi aujourd’hui ?'])).toBe(true);
     expect(asksForToday(['Un curry de pois chiches pour samedi'])).toBe(false);
+    // Without « ce soir ».
+    expect(asksForToday(['Un curry de pois chiches pour le dîner ?'])).toBe(true);
+    expect(asksForToday(['Je mange quoi à midi ?'])).toBe(true);
+    expect(asksForToday(['On mange dans une heure, une idée ?'])).toBe(true);
+    expect(asksForToday(['Un chili ce soir ou demain ?'])).toBe(true);
   });
 
-  test('the rewrite asks for the rule the owner validated, word for word', () => {
+  test('the newest request naming a day decides; a meal from the stock without a day is for today', () => {
+    // Newest first: « et pour samedi ? » after « ce soir », then the other way round.
+    expect(asksForToday(['Et pour samedi, un curry de pois chiches ?', 'Qu’est-ce que je peux manger ce soir ?'])).toBe(false);
+    expect(asksForToday(['Finalement, ce soir plutôt', 'Un houmous maison pour samedi ?'])).toBe(true);
+    expect(asksForToday(['Un curry de pois chiches pour le dîner de samedi'])).toBe(false);
+    expect(asksForToday(['Samedi on reçoit, ce soir-là je voudrais un curry de pois chiches'])).toBe(false);
+    expect(asksForToday(['Avec ce que j’ai, une idée de repas pour samedi ?'], true)).toBe(false);
+    expect(asksForToday(['J’ai faim, une idée avec mon stock ?'], true)).toBe(true);
+    expect(asksForToday(['J’ai faim, une idée avec mon stock ?'])).toBe(false);
+  });
+
+  test('the person asked for them, or for a dish made of them', () => {
+    expect(asksForPulses(['J’ai envie d’un curry de pois chiches ce soir, avec ce que j’ai'])).toBe(true);
+    expect(asksForPulses(['pas ouf', 'Un houmous maison ce soir ?'])).toBe(true);
+    expect(asksForPulses(['Un chili ce soir ?'])).toBe(true);
+    expect(asksForPulses(['Un wok sauce chili ce soir ?'])).toBe(false);
+    // Bench repas.13: the chef brought them in himself, for the rasam.
+    expect(asksForPulses(['Tu vois le rasam, ça se mange pas solo', 'Qu’est-ce que je peux manger ce soir ?'])).toBe(false);
+    expect(asksForPulses(['Un dal de lentilles corail ce soir ?'])).toBe(false);
+  });
+
+  test('the rewrite asks for the rule the owner validated, word for word, and answers the wish when the person asked', () => {
     expect(DRY_PULSES_REWRITE_INSTRUCTION).toBe(`Réécris ta réponse en respectant cette règle : ${DURATION_RULE}`);
     expect(DURATION_RULE).toContain('Pour un repas du jour, ne propose pas de pois chiches ni de haricots secs');
+    expect(dryPulsesRewriteInstruction(false)).toBe(DRY_PULSES_REWRITE_INSTRUCTION);
+    expect(dryPulsesRewriteInstruction(true)).toBe(`${DRY_PULSES_REWRITE_INSTRUCTION} ${ASKED_PULSES_REWRITE_NOTE}`);
+    // Validated by the owner on 2026-12-11, word for word.
+    expect(ASKED_PULSES_REWRITE_NOTE).toBe('La personne a demandé ces pois chiches ou ces haricots : ne les écarte pas sans le lui dire. '
+      + 'Dis-lui en une seule phrase qu’ils sont secs et demandent un trempage de plusieurs heures puis une longue cuisson. '
+      + 'Donne-lui un plat faisable avec son stock pour ce repas. '
+      + 'Propose-lui aussi de les mettre à tremper ce soir pour faire son plat demain.');
   });
 });

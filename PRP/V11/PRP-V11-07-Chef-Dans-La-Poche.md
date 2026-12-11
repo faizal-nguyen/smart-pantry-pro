@@ -227,6 +227,13 @@ Mesures dans [docs/audits/2026-12-08-assistant-angles-morts](../../docs/audits/2
   - une réponse qui propose des pois chiches ou des haricots secs pour un repas du jour est réécrite sous la règle de durée.
   - trois textes de prompt validés : une fiche enregistrée est donnée avec ses quantités ramenées au nombre de personnes, sans renvoi à la fiche ; le plat choisi garde ses ingrédients et leurs quantités malgré les cartes ; la durée annoncée est la somme des étapes quand la fiche annonce moins.
   Détail et mesures : [compte rendu d'audit](../../docs/audits/2026-12-08-assistant-angles-morts/README.md#quantités-de-la-fiche-plat-nommé-et-pois-chiches-secs-11-décembre-2026-suite).
+- **Suite du 11 décembre 2026, soir (accord du propriétaire) :**
+  - `read_recipe` donne la durée totale d'une fiche dont les étapes dépassent le temps annoncé. Exemple : le poulet tandoori passe de 45 minutes à « 1 h 10 à 1 h 15 ».
+  - Le serveur propose le bouton « Mettre au menu jeudi soir » quand la demande nomme un repas à venir libre. Il ne le fait jamais pour le déjeuner du jour après 14 h, ni pour le dîner du jour après 21 h.
+  - Quand la personne a demandé les pois chiches secs, la réécriture dit pourquoi ils sont écartés et propose de les mettre à tremper pour demain. C'est une phrase validée.
+  - Le serveur lit aussi la fiche d'un plat trouvé par son nom.
+
+  Détail et mesures : [compte rendu d'audit](../../docs/audits/2026-12-08-assistant-angles-morts/README.md#durée-des-étapes-bouton-du-menu-et-pois-chiches-demandés-11-décembre-2026-soir).
 - **À faire avant toute ouverture à d'autres personnes (accord du propriétaire, 9 décembre 2026) :** la case « Autoriser l'assistant à recevoir les contraintes et objectifs… » reste décochée par défaut, puisque les allergies sont des données de santé et qu'une case précochée ne vaut pas consentement. Mais elle est cachée tout en bas de Réglages → Profil alimentaire. Elle doit être remplacée par une question claire, posée au bon moment (en renseignant allergies ou goûts, ou au premier échange avec l'assistant), avec un bouton « Autoriser ».
 
 Référentiel culturel (optionnel, après E2) : fiches courtes et sourcées par plat ou cuisine, sur le modèle de [FOOD-GUIDANCE](../../docs/FOOD-GUIDANCE-2026-11-10.md), lues par un outil de lecture.

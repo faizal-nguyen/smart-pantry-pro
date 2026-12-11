@@ -101,13 +101,14 @@ import { APOLOGY_REWRITE_INSTRUCTION, apologyOnly } from './apologyGuard.js';
 import { doubtAsked, looksLikeRecipe, previousReplyText, repeatedSentences, repetitionAsked, repetitionRewriteInstruction } from './repeatGuard.js';
 import { MENU_CHANGE_CLAIM, MENU_STATE_CLAIM, MENU_WRITE_TOOLS, answersMenuChoice, lastAssistantReply, menuAddedLine, messageBeforeLastReply, menuChangeRequested, menuProposal, type MenuAddResult, type MenuProposal } from './menuIntent.js';
 import { readUpcomingMenu, upcomingMenuContext, type UpcomingMeal, type UpcomingWeek } from './upcomingMenu.js';
+import { librarySlotOffer, namesDish, type SlotOffer, type SlotOfferInput } from './menuSlotOffer.js';
 import { findPastExchanges, pastExchangeAsked, pastExchangesContext, type PastMatch } from './pastExchange.js';
 import { excludedMentions, exclusionFallback, exclusionRewriteInstruction } from './exclusionGuard.js';
 import { asksBeyondLibrary, libraryMatchNames, withoutOffLibraryIdeas } from './offLibraryIdeas.js';
 import { calorieRecipeToRead } from './calorieQuestion.js';
 import { libraryRecipesToRead } from './libraryRecipeRead.js';
 import { markRequestedDishes } from './requestedDish.js';
-import { DRY_PULSES_REWRITE_INSTRUCTION, asksForToday, dryPulsesForToday } from './dryPulsesGuard.js';
+import { asksForPulses, asksForToday, dryPulsesForToday, dryPulsesRewriteInstruction } from './dryPulsesGuard.js';
 import { stockClaimRewriteInstruction, unsupportedStockClaims } from './stockClaimGuard.js';
 
 const DEFAULT_MAX_TOOL_CALLS = 6;
@@ -462,6 +463,14 @@ export class VoiceAgentService {
     }
   }
 
+  /** The library dish asked for, offered for the slot the request names, when this turn may plan a meal (bench 2026-12-11, plat.05). */
+  private slotOfferFor(input: SlotOfferInput, scopedTools: ReadonlyArray<{ function: { name: string } }>): SlotOffer | null {
+    if (!scopedTools.some(tool => tool.function.name === 'add_recipe_to_meal_plan') || !this.handlerRegistry.has('add_recipe_to_meal_plan')) return null;
+    const offer = librarySlotOffer(input);
+    // A tapped button goes through the tool schema again: an offer it would refuse is not shown.
+    return offer && this.toolRegistry.get('add_recipe_to_meal_plan').schema.safeParse(offer.proposal.choice.action.args).success ? offer : null;
+  }
+
   /**
    * « Hier j'ai suivi tes recommandations… tu t'en souviens ? »: the earlier conversations, searched by the server
    * through the history tool and its privacy rules, so the model never claims a memory it cannot see (2026-12-10).
@@ -554,15 +563,16 @@ export class VoiceAgentService {
     }
   }
 
-  private async withoutDryPulses(message: string, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
+  /** `asked`: the person asked for them, so the rewrite answers their wish instead of dropping it (bench 2026-12-11, repas.16). */
+  private async withoutDryPulses(message: string, asked: boolean, context: AICompletionRequest['messages'], invocation: ModelInvocation, role: AssistantRole,
     guard?: (messages: AICompletionRequest['messages']) => Promise<AICompletionRequest['messages']>): Promise<string> {
     if (!dryPulsesForToday(message)) return message;
-    console.warn('[assistant.dry_pulses_guard] rewriting');
+    console.warn('[assistant.dry_pulses_guard] rewriting', { asked });
     try {
       const rewrite = await this.callLLMSafe(invocation, role, [
         ...context,
         { role: 'assistant', content: message },
-        { role: 'user', content: DRY_PULSES_REWRITE_INSTRUCTION },
+        { role: 'user', content: dryPulsesRewriteInstruction(asked) },
       ], [], guard, 'dry_pulses_rewrite');
       return rewrite.content?.trim() || message;
     } catch {
@@ -1132,7 +1142,7 @@ export class VoiceAgentService {
         executed.length>0 && executed.every(action=>action.risk_tier==='read') && (!input.allowedTools || input.allowedTools.includes('read_recipe')) && this.handlerRegistry.has('read_recipe') &&
         // Private portions stay on the cards, whose reply replaces the model's: that path is left as it was.
         !executed.some(action=>recommendationUsesCardPortions(action.result,allowedProfileVersion))
-        ? libraryRecipesToRead(executed,recipe=>modelServings(recipe,allowedProfileVersion)).slice(0, Math.max(0, this.maxToolCalls - toolCalls.length)) : [];
+        ? libraryRecipesToRead(executed,recipe=>modelServings(recipe,allowedProfileVersion),transcript).slice(0, Math.max(0, this.maxToolCalls - toolCalls.length)) : [];
       if (libraryReads.length) {
         libraryReads.forEach((recipe, index) => {
           libraryReadIds.add(`${LIBRARY_READ_ID}${index}`);
@@ -1190,6 +1200,13 @@ export class VoiceAgentService {
         } catch { if (!pantryRecipes) toolIssue=true; }
       }
     }
+
+    // « Pour jeudi soir, j'ai envie de ramen »: the library dish asked for is offered for the slot named, as a button
+    // (bench 2026-12-11, plat.05). A menu proposal of the model, an order or a write of this turn keeps its own path.
+    const slotOffer = !menuOffer && !chosen && !weekPlan && !menuAsked && !toolIssue && !pending.length && !unverified.length &&
+      !RECIPE_ACTION.test(transcript) && executed.every(action => action.risk_tier === 'read')
+      ? this.slotOfferFor({ transcript, executed, upcoming, today, now: this.now(), servings: servingsAsked }, scopedTools) : null;
+    menuOffer ??= slotOffer?.proposal ?? null;
 
     // 4. Sign confirmation_token if pending
     let confirmationToken: string | null = null;
@@ -1363,6 +1380,9 @@ export class VoiceAgentService {
       }
     }
 
+    // The server's offer stays only under a reply that names its dish; an empty reply gets the offer's own line, which does.
+    if (slotOffer && activeResponse.content?.trim() && !namesDish(activeResponse.content, slotOffer.dish)) menuOffer = null;
+
     // 5. Build user-facing message
     let message =
       activeResponse.content && activeResponse.content.trim().length > 0
@@ -1440,9 +1460,11 @@ export class VoiceAgentService {
     if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read'))
       message = await this.withoutApologies(message, answerContext, invocation, answerRole, providerGuard);
     // A meal for today built on dry chickpeas or beans is rewritten under the rule on the announced time (owner, 2026-12-11).
+    // The newest request naming a day decides; a meal from the stock without one is for today.
+    const mealRequests = [transcript, ...earlierUserMessages.slice(-3).reverse()];
     if (!memoryOnly && !weekPlanned && !pending.length && !executed.some(action => action.risk_tier !== 'read') &&
-        (mealStock || asksForToday([transcript, ...earlierUserMessages.slice(-3)])))
-      message = await this.withoutDryPulses(message, answerContext, invocation, answerRole, providerGuard);
+        asksForToday(mealRequests, mealStock))
+      message = await this.withoutDryPulses(message, asksForPulses(mealRequests), answerContext, invocation, answerRole, providerGuard);
     // A week plan is rewritten by its own role, whose output limit fits it.
     if (!memoryOnly && !weekPlanned && executed.length) message = await this.withoutStockClaims(message, executed, invocation, providerGuard);
     // A reply that only says again what the last one said is rewritten; a confirmed change, a recipe given
