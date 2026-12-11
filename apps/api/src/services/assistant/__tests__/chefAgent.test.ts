@@ -24,6 +24,7 @@ import {
   isPantryRecipeRequest,
   isMealFollowUp,
   asksAllInStock,
+  onlyCookable,
   stockMealTimeLimit,
   withTimeLimit,
   isGuestMeal,
@@ -526,14 +527,36 @@ describe('a meal from the stock alone, and what follows it (iPhone 2026-12-10, r
     expect(isMealFollowUp(NOT_OUF, [])).toBe(false);
   });
 
-  test('a meal from the stock pairs a side dish with a starch and what completes it (owner, 2026-12-10)', () => {
-    expect(chefSystemPrompt(false, null, true)).toContain('Associe-le à un féculent et à la protéine ou au légume qui le complète, pris dans le stock, et compte leur préparation dans le temps annoncé.');
-    expect(chefSystemPrompt(false, null, true)).not.toContain('Associe-le à un féculent ou à un autre élément du stock');
+  test('a meal from the stock serves a side dish with its starch and optional accompaniments (owner, 2026-12-11)', () => {
+    const prompt = chefSystemPrompt(false, null, true);
+    expect(prompt).toContain('sers-le avec son féculent et propose en option un ou deux accompagnements, comme le dit la règle du repas complet. Compte leur préparation dans le temps annoncé.');
+    expect(prompt).not.toContain('Associe-le à un féculent');
+  });
+
+  test('a ready recipe of the library comes before a house idea, even a rasam (owner, 2026-12-11)', () => {
+    const prompt = chefSystemPrompt(false, null, true);
+    expect(prompt).toContain('Une fiche de sa bibliothèque prête avec son stock passe avant une idée maison, même si elle ne fait pas un repas à elle seule (un rasam, un dal, une soupe)');
+    expect(prompt).not.toContain('sont des accompagnements ou correspondent mal');
+  });
+
+  test('a meal from the stock alone drops the recipes the engine could not verify', () => {
+    const kept = onlyCookable({ cookable_now: [{ id: 'rasam' }], almost_cookable: [{ id: 'rouget' }], verify_suggestions: [{ id: 'poire-de-boeuf' }], recent_suggestions: [{ id: 'poulet' }], excluded_suggestions: [{ id: 'carbonara' }] }) as Record<string, unknown[]>;
+    expect(kept.cookable_now).toEqual([{ id: 'rasam' }]);
+    expect(kept.almost_cookable).toEqual([]);
+    expect(kept.verify_suggestions).toEqual([]);
+    expect(kept.recent_suggestions).toEqual([]);
+    expect(kept.excluded_suggestions).toEqual([{ id: 'carbonara' }]);
   });
 
   test('the two rules validated by the owner on 2026-12-10 open every prompt', () => {
     expect(ASSISTANT_VOICE).toContain('Quand la personne critique ta réponse ou ta compétence (« pas ouf », « décevant », « t\'es chef non ? », « tu manques d\'intelligence »), ne réponds jamais par des excuses seules.');
     expect(ASSISTANT_VOICE).toContain('Si elle t\'apprend un usage de son foyer (« chez nous, on l\'accompagne de… »), applique-le tout de suite');
-    expect(ASSISTANT_VOICE).toContain('Un plat qui ne fait pas un repas à lui seul (rasam, dal, soupe, sauce, salade) se propose avec ce qui l\'accompagne d\'habitude, pris dans son stock');
+    expect(ASSISTANT_VOICE).toContain('Un plat qui ne fait pas un repas à lui seul (rasam, dal, soupe, sauce, salade) se sert avec son féculent (le riz pour un rasam ou un dal).');
+    expect(ASSISTANT_VOICE).toContain('propose ensuite en option un ou deux accompagnements qui vont avec : la cuisine indienne en a toujours (un curry, une viande tandoori, un légume sauté, un raïta). Cite d\'abord une recette de sa bibliothèque qui s\'y prête, sinon ce que son stock permet, et laisse-la choisir.');
+  });
+
+  test('the announced time covers the whole meal, and dry chickpeas are not for tonight (owner, 2026-12-11)', () => {
+    expect(ASSISTANT_VOICE).toContain('La durée annoncée couvre tout le repas, étapes longues comprises : jamais moins qu\'une étape que tu cites.');
+    expect(ASSISTANT_VOICE).toContain('Pour un repas du jour, ne propose pas de pois chiches ni de haricots secs, qui demandent un trempage de plusieurs heures puis une longue cuisson, sauf s\'ils sont en conserve ou déjà cuits.');
   });
 });

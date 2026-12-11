@@ -156,10 +156,11 @@ export function isMealFollowUp(text: string, earlierUserMessages: readonly strin
     MEAL_QUESTION.test(culinaryText(message)) || isPantryRecipeRequest(message) || isStockMealRequest(message));
 }
 
-/** A library lookup for a meal from the stock alone keeps only the recipes the stock covers: no « to complete », no « to buy ». */
+/** A library lookup for a meal from the stock alone keeps only the recipes the stock covers: no « to complete », no « to buy »,
+ * no « to verify » (ingredients or compatibility the engine could not check: iPhone, 2026-12-11, beef and lamb cards). */
 export function onlyCookable(result: unknown): unknown {
   if (!result || typeof result !== 'object' || !Array.isArray((result as Record<string, unknown>).cookable_now)) return result;
-  return { ...(result as Record<string, unknown>), almost_cookable: [], recent_suggestions: [] };
+  return { ...(result as Record<string, unknown>), almost_cookable: [], recent_suggestions: [], verify_suggestions: [] };
 }
 
 /** Only a successful, explicitly empty discovery warrants a stock-based fallback. */
@@ -216,15 +217,16 @@ export function chefSystemPrompt(stockMeal = false, timeLimit: number | null = n
         `Propose directement ${ideaCount} idées différentes de repas complets, sous le titre Idées chef hors bibliothèque. Commence par ton choix, celui que tu ferais ce soir, et dis pourquoi en quelques mots.`,
       ] : [
         'Commence par le meilleur repas faisable avec les ingrédients demandés, que ce soit une fiche pertinente et prête ou une idée maison.',
-        'Si les seules fiches demandent des achats, sont des accompagnements ou correspondent mal, donne en premier une idée maison détaillée. Présente une seconde idée seulement si elle diffère par le plat ou la technique.',
+        // Validated on 2026-12-11 (owner): « sont des accompagnements » sent the ready rasam behind tofu noodles nobody asked for.
+        'Une fiche de sa bibliothèque prête avec son stock passe avant une idée maison, même si elle ne fait pas un repas à elle seule (un rasam, un dal, une soupe) : sers-la avec son féculent et ses accompagnements, comme le dit la règle du repas complet. Si les seules fiches demandent des achats ou correspondent mal, donne en premier une idée maison détaillée. Présente une seconde idée seulement si elle diffère par le plat ou la technique.',
         'Affirme avoir consulté la bibliothèque uniquement si une recherche de ce tour a réussi.',
       ]),
       ...(timeLimit ? [`Maximum ${timeLimit} min au total (découpe, chauffe et cuisson). Écarte toute idée qui ne tient qu’avec un ingrédient déjà cuit, décongelé ou à cuisson rapide sans preuve. Mieux vaut une seule idée qui tient le délai.`] : []),
       'Pour ton choix : nom, nombre de portions, durée réaliste, ingrédients avec les quantités nécessaires et 2 à 3 gestes concrets dans l’ordre. Pour les autres idées : nom, durée et ingrédients clés en une à deux lignes, sauf si la personne demande le détail. Les quantités de recette proposées ne sont pas une mesure du stock.',
       'Pour un produit congelé, précise à partir de quel état tu comptes la durée. Si tu ajoutes une garniture non confirmée dans le stock, indique qu’elle est facultative.',
       'Aucun achat obligatoire : utilise uniquement les aliments du stock lu ou ceux que la personne confirme posséder dans sa demande. Une substitution culinaire (huile de tournesol pour huile neutre, par exemple) est une adaptation annoncée, pas une nouvelle preuve de stock.',
-      // Aligned with « le repas complet » on 2026-12-10 (owner): « un féculent ou… » let the rasam stop at the rice.
-      'Ne présente pas une sauce ou un accompagnement isolé comme un repas complet. Associe-le à un féculent et à la protéine ou au légume qui le complète, pris dans le stock, et compte leur préparation dans le temps annoncé.',
+      // Aligned with « le repas complet » (owner, 2026-12-10, accompaniments as options on 2026-12-11).
+      'Ne présente pas une sauce ou un accompagnement isolé comme un repas complet : sers-le avec son féculent et propose en option un ou deux accompagnements, comme le dit la règle du repas complet. Compte leur préparation dans le temps annoncé.',
       'Lis location, expired, conservation_review_required et les unités : du poulet au congélateur ne devient pas un repas minute, du riz cru ne devient pas du riz déjà cuit. Ne propose pas un lot expiré ou dont la conservation doit être vérifiée comme utilisable sans réserve.',
       'Reprends le nom du produit choisi et sa forme attestée, y compris dans les étapes. « Nouilles fraîches Lamian » restent fraîches, jamais des nouilles sèches. Si le nom dit seulement « Nouilles Lamian », garde ce nom et suis le paquet ; ne devine ni la forme ni le poids d’un sachet.',
       'stock_names établit une présence, pas une quantité suffisante. Si details_complete=false, les détails omis restent inconnus. Regroupe les vérifications utiles en une seule phrase finale, sans remplacer les idées par une liste d’incertitudes.',

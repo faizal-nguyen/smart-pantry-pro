@@ -97,6 +97,8 @@ const WEEK_STOCK: StockRow[] = [
  * iPhone 2026-12-10, on a fictitious household of the same shape: of the library, only the rasam is cookable, and it is
  * not a meal on its own; the red mullet recipe misses its fish. Rice, drumsticks and yogurt are there for the meal and the
  * household's usage (« chez nous, on l'accompagne de poulet tandoori frit »).
+ * iPhone 2026-12-11: what tempted the chef instead of the rasam (fresh noodles and tofu, then a Japanese curry announced in
+ * 40 min with dry chickpeas), and a cookable library recipe that goes with the rasam, to be offered as an option.
  */
 const RASAM_STOCK: StockRow[] = [
   { name: 'Riz basmati', quantity: 1, unit: 'kg', location: 'placard', category: 'Féculents', quality: 'estimated' },
@@ -116,6 +118,12 @@ const RASAM_STOCK: StockRow[] = [
   { name: 'Garam masala', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
   { name: 'Piment de Cachemire', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
   { name: 'Graines de moutarde', quantity: 1, unit: 'pot', location: 'placard', category: 'Épices', quality: 'estimated' },
+  { name: 'Pois chiches secs', quantity: 500, unit: 'g', location: 'placard', category: 'Féculents' },
+  { name: 'Patates douces', quantity: 600, unit: 'g', location: 'placard', category: 'Légumes' },
+  { name: 'Curry japonais en bloc', quantity: 1, unit: 'boîte', location: 'placard', category: 'Épicerie' },
+  { name: 'Nouilles fraîches épaisses Lamian', quantity: 1, unit: 'sachet', location: 'frigo', days: 4, category: 'Féculents' },
+  { name: 'Tofu nature', quantity: 400, unit: 'g', location: 'frigo', days: 5, category: 'Épicerie' },
+  { name: 'Sauce soja', quantity: 1, unit: 'bouteille', location: 'placard', category: 'Épicerie', quality: 'estimated' },
 ];
 
 const DAILY_SHOPPING = [{ name: 'Crème fraîche', quantity: 1, unit: 'pot', is_purchased: false }, { name: 'Chocolat noir', quantity: 200, unit: 'g', is_purchased: false }];
@@ -214,6 +222,12 @@ const RASAM_RECIPES: Recipe[] = [
       ing('Coriandre fraîche', null, 'bouquet', 'coriandre', true)],
     steps: ['Écraser les tomates avec le tamarin, la poudre de rasam, le curcuma, l’ail écrasé et 60 cl d’eau ; porter à frémissement 15 minutes.',
       'Faire éclater les graines de moutarde et le cumin dans un peu d’huile chaude, verser sur le rasam.', 'Servir très chaud.'] },
+  { name: 'Poulet tandoori à la poêle', cuisine: 'Indienne', course: 'main', meal: 'dinner', minutes: 45, servings: 2,
+    ingredients: [ing('Pilons de poulet', 600, 'g', 'pilons de poulet'), ing('Yaourt nature', 150, 'g', 'yaourt'), ing('Garam masala', 1, 'c. à soupe', 'garam masala'),
+      ing('Piment de Cachemire', 1, 'c. à café', 'piment de cachemire'), ing('Gingembre frais', 15, 'g', 'gingembre'), ing('Ail', 2, 'gousse', 'ail'),
+      ing('Citron', 0.5, 'pièce', 'citron'), ing('Huile de tournesol', 2, 'c. à soupe', 'huile de tournesol')],
+    steps: ['Inciser les pilons, les enrober de yaourt, d’épices, de gingembre et d’ail râpés et de jus de citron ; laisser mariner au moins 30 minutes au frais.',
+      'Les dorer dans l’huile à feu moyen, puis couvrir et cuire 20 à 25 minutes en les retournant.', 'Sortir à 80 °C à cœur au moins et laisser reposer 5 minutes.'] },
   { name: 'Filets de rouget sauce vierge', cuisine: 'Française', course: 'main', meal: 'dinner', minutes: 32, servings: 2,
     ingredients: [ing('Filets de rouget', 4, 'pièce', 'rouget'), ing('Tomates', 200, 'g', 'tomate'), ing('Jus de citron', 2, 'c. à soupe', 'citron'),
       ing('Basilic frais', 10, 'g', 'basilic'), ing('Échalotes', 1, 'pièce', 'echalote')],
