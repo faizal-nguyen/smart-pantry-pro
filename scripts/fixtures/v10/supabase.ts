@@ -176,9 +176,14 @@ const channel = { on: () => channel, subscribe: () => channel, unsubscribe: asyn
 const requests: string[] = [];
 (globalThis as { __v10Requests?: string[] }).__v10Requests = requests;
 export function recordFixtureRequest(request: string) { requests.push(request); }
+/** `&signedOut=1` : personne n'est connecté (écran de connexion) ; la connexion est refusée, l'inscription envoie un lien. */
+const signedOut = states.get('signedOut') === '1';
 export const supabase = {
-  auth: { getSession: async () => ({ data: { session }, error: null }), getUser: async () => ({ data: { user: session.user }, error: null }),
-    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), signOut: async () => ({ error: null }) },
+  auth: { getSession: async () => ({ data: { session: signedOut ? null : session }, error: null }),
+    getUser: async () => ({ data: { user: signedOut ? null : session.user }, error: null }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), signOut: async () => ({ error: null }),
+    signInWithPassword: async () => ({ data: { user: null, session: null }, error: { message: 'Invalid login credentials' } }),
+    signUp: async () => ({ data: { user: { id: 'nouveau-compte-fictif' }, session: null }, error: null }) },
   from: (table: string) => { recordFixtureRequest(`table:${table}`); return new Query(table); }, channel: () => channel, removeChannel: async () => {},
   rpc: async (name: string) => { recordFixtureRequest(`rpc:${name}`); return { data: [], error: null }; },
   functions: { invoke: async () => ({ data: null, error: new Error('Service indisponible dans le test local.') }) },
