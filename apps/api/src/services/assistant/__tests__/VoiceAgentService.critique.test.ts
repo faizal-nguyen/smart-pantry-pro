@@ -61,7 +61,8 @@ describe('a critique of a meal goes on with that meal, from the stock (owner dec
     expect(inventory.execute).toHaveBeenCalledTimes(1);
     expect(suggest.execute).toHaveBeenCalledTimes(1);
     const lookup = response.actions_executed.find(action => action.tool === 'suggest_recipes_for_context')?.result as Record<string, unknown>;
-    expect(lookup).toEqual(expect.objectContaining({ cookable_now: [{ name: 'Rasam' }], almost_cookable: [], recent_suggestions: [] }));
+    // The critique names the rasam: its card is marked as the dish asked (bench 2026-12-11).
+    expect(lookup).toEqual(expect.objectContaining({ cookable_now: [{ name: 'Rasam', requested_dish: true }], almost_cookable: [], recent_suggestions: [] }));
     const receipts = requests[requests.length - 1].messages.filter(message => String(message.content).startsWith('J\'ai déjà exécuté'));
     expect(receipts).toHaveLength(1);
     expect(String(receipts[0].content)).toContain('Rasam');

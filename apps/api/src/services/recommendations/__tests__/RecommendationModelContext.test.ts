@@ -1,4 +1,4 @@
-import { recommendationModelContext } from '../RecommendationModelContext.js';
+import { modelServings, recommendationModelContext } from '../RecommendationModelContext.js';
 
 const recipe = {
   id: 'recipe', name: 'Riz', reference: { id: 'recipe', source: 'recipes' }, profile_version: 2,
@@ -72,4 +72,19 @@ test('stock gaps preserve purchase versus quantity checks and are not silently c
  expect(shaped.almost_cookable[0].missing).toHaveLength(5);
  expect(shaped.almost_cookable[0].missing[0]).toMatchObject({ingredient_name:'Beurre',needs_purchase:false});
  expect(shaped.almost_cookable[0].missing[4]).toMatchObject({ingredient_name:'Emmental',needs_purchase:true});
+});
+
+test('a dish the request names reaches the model even when another is nearly cookable (bench 2026-12-11, plat.05)', () => {
+  const ramen = { ...recipe, id: 'ramen', name: 'Chicken Katsu Ramen', reference: { id: 'ramen', source: 'recipes' } };
+  const shaped = recommendationModelContext({ ...result(), recent_suggestions: [{ ...ramen, requested_dish: true }, { ...ramen, name: 'Bibimbap' }] }, 2) as
+    { recent_suggestions: Array<Record<string, unknown>> };
+  expect(shaped.recent_suggestions).toHaveLength(1);
+  expect(shaped.recent_suggestions[0]).toMatchObject({ name: 'Chicken Katsu Ramen', requested_dish: true });
+});
+
+test('the portions the model may see: the household\'s with a shared profile, the request\'s otherwise, none when they stay on the card', () => {
+  expect(modelServings({ ...recipe, servings: 2 }, 2)).toBe(2);
+  expect(modelServings({ ...recipe, servings: 4, recipe_facts: { servings: 4 } })).toBe(4);
+  expect(modelServings({ ...recipe, servings: 4, recipe_facts: { servings: 2 } })).toBeUndefined();
+  expect(modelServings({ ...recipe, servings: 4 })).toBeUndefined();
 });
