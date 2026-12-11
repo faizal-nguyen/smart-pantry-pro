@@ -1,4 +1,4 @@
-import { parisDay, parseWeekPlanRequest, weekStartOf } from '../weekPlanRequest';
+import { namedMealSlot, parisDay, parseWeekPlanRequest, weekStartOf } from '../weekPlanRequest';
 
 // Monday 7 December 2026.
 const MONDAY = '2026-12-07';
@@ -77,5 +77,42 @@ describe('requests that are not this week\'s dinners (blind spots 2026-12-08)', 
 
   test('« cette semaine » still gives the dinners left', () => {
     expect(parseWeekPlanRequest('Fais-moi un menu pour la semaine', '2026-12-08')?.slots[0].date).toBe('2026-12-08');
+  });
+});
+
+describe('the one meal slot a request names (bench 2026-12-11, plat.05)', () => {
+  const TUESDAY = '2026-12-08';
+
+  test.each([
+    ['Pour jeudi soir, j’ai envie de ramen', '2026-12-10', 'dinner'],
+    ['Pour mercredi midi, une idée de salade ?', '2026-12-09', 'lunch'],
+    ['Demain soir je veux un curry', '2026-12-09', 'dinner'],
+    ['Ce soir, j’ai envie de ramen', TUESDAY, 'dinner'],
+    ['Ce midi, des pâtes ?', TUESDAY, 'lunch'],
+    ['Aujourd’hui midi, un truc rapide', TUESDAY, 'lunch'],
+    ['Mardi soir, des ramen', TUESDAY, 'dinner'],
+    ['Mercredi au dîner, des lasagnes', '2026-12-09', 'dinner'],
+    ['Pour le dîner de jeudi, des ramen', '2026-12-10', 'dinner'],
+    ['Pour le déjeuner de demain, un dahl', '2026-12-09', 'lunch'],
+  ])('« %s » is %s, %s', (text, date, meal_type) => {
+    expect(namedMealSlot(text, TUESDAY)).toEqual({ date, meal_type });
+  });
+
+  test('a day passed this week is the one of next week', () => {
+    expect(namedMealSlot('Lundi soir, des ramen', TUESDAY)).toEqual({ date: '2026-12-14', meal_type: 'dinner' });
+  });
+
+  test.each([
+    'J’ai envie de ramen',
+    'Pour jeudi, j’ai envie de ramen',
+    'Demain matin, des crêpes',
+    'Jeudi soir ou vendredi soir, des ramen',
+    'Jeudi soir comme ce midi, des ramen',
+    'Jeudi prochain au soir, des ramen',
+    'Après-demain soir, des ramen',
+    'Le jeudi soir, j’aime les ramen',
+    'Chaque jeudi soir, des ramen',
+  ])('« %s » names no single slot', text => {
+    expect(namedMealSlot(text, TUESDAY)).toBeNull();
   });
 });

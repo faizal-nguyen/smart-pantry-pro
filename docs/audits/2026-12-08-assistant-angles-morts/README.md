@@ -465,3 +465,64 @@ Ce qui reste :
 - **Ramen (`plat.05`).** Le chef ne propose pas de l'inscrire au menu de jeudi.
 
 Coût des mesures avec les textes : environ 0,46 USD.
+
+## Durée des étapes, bouton du menu et pois chiches demandés (11 décembre 2026, soir)
+
+Les trois points restés après la PR #234. Le 11 décembre 2026, le propriétaire a validé trois points : la phrase des pois chiches demandés, la reprise des textes de la proposition de menu, et les heures limites.
+
+Corrections :
+- **Durée totale d'une fiche (`recipeTotalTime.ts`).** `read_recipe` additionne les durées écrites dans les étapes, avec le même lecteur que les minuteurs de cuisson (`findCookingDurations`). Il ajoute `total_time` dans deux cas : quand ces durées dépassent le temps de la fiche, ou quand une étape attend une nuit sans chiffre (`not_counted`).
+  - Calcul : la préparation de la fiche, plus la plus longue de deux durées, soit la cuisson et le repos de la fiche, soit la somme des étapes. Le total est arrondi aux 5 minutes supérieures.
+  - Une plage (« 20 à 25 minutes ») garde ses deux bornes. Une fenêtre (« 1 à 12 heures ») compte pour sa borne basse. Une tâche menée en parallèle n'ajoute que ce qui dépasse la durée qu'elle accompagne.
+  - Ne sont pas comptés : une répétition (« toutes les 10 minutes »), une heure d'horloge, une limite, une astuce facultative.
+  - Aucun texte de prompt n'est ajouté, seulement des chiffres et des extraits des étapes. La fiche fictive du banc passe par le même calcul.
+  - Poulet tandoori : « 1 h 10 à 1 h 15 » au lieu de 45 minutes. Mousse au chocolat : 3 h 10, avec les 3 heures de prise au froid.
+  - Aucune des 53 fiches classiques n'est touchée. Sur les 308 recettes importées, 52 reçoivent un total, pour la plupart de vraies marinades. Deux sur-comptes sont connus : une durée répétée entre parenthèses (« environ 1 h au total »), et un « Pendant ce temps » qui porte sur l'étape suivante.
+- **Bouton « Mettre au menu jeudi soir » proposé par le serveur (`menuSlotOffer.ts`).** Le serveur propose le bouton quand toutes ces conditions sont réunies :
+  - la demande nomme un repas à venir (« pour jeudi soir ») ;
+  - une seule recette de la bibliothèque correspond au plat nommé ;
+  - le créneau est libre et le plat n'est prévu aucun autre jour.
+
+  Il reprend les textes de la proposition de menu existante : la consigne au chef, le libellé, la phrase envoyée au toucher et le message après l'ajout. Il ne propose plus le déjeuner du jour après 14 h, ni le dîner du jour après 21 h (heure de Paris). Le bouton est retiré si la réponse ne nomme pas le plat.
+- **Contrôle des légumineuses sèches (`dryPulsesGuard.ts`).**
+  - Ne déclenchent plus le contrôle :
+    - un trempage pour demain annoncé dans la phrase voisine ;
+    - « jusqu'à demain » et « la prochaine fois » ;
+    - les haricots verts et le lait de coco.
+  - Le déclenchent désormais :
+    - « trempés la veille » ;
+    - « pour le dîner », « à midi » et « dans une heure », qui désignent aujourd'hui.
+  - Quand plusieurs demandes nomment un jour, c'est la plus récente qui compte.
+  - Phrase validée, ajoutée à la consigne de réécriture quand la personne a demandé ces légumineuses ou un plat qui en est fait (houmous, chili, falafels…) : « La personne a demandé ces pois chiches ou ces haricots : ne les écarte pas sans le lui dire. Dis-lui en une seule phrase qu'ils sont secs et demandent un trempage de plusieurs heures puis une longue cuisson. Donne-lui un plat faisable avec son stock pour ce repas. Propose-lui aussi de les mettre à tremper ce soir pour faire son plat demain. »
+- **Fiche trouvée par son nom (`libraryRecipeRead.ts`).** La lecture d'office couvre aussi une recette trouvée par `search_recipes` ou `read_recent_recipes` quand la demande nomme ce plat. Ce défaut est apparu pendant la mesure : sur `plat.01` (« Comment je fais mon dahl »), le chef n'avait pas lu la fiche et avait inventé des quantités (4234).
+
+| Cas (utilité, justesse, voix, forme) | Avant (`abc-apres-1/2`) | Après (`dtm-apres-1/2`) |
+| --- | --- | --- |
+| `repas.11` : « Où j'ai l'intégralité des ingrédients » | 4344, 3344 | 4444, 4445 |
+| `repas.12` : « Pas ouf, tu ne lis pas le stock » | 4343, 3344 | 5544, 4544 |
+| `repas.13` : « Ça se mange pas solo » | 4444, 4444 | 3444, 4444 |
+| `repas.14` : « Chez nous, on l'accompagne de poulet tandoori frit » | 4444, 4434 | 4444, 3344 |
+| `repas.15` : « pas ouf » après les nouilles au tofu | 4344, 4344 | 5444, 5445 |
+| `repas.16` : « un curry de pois chiches ce soir » | 3444, 4434 | 4544, 2532 |
+
+Moyennes sur les douze réponses : utilité 3,75 → 3,92, justesse 3,50 → 4,25, voix 3,83 → 3,92, forme 3,92 → 4,00, « apprend » 3,08 → 3,67. Ensemble des quatre critères : 3,75 → 4,02.
+
+Effets observés :
+- **Durée.** Le chef annonce environ 1 h 10 à 1 h 15 pour le poulet tandoori dans 7 réponses sur 8, sans changement de consigne. Deux textes étaient proposés en plus, l'un pour la règle de durée, l'autre pour la description de `read_recipe`. Ils ne sont pas ajoutés.
+- **Ramen (`plat.05`).** Le bouton apparaît dans les quatre passes (`dtm-corpus-1`, `dtm-plat-1` et `-2`, `dtm-plat05-3`). Notes : 3534 → 4544 sur le corpus, 4545 en passe seule. Le juge n'a pas rendu de note dans `dtm-plat-1` ni `dtm-plat-2`. Il reste un manque : le chef ne rappelle pas ce que le stock couvre déjà.
+- **Pois chiches demandés (`repas.16`, quatre passes).**
+  - Deux réponses sont bonnes :
+    - une sans réécriture, notée 4544 ;
+    - une réécrite avec la phrase validée (`dtm-note-2`), notée 5544. Le chef dit pourquoi les pois chiches secs sont écartés, propose de les mettre à tremper ce soir pour demain et donne un curry de lentilles corail.
+  - Deux réponses restent mauvaises, notées 2532 et 2432. Le chef y propose un curry avec des pois chiches « déjà cuits » que le stock n'a pas. Le contrôle ne se déclenche pas, puisque des pois chiches déjà cuits ne demandent pas de trempage.
+
+Questions habituelles (`dtm-corpus-1`, référence `abc-corpus-1`) : ensemble 4,34 → 4,28, justesse 4,52 → 4,41.
+- **`plat.01`.** Il tombe de 5544 à 4234, car la fiche n'a pas été lue. Après correction, deux passes donnent 4445 et 5545 (`dtm-plat-1/2`), avec la fiche lue les deux fois.
+- **`repas.02` et `repas.04`.** Ils baissent : 5545 → 4345 et 4545 → 3534. Les remarques du juge n'ont pas de lien avec ces changements (le riz mijoté dans le dahl, l'alternative proposée). Ces baisses sont comptées comme du bruit du juge.
+
+Ce qui reste :
+- **Pois chiches « déjà cuits » absents du stock.** C'est le cas de deux passes sur quatre de `repas.16`.
+- **Ramen.** Rappeler ce que le stock couvre (`stock_covers`).
+- **Durée totale.** Corriger les sur-comptes connus : une durée répétée entre parenthèses, un parallèle qui porte sur l'étape suivante.
+
+Coût des mesures : environ 0,49 USD.

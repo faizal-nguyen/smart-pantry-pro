@@ -11,7 +11,7 @@ import type { AICompletionClient, AICompletionRequest } from '../../imports/Reci
 import { benchmarkConfig } from '../../ai/ModelConfig';
 import type { ActionLogWriter } from '../ActionLogWriter';
 import { ConfirmationTokenSigner } from '../ConfirmationTokenSigner';
-import { DRY_PULSES_REWRITE_INSTRUCTION } from '../dryPulsesGuard';
+import { DRY_PULSES_REWRITE_INSTRUCTION, dryPulsesRewriteInstruction } from '../dryPulsesGuard';
 import { ToolHandlerRegistry, type ToolExecutionContext, type ToolHandler } from '../handlers/types';
 import { ToolRegistry } from '../ToolRegistry';
 import { VoiceAgentService } from '../VoiceAgentService';
@@ -50,6 +50,7 @@ function setup(found: Record<string, unknown>, reply: (request: AICompletionRequ
   registry.register('read_inventory', inventory as unknown as ToolHandler);
   registry.register('suggest_recipes_for_context', suggest as unknown as ToolHandler);
   registry.register('read_recipe', read as unknown as ToolHandler);
+  registry.register('search_recipes', { execute: async () => ({ result: { recipes: [{ id: RASAM.id, name: RASAM.name, servings: 4 }] } }) } as unknown as ToolHandler);
   const writer = { insertPlanned: async (row: Record<string, unknown>) => ({ id: 'log', ...row }), markExecuted: async () => undefined,
     markFailed: async () => undefined, findByAudioSha: async () => null } as unknown as ActionLogWriter;
   const p = memoryPolicy({ userId: USER, saveHistory: false });
@@ -97,6 +98,17 @@ describe('the library recipes a meal request found are read by the server (bench
     expect(read.execute).not.toHaveBeenCalled();
   });
 
+  test('a saved dish found by name is read, so its quantities are the card’s (bench 2026-12-11, plat.01)', async () => {
+    const { service, requests, read } = setup({}, (request, index) => index === 0 && request.tools?.length
+      ? { content: '', tool_calls: [{ id: 'search', name: 'search_recipes', arguments: '{"query":"rasam"}' }] } : { content: MEAL });
+
+    await service.handleRequest({ ...input, text: 'Comment je fais mon rasam ?' }, ctx);
+
+    expect(read.execute).toHaveBeenCalledTimes(1);
+    expect(read.execute.mock.calls[0][1]).toEqual({ recipe_id: RASAM.id, source: 'recipes' });
+    expect(receipts(requests[requests.length - 1])).toContain('Fais bouillir la poudre de rasam');
+  });
+
   test('without a library match, nothing is read', async () => {
     const { service, read } = setup({}, lookupOnce('{}'));
 
@@ -107,11 +119,13 @@ describe('the library recipes a meal request found are read by the server (bench
 });
 
 describe('dry chickpeas announced for tonight are rewritten under the rule on the announced time (owner, 2026-12-11)', () => {
+  const REWRITES = [DRY_PULSES_REWRITE_INSTRUCTION, dryPulsesRewriteInstruction(true)];
   const rewriting = (request: AICompletionRequest, index: number) => {
     if (index === 0 && request.tools?.length) return { content: '', tool_calls: [{ id: 'lookup', name: 'suggest_recipes_for_context', arguments: '{}' }] };
     const last = request.messages[request.messages.length - 1];
-    return { content: last.content === DRY_PULSES_REWRITE_INSTRUCTION ? MEAL : DRY };
+    return { content: REWRITES.includes(String(last.content)) ? MEAL : DRY };
   };
+  const rewritten = (requests: AICompletionRequest[]) => requests.some(request => request.messages.some(message => REWRITES.includes(String(message.content))));
 
   test('a meal for tonight with dry chickpeas is rewritten once, from what it was written with', async () => {
     const { service, requests } = setup({}, rewriting);
@@ -123,12 +137,41 @@ describe('dry chickpeas announced for tonight are rewritten under the rule on th
     expect(response.message).toBe(MEAL);
   });
 
+  // Bench 2026-12-11, repas.16: the rewrite under the rule alone dropped the person's wish without a word.
+  test('chickpeas the person asked for tonight get the rewrite that says why and offers to soak them for tomorrow', async () => {
+    const { service, requests } = setup({}, rewriting);
+
+    const response = await service.handleRequest({ ...input, text: 'J’ai envie d’un curry de pois chiches ce soir, avec ce que j’ai' }, ctx);
+
+    const rewrite = requests[requests.length - 1];
+    expect(rewrite.messages.slice(-2)).toEqual([{ role: 'assistant', content: DRY }, { role: 'user', content: dryPulsesRewriteInstruction(true) }]);
+    expect(response.message).toBe(MEAL);
+  });
+
+  test('a meal for the dinner, without « ce soir », is for today', async () => {
+    const { service, requests } = setup({}, rewriting);
+
+    const response = await service.handleRequest({ ...input, text: 'Un curry de pois chiches pour le dîner ?' }, ctx);
+
+    expect(requests[requests.length - 1].messages.slice(-1)).toEqual([{ role: 'user', content: dryPulsesRewriteInstruction(true) }]);
+    expect(response.message).toBe(MEAL);
+  });
+
+  test('a meal from the stock for another day keeps its soaking', async () => {
+    const { service, requests } = setup({}, rewriting);
+
+    const response = await service.handleRequest({ ...input, text: 'Avec ce que j’ai, une idée de repas pour samedi ?' }, ctx);
+
+    expect(rewritten(requests)).toBe(false);
+    expect(response.message).toBe(DRY);
+  });
+
   test('a meal for another day keeps its soaking', async () => {
     const { service, requests } = setup({}, rewriting);
 
     const response = await service.handleRequest({ ...input, text: 'Un curry de pois chiches pour samedi, tu me le détailles ?' }, ctx);
 
-    expect(requests.some(request => request.messages.some(message => message.content === DRY_PULSES_REWRITE_INSTRUCTION))).toBe(false);
+    expect(rewritten(requests)).toBe(false);
     expect(response.message).toBe(DRY);
   });
 });
