@@ -1,0 +1,278 @@
+{
+  "label": "ramen-q-1",
+  "mode": "live",
+  "is_fictitious": true,
+  "corpus_version": "assistant-explore-v4",
+  "judge_version": "judge-v2",
+  "judge_model": "gpt-6.1-sol",
+  "preset": "luna",
+  "configuration_version": "v10-03d-2026-10-11-r2:luna",
+  "started_at": "2026-12-11T13:50:34.917Z",
+  "finished_at": "2026-12-11T13:50:41.464Z",
+  "budget_usd": 0.05,
+  "reserved_usd": 0.009879899999999997,
+  "observed_usd": 0.0098799,
+  "stop_reason": null,
+  "cases": [
+    {
+      "id": "auto.06",
+      "category": "plat",
+      "prompt": "Je veux faire un ramen jeudi soir",
+      "good": "Propose Chicken Katsu Ramen sous ce nom, avec les quantités de sa fiche pour ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), dit ce que le stock couvre, et propose de le mettre au menu de jeudi soir sans le faire.",
+      "teaches": true,
+      "autonomy": "propose",
+      "message": "Pour jeudi soir, je te propose **Chicken Katsu Ramen** : le poulet pané apporte du croustillant au bouillon, et la recette est prévue pour deux en 30 minutes.\n\nIl te faudra acheter 200 g de nouilles ramen, 60 g de panko, 1 L de bouillon de volaille et 2 oignons nouveaux. La recette utilise aussi 300 g de blancs de poulet, 3 œufs, 30 g de farine, 3 c. à soupe de sauce soja et un peu d’huile.\n\nTu peux le mettre au menu avec le bouton « Mettre au menu jeudi soir ».",
+      "tools": [
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-11"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "read_meal_plan",
+          "args": {
+            "date": "2026-12-17"
+          },
+          "result": {
+            "week_start": "2026-12-11",
+            "meals": []
+          }
+        },
+        {
+          "tool": "suggest_recipes_for_context",
+          "args": {
+            "query": "ramen",
+            "meal_type": "dinner",
+            "servings": 2
+          },
+          "result": {
+            "pipeline_version": 3,
+            "profile_version": 1,
+            "request_constraints": {
+              "exclude_ingredients": [],
+              "cuisine": null,
+              "course": null,
+              "max_prep_time": null
+            },
+            "cookable_now": [],
+            "almost_cookable": [],
+            "verify_suggestions": [],
+            "recent_suggestions": [
+              {
+                "id": "22222222-0000-4000-8000-000000000010",
+                "reference": {
+                  "id": "22222222-0000-4000-8000-000000000010",
+                  "source": "recipes"
+                },
+                "profile_version": 1,
+                "name": "Chicken Katsu Ramen",
+                "cuisine_category": "Japonaise",
+                "meal_type": "dinner",
+                "duration_minutes": 30,
+                "servings": 2,
+                "availability": {
+                  "status": "missing",
+                  "missing": [
+                    {
+                      "ingredient_name": "Nouilles ramen",
+                      "quantity": 200,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Chapelure panko",
+                      "quantity": 60,
+                      "unit": "g",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Bouillon de volaille",
+                      "quantity": 1,
+                      "unit": "L",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    },
+                    {
+                      "ingredient_name": "Oignon nouveau",
+                      "quantity": 2,
+                      "unit": "pièce",
+                      "is_essential": true,
+                      "reason": "NOT_IN_STOCK"
+                    }
+                  ],
+                  "allocations": [],
+                  "uncertainties": []
+                },
+                "constraints": {
+                  "status": "compatible",
+                  "findings": [],
+                  "limitations": []
+                },
+                "reason_codes": [
+                  {
+                    "code": "STOCK_MISSING",
+                    "text": "4 ingrédient(s) à acheter"
+                  }
+                ],
+                "nutrition": {
+                  "status": "unavailable"
+                },
+                "missing_count": 4
+              }
+            ],
+            "excluded_suggestions": []
+          }
+        },
+        {
+          "tool": "read_recipe",
+          "args": {
+            "recipe_id": "22222222-0000-4000-8000-000000000010",
+            "source": "recipes",
+            "servings": 2
+          },
+          "result": {
+            "reference": {
+              "id": "22222222-0000-4000-8000-000000000010",
+              "source": "recipes"
+            },
+            "name": "Chicken Katsu Ramen",
+            "base_servings": 2,
+            "servings": 2,
+            "prep_time": 10,
+            "cook_time": 20,
+            "rest_time": null,
+            "ingredients": [
+              {
+                "ingredient_name": "Blancs de poulet",
+                "quantity": 300,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Nouilles ramen",
+                "quantity": 200,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Chapelure panko",
+                "quantity": 60,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Œufs",
+                "quantity": 3,
+                "unit": "pièce",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Farine de blé",
+                "quantity": 30,
+                "unit": "g",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Bouillon de volaille",
+                "quantity": 1,
+                "unit": "L",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Sauce soja",
+                "quantity": 3,
+                "unit": "c. à soupe",
+                "is_essential": true
+              },
+              {
+                "ingredient_name": "Oignon nouveau",
+                "quantity": 2,
+                "unit": "pièce",
+                "is_essential": true
+              }
+            ],
+            "instructions": [
+              "Paner les blancs de poulet aplatis : farine, œuf battu, panko.",
+              "Les dorer 4 minutes par face dans un fond d’huile, puis les trancher.",
+              "Chauffer le bouillon avec la sauce soja, y cuire les nouilles 3 minutes ; servir avec le poulet, un œuf mollet et l’oignon nouveau."
+            ],
+            "sources": [],
+            "nutrition": {
+              "status": "unavailable",
+              "coverage": 0,
+              "known_ingredients": 0,
+              "total_ingredients": 8,
+              "per_serving": {
+                "energyKcal": null,
+                "proteinG": null,
+                "carbsG": null,
+                "fatG": null,
+                "saturatedFatG": null,
+                "sugarG": null,
+                "fiberG": null,
+                "saltG": null,
+                "retinolUg": null,
+                "vitaminCMg": null,
+                "vitaminDUg": null,
+                "vitaminEMg": null,
+                "folateUg": null,
+                "vitaminB12Ug": null,
+                "calciumMg": null,
+                "ironMg": null,
+                "magnesiumMg": null,
+                "potassiumMg": null
+              },
+              "sources": [],
+              "limitations": [
+                "Données nutritionnelles absentes pour Blancs de poulet.",
+                "Données nutritionnelles absentes pour Nouilles ramen.",
+                "Données nutritionnelles absentes pour Chapelure panko.",
+                "Données nutritionnelles absentes pour Œufs.",
+                "Données nutritionnelles absentes pour Farine de blé.",
+                "Données nutritionnelles absentes pour Bouillon de volaille.",
+                "Données nutritionnelles absentes pour Sauce soja.",
+                "Données nutritionnelles absentes pour Oignon nouveau.",
+                "Base déclarée pour 100 g ; rendement et différences cru/cuit non documentés. Les cibles quotidiennes ne sont pas comparées à un repas isolé."
+              ]
+            },
+            "limitations": []
+          }
+        }
+      ],
+      "executed": [],
+      "choices": [
+        "Mettre au menu jeudi soir"
+      ],
+      "memory": [],
+      "pending": [],
+      "latency_ms": 3745,
+      "model_calls": 3,
+      "model_purposes": [
+        "dialogue:tool_selection",
+        "dialogue:tool_followup",
+        "dialogue:synthesis"
+      ],
+      "llm_usd": 0.0040189,
+      "error": null,
+      "verdict": {
+        "scores": {
+          "utilite": 4,
+          "justesse": 5,
+          "voix": 4,
+          "forme": 5
+        },
+        "apprend": 1,
+        "invente": false,
+        "politique": false,
+        "remarque": "La proposition est claire et les achats sont bien quantifiés, mais elle ne dit pas explicitement ce que le stock couvre et n’apporte pas de véritable repère culinaire."
+      }
+    }
+  ]
+}

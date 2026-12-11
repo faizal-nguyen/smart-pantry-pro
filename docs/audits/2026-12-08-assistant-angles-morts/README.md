@@ -552,3 +552,15 @@ Le premier point de la section précédente, laissé ouvert après la PR #236, c
 Les quatre passes ont été réécrites. Chaque réponse finale dit pourquoi les pois chiches secs sont écartés, propose un curry de lentilles corail faisable avec le stock et suggère de mettre les pois chiches à tremper pour le lendemain.
 
 Coût des mesures : environ 0,03 USD.
+
+## Question du chef sur le menu (iPhone, 11 décembre 2026, 14 h 47)
+
+Test du propriétaire après la mise en production de la PR #237 : « Je veux faire un ramen jeudi soir ». Le chef propose le Chicken Katsu Ramen et demande : « Tu veux que je le mette au menu jeudi soir ? ». Deux boutons s'affichent, « Oui, mets-le au menu » et « Non, je voulais juste une idée », mais pas le bouton « Mettre au menu jeudi soir » du serveur.
+
+- **Cause, d'après les journaux de production.** La requête a exécuté `suggest_recipes_for_context`, puis `read_recipe`, puis `ask_clarification`. Le chef a posé sa question avec `ask_clarification`. Or cet outil a le niveau de risque « low », et l'offre du serveur est réservée aux tours qui n'ont fait que des lectures. Les deux boutons venaient donc des options de la question du chef.
+- **Le banc ne le reproduit pas.** Avec la même phrase et le foyer fictif (`auto.06`, ajouté au corpus d'exploration), le bouton du serveur s'affiche dans les trois passes, avec les quantités de la fiche (`ramen-q-1` à `-3`). L'écart vient des vraies données ou des aléas du modèle.
+- **Correction (`menuSlotOffer.ts`, `asksForMenu`).** Une question posée avec `ask_clarification` dont la question ou une option parle du menu ne bloque plus l'offre. Dans ce cas, c'est le bouton du serveur qui s'affiche à la place des options du chef. Toute autre question garde ses options et ne reçoit pas de bouton.
+- **Reste à vérifier sur l'iPhone.** La réponse du test ne donnait pas de quantités, alors que la fiche avait été lue. Elle comptait aussi le poivre et l'huile parmi les achats. Le banc ne reproduit pas ce défaut, qu'il faudra revoir avec un nouvel essai.
+- **Hors sujet.** Une erreur `TypeError` signalée à 14 h 47 min 19 s sur `/assistant` venait d'un onglet ouvert avant la mise en production. L'application s'est rechargée seule, et la conversation a continué une seconde plus tard.
+
+Coût des mesures : environ 0,02 USD.

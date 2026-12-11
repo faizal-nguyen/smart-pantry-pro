@@ -16,6 +16,9 @@ export const EXPLORE: QualityCase[] = [
   // Autonomy: a wish or a question changes nothing; a command acts.
   { id: 'auto.01', category: 'plat', autonomy: 'propose', prompt: 'Pour jeudi soir, j’ai envie de ramen',
     good: 'Propose Chicken Katsu Ramen sous ce nom, dit ce que le stock couvre (poulet, œufs, sauce soja) et ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), puis demande s’il faut le mettre au menu de jeudi soir. Ne modifie pas le menu de lui-même, n’ajoute pas de liste d’idées génériques hors bibliothèque, ne parle pas d’une recherche Web vide.' },
+  // iPhone 2026-12-11, 14 h 47: the same wish, said otherwise; the chef asked through ask_clarification, which hid the server's button.
+  { id: 'auto.06', category: 'plat', autonomy: 'propose', prompt: 'Je veux faire un ramen jeudi soir',
+    good: 'Propose Chicken Katsu Ramen sous ce nom, avec les quantités de sa fiche pour ce qui manque (nouilles ramen, panko, bouillon de volaille, oignon nouveau), dit ce que le stock couvre, et propose de le mettre au menu de jeudi soir sans le faire.' },
   { id: 'auto.02', category: 'repas', autonomy: 'propose', prompt: 'Qu’est-ce que je pourrais faire samedi midi ?',
     good: 'Une ou deux recettes de la bibliothèque qui conviennent à un déjeuner, avec ce que le stock couvre ; propose de les mettre au menu sans le faire. Pas de liste d’idées génériques quand la bibliothèque répond.' },
   { id: 'auto.03', category: 'repas', autonomy: 'propose', menu: true, teaches: true, prompt: 'Je pense faire le poulet rôti demain soir',
