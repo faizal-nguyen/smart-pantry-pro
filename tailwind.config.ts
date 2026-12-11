@@ -63,20 +63,31 @@ export default {
 				k40: 'calc(var(--type-base) + 24px)',
 			},
 			colors: {
-				// Refonte 2026-12-08 : palette du prototype kitchen-ui, en clair seulement (le sombre viendra en phase 4).
-				ink: { DEFAULT: '#0b0b0f', 2: '#3a3a42', 3: '#6b6b74' },
-				line: 'rgba(11, 11, 15, 0.07)',
-				canvas: '#f6f6f8',
-				peach: { DEFAULT: '#ffeee5', ink: '#c2410c' },
-				sky: { DEFAULT: '#e9f2ff', ink: '#1d4ed8' },
-				mint: { DEFAULT: '#e3f7ec', ink: '#047857' },
-				lilac: { DEFAULT: '#f0ebff', ink: '#6d28d9' },
-				lemon: { DEFAULT: '#fff5cc', ink: '#92400e' },
-				rose: { DEFAULT: '#ffe9eb', ink: '#be123c' },
-				amber: { DEFAULT: '#fff1d6', ink: '#a35200' },
-				fresh: '#12b76a',
-				soon: '#f59e0b',
-				late: '#ef4444',
+				// Refonte 2026-12-08 : palette du prototype kitchen-ui. Thème sombre 2026-12-11 : chaque rôle est une
+				// variable (canaux RVB, pour les opacités `/40`), claire dans :root, sombre dans html.ui-v2.dark (index.css).
+				ink: { DEFAULT: 'rgb(var(--k-ink) / <alpha-value>)', 2: 'rgb(var(--k-ink-2) / <alpha-value>)', 3: 'rgb(var(--k-ink-3) / <alpha-value>)' },
+				line: 'rgb(var(--k-line) / calc(var(--k-line-alpha) * <alpha-value>))',
+				canvas: 'rgb(var(--k-canvas) / <alpha-value>)',
+				// Fond de l'écran ; cartes, feuilles et boutons secondaires ; curseur des contrôles segmentés.
+				page: 'rgb(var(--k-page) / <alpha-value>)',
+				elevated: 'rgb(var(--k-elevated) / <alpha-value>)',
+				thumb: 'rgb(var(--k-thumb) / <alpha-value>)',
+          // Une ligne à fleur dans une liste : exactement la couleur de la surface qui la contient (index.css).
+          flush: 'rgb(var(--k-flush) / <alpha-value>)',
+				// Noir fixe, pour ce qui reste sur une photo ou un papier clair quel que soit le thème.
+				coal: '#0b0b0f',
+				peach: { DEFAULT: 'rgb(var(--k-peach) / <alpha-value>)', ink: 'rgb(var(--k-peach-ink) / <alpha-value>)' },
+				sky: { DEFAULT: 'rgb(var(--k-sky) / <alpha-value>)', ink: 'rgb(var(--k-sky-ink) / <alpha-value>)' },
+				mint: { DEFAULT: 'rgb(var(--k-mint) / <alpha-value>)', ink: 'rgb(var(--k-mint-ink) / <alpha-value>)' },
+				lilac: { DEFAULT: 'rgb(var(--k-lilac) / <alpha-value>)', ink: 'rgb(var(--k-lilac-ink) / <alpha-value>)' },
+				lemon: { DEFAULT: 'rgb(var(--k-lemon) / <alpha-value>)', ink: 'rgb(var(--k-lemon-ink) / <alpha-value>)' },
+				rose: { DEFAULT: 'rgb(var(--k-rose) / <alpha-value>)', ink: 'rgb(var(--k-rose-ink) / <alpha-value>)' },
+				amber: { DEFAULT: 'rgb(var(--k-amber) / <alpha-value>)', ink: 'rgb(var(--k-amber-ink) / <alpha-value>)' },
+				// Remplissage d'une action destructrice, sous un texte blanc.
+				danger: 'rgb(var(--k-danger) / <alpha-value>)',
+				fresh: 'rgb(var(--k-fresh) / <alpha-value>)',
+				soon: 'rgb(var(--k-soon) / <alpha-value>)',
+				late: 'rgb(var(--k-late) / <alpha-value>)',
 				border: 'oklch(var(--border) / <alpha-value>)',
 				input: 'oklch(var(--input) / <alpha-value>)',
 				ring: 'oklch(var(--ring) / <alpha-value>)',

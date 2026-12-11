@@ -64,7 +64,7 @@ function ScanById({ owner, scanId, initial }: { owner: string; scanId: string; i
       <LargeTitle title="Ticket" />
       <div role="alert" className="mx-4 rounded-[24px] bg-rose p-5">
         <p className="text-k15 font-semibold text-rose-ink">{error}</p>
-        <Link to="/shopping/ticket" className="mt-3 inline-flex h-11 items-center rounded-full bg-white px-4 text-k14 font-semibold text-ink">Scanner un ticket</Link>
+        <Link to="/shopping/ticket" className="mt-3 inline-flex h-11 items-center rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Scanner un ticket</Link>
       </div>
     </>
   );
@@ -76,7 +76,7 @@ function ScanById({ owner, scanId, initial }: { owner: string; scanId: string; i
         <Emoji name="check" size={56} />
         <p className="mt-1 text-k18 font-bold text-mint-ink">Déjà rapproché</p>
         <p className="text-k15 text-mint-ink/80">Ce ticket a été rapproché de ta liste le {receiptDay(scan.applied_at)}.</p>
-        <Link to="/shopping/list" className="mt-3 inline-flex h-12 items-center rounded-full bg-ink px-5 text-k15 font-semibold text-white">Voir mes courses</Link>
+        <Link to="/shopping/list" className="mt-3 inline-flex h-12 items-center rounded-full bg-ink px-5 text-k15 font-semibold text-page">Voir mes courses</Link>
       </div>
     </>
   );
@@ -99,7 +99,7 @@ function ScanToReview({ owner, scan }: { owner: string; scan: ReceiptScan }) {
       <LargeTitle title="Ticket" />
       <div role="alert" className="mx-4 rounded-[24px] bg-rose p-5">
         <p className="text-k15 font-semibold text-rose-ink">{shopping.error}</p>
-        <Pressable onClick={() => { void shopping.refetch().catch(() => undefined); }} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Relire ma liste</Pressable>
+        <Pressable onClick={() => { void shopping.refetch().catch(() => undefined); }} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Relire ma liste</Pressable>
       </div>
     </>
   );

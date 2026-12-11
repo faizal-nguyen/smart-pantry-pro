@@ -65,8 +65,8 @@ export const LibraryResults = forwardRef<HTMLParagraphElement, LibraryResultsPro
         <Emoji name="plate" size={52} />
         <p className="mt-1 text-k16 font-semibold text-ink">{emptyText}</p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
-          {searching && <Pressable onClick={onClearSearch} className="h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Retirer la recherche</Pressable>}
-          <Link to="/kitchen/recipes?tab=import" className="inline-flex h-11 items-center rounded-full bg-ink px-4 text-k14 font-semibold text-white">Ajouter une recette</Link>
+          {searching && <Pressable onClick={onClearSearch} className="h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Retirer la recherche</Pressable>}
+          <Link to="/kitchen/recipes?tab=import" className="inline-flex h-11 items-center rounded-full bg-ink px-4 text-k14 font-semibold text-page">Ajouter une recette</Link>
         </div>
       </div>
     );
@@ -101,21 +101,21 @@ export const LibraryResults = forwardRef<HTMLParagraphElement, LibraryResultsPro
       {/* Gardé dans la page, vide et caché, pour que son texte soit annoncé quand il apparaît. */}
       <div className={hiddenCount ? 'mx-4 mb-4 flex flex-wrap items-center gap-3 rounded-[20px] bg-canvas px-4 py-3' : 'sr-only'}>
         <p role="status" className="flex-1 text-k14 text-ink-2">{hidden && hiddenCount ? hiddenUnknownText(hidden) : ''}</p>
-        {hiddenCount > 0 && <Pressable onClick={onShowHidden} className="h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Les afficher</Pressable>}
+        {hiddenCount > 0 && <Pressable onClick={onShowHidden} className="h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Les afficher</Pressable>}
       </div>
       {failed && (
         <div role="alert" className="mx-4 mb-4 rounded-[22px] bg-rose p-4">
           <p className="text-k15 font-semibold text-rose-ink">
             {recipeLibraryErrorCode(library.error) === 'LIBRARY_TOO_LARGE' ? 'Ta bibliothèque dépasse ce que cet écran peut lire.' : 'Tes recettes ne peuvent pas être lues.'}
           </p>
-          <Pressable onClick={() => void library.refetch()} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+          <Pressable onClick={() => void library.refetch()} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
         </div>
       )}
       {body}
       {library.isFetchNextPageError && !library.stale && (
         <div role="alert" className="mx-4 mt-4 rounded-[22px] bg-rose p-4">
           <p className="text-k15 font-semibold text-rose-ink">Les recettes suivantes ne peuvent pas être lues.</p>
-          <Pressable onClick={() => void library.fetchNextPage()} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+          <Pressable onClick={() => void library.fetchNextPage()} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
         </div>
       )}
       {library.hasNextPage && !library.isFetchNextPageError && (

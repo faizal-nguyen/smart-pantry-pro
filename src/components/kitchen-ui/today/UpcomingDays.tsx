@@ -65,7 +65,7 @@ function PlannedDay({ owner, day, entry }: { owner: string; day: MenuDay; entry:
       <span className="absolute inset-x-3 bottom-3">
         <span className="line-clamp-3 text-k15 font-bold leading-[1.15] text-white">{name}</span>
         {(minutes || entry.leftover_of) && (
-          <span className="mt-2 inline-flex h-6 items-center rounded-full bg-white/90 px-2 text-k12 font-semibold text-ink">
+          <span className="mt-2 inline-flex h-6 items-center rounded-full bg-elevated/90 px-2 text-k12 font-semibold text-ink">
             {entry.leftover_of ? 'Reste' : minutes}
           </span>
         )}
@@ -84,7 +84,7 @@ function OpenDay({ day, unread }: { day: MenuDay; unread: boolean }) {
         <span className="mt-0.5 block text-k13 text-ink-3">{unread ? 'Indisponible' : 'Rien de prévu'}</span>
       </span>
       {!unread && (
-        <span className="flex h-9 items-center gap-1 rounded-full bg-ink px-3.5 text-k14 font-semibold text-white" aria-hidden="true">
+        <span className="flex h-9 items-center gap-1 rounded-full bg-ink px-3.5 text-k14 font-semibold text-page" aria-hidden="true">
           <Plus className="size-4" strokeWidth={3} /> Choisir
         </span>
       )}

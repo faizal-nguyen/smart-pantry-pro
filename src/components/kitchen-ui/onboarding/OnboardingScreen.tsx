@@ -9,7 +9,7 @@ import { ONBOARDING_STEPS, stepIndex } from './onboardingModel';
 import { FirstStockStep, HouseholdStep, KitchenStep, TastesStep, WelcomeStep } from './OnboardingSteps';
 import { useFirstLaunch } from './useFirstLaunch';
 
-const primary = 'flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-ink text-k17 font-bold text-white shadow-float aria-disabled:opacity-50';
+const primary = 'flex h-[58px] w-full items-center justify-center gap-2 rounded-full bg-ink text-k17 font-bold text-page shadow-float aria-disabled:opacity-50';
 const secondary = 'h-12 w-full text-k16 font-semibold text-ink-3 aria-disabled:opacity-50';
 
 /**
@@ -37,7 +37,7 @@ export function OnboardingScreen({ owner }: { owner: string }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section aria-labelledby={titleId} className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-white font-kitchen text-ink">
+      <section aria-labelledby={titleId} className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-page font-kitchen text-ink">
         <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))]">
           <div className="mx-auto flex w-full max-w-[560px] items-center gap-3">
             <Pressable aria-label="Étape précédente" onClick={() => move(-1)} disabled={index === 0} aria-hidden={index === 0 || undefined}

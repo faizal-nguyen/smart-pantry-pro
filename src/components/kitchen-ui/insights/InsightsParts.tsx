@@ -5,7 +5,7 @@ import { Pressable } from '../Pressable';
 
 /** Les pièces communes aux deux sections de « Mes analyses ». */
 
-export const secondaryAction = 'inline-flex min-h-11 items-center justify-center rounded-full bg-white px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
+export const secondaryAction = 'inline-flex min-h-11 items-center justify-center rounded-full bg-elevated px-5 text-k15 font-semibold text-ink shadow-card ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
 
 /** Un chargement : des formes, jamais un zéro ; VoiceOver lit ce qui se charge. */
 export function MeasuresLoading({ label, shapes }: { label: string; shapes: string[] }) {

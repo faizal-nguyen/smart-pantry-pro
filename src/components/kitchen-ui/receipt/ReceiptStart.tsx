@@ -52,7 +52,7 @@ export function ReceiptStart({ owner, onScanned }: ReceiptStartProps) {
           </Pressable>
         ) : (
           <div className="mt-5 grid gap-3">
-            <Pressable onClick={() => camera.current?.click()} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-white shadow-float">
+            <Pressable onClick={() => camera.current?.click()} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-page shadow-float">
               <Camera className="size-5" strokeWidth={2.3} aria-hidden="true" /> Prendre une photo
             </Pressable>
             <Pressable onClick={() => picker.current?.click()} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-canvas text-k16 font-bold text-ink">
@@ -67,7 +67,7 @@ export function ReceiptStart({ owner, onScanned }: ReceiptStartProps) {
         {error && (
           <div role="alert" className="mt-4 rounded-[24px] bg-rose p-5">
             <p className="text-k15 font-semibold text-rose-ink">{error}</p>
-            <Link to="/shopping/list" className="mt-3 inline-flex h-11 items-center rounded-full bg-white px-4 text-k14 font-semibold text-ink">Cocher mes achats à la main</Link>
+            <Link to="/shopping/list" className="mt-3 inline-flex h-11 items-center rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Cocher mes achats à la main</Link>
           </div>
         )}
       </section>
@@ -87,7 +87,7 @@ function ReceiptDrawing({ reading }: { reading: boolean }) {
         <span className={cn(corner, 'bottom-0 left-0 rounded-bl-[18px] border-b-[3.5px] border-l-[3.5px]')} />
         <span className={cn(corner, 'bottom-0 right-0 rounded-br-[18px] border-b-[3.5px] border-r-[3.5px]')} />
       </div>
-      <div className="relative h-[236px] overflow-hidden rounded-[8px] bg-white px-5 pt-5 shadow-hero rotate-[-1.5deg]">
+      <div className="relative h-[236px] overflow-hidden rounded-[8px] bg-elevated px-5 pt-5 shadow-hero rotate-[-1.5deg]">
         <div className="mx-auto h-2.5 w-24 rounded-full bg-ink/80" />
         <div className="mx-auto mt-2 h-1.5 w-16 rounded-full bg-ink/15" />
         <div className="mt-4 space-y-2.5">
@@ -124,7 +124,7 @@ function RecentReceipts({ owner }: { owner: string }) {
   return (
     <section aria-labelledby="receipt-history-title" className="mt-9 px-4 pb-10">
       <h2 id="receipt-history-title" className="px-1 pb-2.5 text-k20 font-bold tracking-[-0.02em] text-ink">Tickets récents</h2>
-      <ul className="overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line">
+      <ul className="overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line">
         {items.map(item => {
           const label = [receiptDay(item.purchased_on ?? item.created_at), item.store ?? 'Magasin non lu'].filter(Boolean).join(' · ');
           const details = [receiptAmount(item.total, item.currency), `${item.line_count} ligne${item.line_count > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
@@ -145,7 +145,7 @@ function RecentReceipts({ owner }: { owner: string }) {
                 <Link to={`/shopping/ticket?scan=${item.id}`} aria-label={`Reprendre le ticket ${label}`}
                   className="flex min-h-[68px] items-center gap-3.5 px-3.5 py-3 outline-none hover:bg-canvas focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
                   {body}
-                  <span className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-k13 font-bold text-white">Reprendre</span>
+                  <span className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-k13 font-bold text-page">Reprendre</span>
                 </Link>
               ) : (
                 <div className="flex min-h-[68px] items-center gap-3.5 px-3.5 py-3">{body}</div>

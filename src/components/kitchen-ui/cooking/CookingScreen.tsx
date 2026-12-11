@@ -51,7 +51,7 @@ function Unavailable({ message }: { message: string | null }) {
         <Emoji name="cooking" size={72} />
         <h1 className={`mt-5 ${pageTitle}`}>Session indisponible</h1>
         <p role="alert" className="mt-2 max-w-[340px] text-k16 text-ink-2">{message || 'Cette progression n’est pas accessible sur cet appareil et ce compte.'}</p>
-        <Link to="/kitchen" className="mt-6 inline-flex h-12 items-center rounded-full bg-ink px-6 text-k16 font-bold text-white">Aujourd’hui</Link>
+        <Link to="/kitchen" className="mt-6 inline-flex h-12 items-center rounded-full bg-ink px-6 text-k16 font-bold text-page">Aujourd’hui</Link>
       </div>
     </CookingFrame>
   );

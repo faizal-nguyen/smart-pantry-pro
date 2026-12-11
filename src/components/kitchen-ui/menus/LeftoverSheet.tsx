@@ -53,7 +53,7 @@ function LeftoverForm({ entry, entries, busy, error, onClose, onConfirm }: Omit<
   };
   const canLess = !busy && servings > 1;
   const canMore = !busy && servings < capacity;
-  const side = 'grid size-12 place-items-center rounded-[18px] bg-white shadow-card aria-disabled:opacity-40';
+  const side = 'grid size-12 place-items-center rounded-[18px] bg-elevated shadow-card aria-disabled:opacity-40';
   return (
     <div className="overflow-y-auto px-5 pb-8 pt-5">
       <SheetHeading title={`Prévoir des restes de «\u00a0${mealName(entry)}\u00a0»`} description={DESCRIPTION} />

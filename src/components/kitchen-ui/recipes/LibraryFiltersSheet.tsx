@@ -63,7 +63,7 @@ function FiltersBody({ params, searched, cuisines, onApply }: Omit<LibraryFilter
       <p role="status" className="sr-only">{total === undefined ? '' : `${recipeCount(total)} avec ces filtres`}</p>
       <div className="flex gap-3 border-t border-line px-5 pb-6 pt-4">
         <Pressable onClick={() => setDraft({})} className="h-14 shrink-0 rounded-full bg-canvas px-5 text-k15 font-bold text-ink">Tout retirer</Pressable>
-        <Pressable onClick={() => onApply(draft)} className="h-14 flex-1 rounded-full bg-ink px-4 text-k16 font-bold text-white">
+        <Pressable onClick={() => onApply(draft)} className="h-14 flex-1 rounded-full bg-ink px-4 text-k16 font-bold text-page">
           {total === undefined ? 'Voir les recettes' : `Voir ${recipeCount(total)}`}
         </Pressable>
       </div>
@@ -82,7 +82,7 @@ function ChipGroup<T extends string | number>({ title, options, selected, onSele
           return (
             <button key={String(option)} type="button" aria-pressed={on} onClick={() => onSelect(option)}
               className={cn('min-h-11 rounded-full px-4 text-k14 font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2',
-                on ? 'bg-ink text-white' : 'bg-canvas text-ink-2 hover:bg-line')}>
+                on ? 'bg-ink text-page' : 'bg-canvas text-ink-2 hover:bg-line')}>
               {label}
             </button>
           );

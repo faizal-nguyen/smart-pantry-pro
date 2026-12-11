@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { applyUiVersionFromUrl, consumeUiVersionParam, readUiVersion, setUiVersion } from '@/lib/uiVersion';
 import { useUiV2 } from '../useUiVersion';
-import { useTheme } from '../useTheme';
+import { THEME_BAR_COLORS, UI_V2_BAR_COLORS, useTheme } from '../useTheme';
 
 // Refonte 2026-12-08 : la nouvelle interface est derrière un interrupteur ; elle est celle par défaut depuis le 2026-12-09.
 function Probe() {
@@ -51,16 +51,16 @@ test("le paramètre ?ui est appliqué une fois puis retiré de l'adresse", () =>
   expect(readUiVersion()).toBe('v1');
 });
 
-test('la nouvelle interface reste en clair, même si le thème sombre est choisi', () => {
+test('le thème sombre choisi vaut pour les deux interfaces (thème sombre de la nouvelle, 2026-12-11)', () => {
   localStorage.setItem('theme', 'dark');
   render(<Probe />);
   expect(screen.getByText('actuelle · dark')).toBeInTheDocument();
   act(() => setUiVersion('v2'));
-  expect(screen.getByText('nouvelle · light')).toBeInTheDocument();
-  expect(document.documentElement).not.toHaveClass('dark');
+  expect(screen.getByText('nouvelle · dark')).toBeInTheDocument();
+  expect(document.documentElement).toHaveClass('dark');
 });
 
-test('avant le premier affichage, la nouvelle interface est posée en clair (public/theme-boot.js)', () => {
+test('avant le premier affichage, l’interface et son thème sont posés (public/theme-boot.js)', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { readFileSync } = require('node:fs') as typeof import('node:fs');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -73,16 +73,45 @@ test('avant le premier affichage, la nouvelle interface est posée en clair (pub
   expect(localStorage.getItem('kitchen-ui-version')).toBe('v2');
   expect(window.location.search).toBe('');
   expect(document.documentElement).toHaveClass('ui-v2');
-  expect(document.documentElement).not.toHaveClass('dark');
-  // Rien de choisi : la nouvelle interface, en clair.
+  expect(document.documentElement).toHaveClass('dark');
+  // Rien de choisi : la nouvelle interface ; le clair choisi l'emporte sur l'appareil sombre.
   localStorage.removeItem('kitchen-ui-version');
+  localStorage.setItem('theme', 'light');
   new Function(boot)();
   expect(document.documentElement).toHaveClass('ui-v2');
   expect(document.documentElement).not.toHaveClass('dark');
-  // L'ancienne interface choisie : le thème sombre de l'appareil revient.
+  // Rien de choisi pour le thème : celui de l'appareil, dans l'une ou l'autre interface.
+  localStorage.removeItem('theme');
+  new Function(boot)();
+  expect(document.documentElement).toHaveClass('dark');
   localStorage.setItem('kitchen-ui-version', 'v1');
   new Function(boot)();
   expect(document.documentElement).not.toHaveClass('ui-v2');
   expect(document.documentElement).toHaveClass('dark');
   jest.restoreAllMocks();
+});
+
+test('avant le premier affichage, la barre du navigateur prend la couleur que l’application garde ensuite', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { join } = require('node:path') as typeof import('node:path');
+  const boot = readFileSync(join(process.cwd(), 'public/theme-boot.js'), 'utf8');
+  const bar = document.createElement('meta');
+  bar.setAttribute('name', 'theme-color');
+  document.head.appendChild(bar);
+  jest.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+  try {
+    const cases = [['v2', 'dark', UI_V2_BAR_COLORS.dark], ['v2', 'light', UI_V2_BAR_COLORS.light],
+      ['v1', 'dark', THEME_BAR_COLORS.dark], ['v1', 'light', THEME_BAR_COLORS.light]] as const;
+    for (const [ui, theme, color] of cases) {
+      localStorage.setItem('kitchen-ui-version', ui);
+      localStorage.setItem('theme', theme);
+      new Function(boot)();
+      expect(bar).toHaveAttribute('content', color);
+    }
+  } finally {
+    bar.remove();
+    jest.restoreAllMocks();
+  }
 });

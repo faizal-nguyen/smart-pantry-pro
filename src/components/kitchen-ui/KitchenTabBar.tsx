@@ -66,7 +66,7 @@ export function KitchenTabBar({ items }: KitchenTabBarProps) {
       ref={ref}
       aria-label="Navigation principale"
       data-testid="kitchen-tab-bar"
-      className="k-glass fixed inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex h-16 max-w-[440px] items-center rounded-[32px] border border-white/70 p-1 font-kitchen shadow-float min-[900px]:hidden"
+      className="k-glass fixed inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] z-40 mx-auto flex h-16 max-w-[440px] items-center rounded-[32px] border border-white/70 dark:border-white/10 p-1 font-kitchen shadow-float min-[900px]:hidden"
     >
       {items.map((item) => {
         const look = TAB_LOOK[item.id] ?? { label: item.label, icon: Sparkles };
@@ -90,7 +90,7 @@ export function KitchenTabBar({ items }: KitchenTabBarProps) {
               {count > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ff4d2e] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white"
+                  className="absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ff4d2e] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-elevated"
                 >
                   {count > MAX_SHOWN_COUNT ? `${MAX_SHOWN_COUNT}+` : <AnimateNumber className="tabular-nums">{count}</AnimateNumber>}
                 </span>

@@ -99,7 +99,7 @@ export function TastesStep({ titleId, selected, onChange }: ChoiceStepProps) {
               <Pressable scale={0.95} aria-pressed={on} onClick={() => onChange(toggled(selected, taste.id))}
                 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: i * 0.035 }}
                 className={cn('flex min-h-16 w-full items-center gap-2.5 rounded-[20px] border-2 px-3 py-2 text-left text-k15 font-semibold leading-tight transition-colors focus-visible:ring-offset-2',
-                  on ? 'border-ink bg-ink text-white' : 'border-transparent bg-canvas text-ink hover:bg-line/60')}>
+                  on ? 'border-ink bg-ink text-page' : 'border-transparent bg-canvas text-ink hover:bg-line')}>
                 <motion.span className="shrink-0" animate={on ? { scale: [1, 1.3, 1], rotate: [0, -12, 0] } : { scale: 1, rotate: 0 }} transition={{ duration: 0.4 }}>
                   <Emoji name={taste.emoji} size={30} />
                 </motion.span>

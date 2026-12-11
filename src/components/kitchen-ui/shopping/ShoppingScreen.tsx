@@ -180,7 +180,7 @@ export default function ShoppingScreen() {
           title="Courses"
           kicker={shopping.loading ? 'Chargement…' : toBuy.length ? `${toBuy.length} ${toBuy.length > 1 ? 'articles à acheter' : 'article à acheter'}` : 'Rien à acheter'}
           trailing={(
-            <Pressable aria-label="Ajouter aux courses" onClick={() => setAdding(true)} disabled={locked} className="mb-1 grid size-11 place-items-center rounded-full bg-ink text-white shadow-float disabled:opacity-40">
+            <Pressable aria-label="Ajouter aux courses" onClick={() => setAdding(true)} disabled={locked} className="mb-1 grid size-11 place-items-center rounded-full bg-ink text-page shadow-float disabled:opacity-40">
               <Plus className="size-5" strokeWidth={2.8} aria-hidden="true" />
             </Pressable>
           )}
@@ -189,14 +189,14 @@ export default function ShoppingScreen() {
         {loadFailed && (
           <div role="alert" className="mx-4 mb-4 rounded-[20px] bg-rose p-4">
             <p className="text-k15 font-semibold text-rose-ink">{shopping.error}</p>
-            <Pressable onClick={() => { void shopping.refetch().catch(() => undefined); }} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
+            <Pressable onClick={() => { void shopping.refetch().catch(() => undefined); }} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Réessayer</Pressable>
           </div>
         )}
 
         {listError && (
           <div role="alert" className="mx-4 mb-4 rounded-[20px] bg-amber p-4">
             <p className="text-k15 font-semibold text-amber-ink">{listError}</p>
-            <Pressable onClick={() => { void refresh(); }} className="mt-3 h-11 rounded-full bg-white px-4 text-k14 font-semibold text-ink">Actualiser les courses</Pressable>
+            <Pressable onClick={() => { void refresh(); }} className="mt-3 h-11 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Actualiser les courses</Pressable>
           </div>
         )}
 
@@ -230,7 +230,7 @@ export default function ShoppingScreen() {
                   {group.aisle.name}
                   <span className="text-k16 font-semibold tabular-nums text-ink-3">{group.rows.length}</span>
                 </h2>
-                <ul className="overflow-hidden rounded-[24px] bg-white shadow-card ring-1 ring-line">
+                <ul className="overflow-hidden rounded-[24px] bg-elevated shadow-card ring-1 ring-line">
                   <AnimatePresence initial={false}>{group.rows.map(row)}</AnimatePresence>
                 </ul>
               </motion.section>
@@ -310,7 +310,7 @@ export default function ShoppingScreen() {
               style={{ bottom: 'calc(var(--mobile-nav-total-height, 0px) + max(14px, env(safe-area-inset-bottom)))' }}
             >
               <Pressable onClick={() => { void review(); }} disabled={shopping.isTransferring || preparing} aria-busy={preparing || undefined}
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-white shadow-float disabled:opacity-60">
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-k16 font-bold text-page shadow-float disabled:opacity-60">
                 <Emoji name="package" size={22} />
                 {shopping.pendingTransfer ? 'Vérifier le rangement' : (
                   <>
@@ -365,7 +365,7 @@ function CartCard({ inCart, total, progress, totalText: priceLine }: { inCart: n
           <span className="sr-only">{inCart} sur {total} dans le panier</span>
         </p>
         <div role="progressbar" aria-label="Articles dans le panier" aria-valuemin={0} aria-valuemax={total} aria-valuenow={inCart}
-          className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/70">
+          className="mt-4 h-2.5 overflow-hidden rounded-full bg-elevated/70">
           <motion.div className="h-full rounded-full bg-sky-ink" initial={false} animate={{ width: `${progress}%` }} transition={spring} />
         </div>
         {priceLine && <p className="mt-3 text-k14 font-medium text-sky-ink/80">{priceLine}</p>}
@@ -392,7 +392,7 @@ function EmptyList({ onAdd }: { onAdd: () => void }) {
       <Emoji name="check" size={64} />
       <p className="mt-2 text-k18 font-bold text-ink">Ta liste est vide</p>
       <p className="text-k15 text-ink-3">Ajoute un produit, ou prépare les courses de ton menu.</p>
-      <Pressable onClick={onAdd} className="mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-k15 font-semibold text-white">
+      <Pressable onClick={onAdd} className="mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-k15 font-semibold text-page">
         <Plus className="size-4" strokeWidth={2.8} aria-hidden="true" /> Ajouter un produit
       </Pressable>
     </div>

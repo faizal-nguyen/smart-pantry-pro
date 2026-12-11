@@ -43,7 +43,7 @@ export function ConfirmSheet({ open, onOpenChange, title, text, confirmLabel, ca
           onClick={() => { if (!pending) onConfirm(); }}
           aria-disabled={pending || undefined}
           aria-busy={pending || undefined}
-          className={cn('mt-5 flex h-14 w-full items-center justify-center rounded-full text-k16 font-bold text-white aria-disabled:opacity-60', danger ? 'bg-rose-ink' : 'bg-ink')}
+          className={cn('mt-5 flex h-14 w-full items-center justify-center rounded-full text-k16 font-bold aria-disabled:opacity-60', danger ? 'bg-danger text-white' : 'bg-ink text-page')}
         >
           {pending && pendingLabel ? pendingLabel : confirmLabel}
         </Pressable>

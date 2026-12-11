@@ -79,7 +79,7 @@ export function AddShoppingSheet({ open, onOpenChange, owner, items, onAdd }: Ad
         </div>
         {(error || storageError) && <p role="alert" className="mt-4 text-k14 font-medium text-rose-ink">{error || storageError}</p>}
         <Pressable type="submit" disabled={saving || !draft.name.trim()}
-          className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-bold text-white disabled:opacity-40">
+          className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-k16 font-bold text-page disabled:opacity-40">
           {saving ? 'Ajout…' : 'Ajouter'}
         </Pressable>
       </form>

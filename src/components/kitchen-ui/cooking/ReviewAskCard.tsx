@@ -17,7 +17,7 @@ export interface ReviewAskCardProps {
 /** Le pot ouvert, dessiné à son niveau : 1 ¾ montre ¾, 1 le montre plein. */
 function Jar({ fill }: { fill: number }) {
   return (
-    <span aria-hidden="true" className="relative mt-1 h-14 w-10 shrink-0 overflow-hidden rounded-[12px] border-2 border-ink/15 bg-white">
+    <span aria-hidden="true" className="relative mt-1 h-14 w-10 shrink-0 overflow-hidden rounded-[12px] border-2 border-ink/15 bg-elevated">
       <span className="absolute inset-0 origin-bottom bg-amber-ink/60 transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleY(${fill})` }} />
     </span>
   );
@@ -37,7 +37,7 @@ export function ReviewAskCard({ row, onChoice, onEdit, onPackagingSaved }: Revie
     <section aria-labelledby={id} className="mt-4 rounded-[28px] bg-amber/60 p-4">
       <div className="flex items-start justify-between gap-3">
         <h3 id={id} className="min-w-0 break-words text-k17 font-bold text-ink">{row.name}</h3>
-        <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-k12 font-bold text-amber-ink">À préciser</span>
+        <span className="shrink-0 rounded-full bg-elevated px-2.5 py-1 text-k12 font-bold text-amber-ink">À préciser</span>
       </div>
       {row.step != null ? (
         <>
@@ -85,7 +85,7 @@ function PackagingQuestion({ lot, ingredientUnit, onSaved, onLater }: { lot: Sto
   if (!p.available) return null;
   const replaced = replacedPackagingText(lot);
   return (
-    <div role="group" aria-labelledby={`${id}-title`} className="mt-4 rounded-[22px] bg-white/80 p-3">
+    <div role="group" aria-labelledby={`${id}-title`} className="mt-4 rounded-[22px] bg-elevated/80 p-3">
       <p id={`${id}-title`} className="text-k14 text-ink-2"><strong className="text-ink">Facultatif :</strong> combien contient 1 {p.countUnit} ? La prochaine fois, je calculerai seul.{replaced && <> {replaced}</>}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {p.presets.map(preset => (
@@ -108,7 +108,7 @@ function PackagingQuestion({ lot, ingredientUnit, onSaved, onLater }: { lot: Sto
               {PACKAGING_CONTENT_UNITS.map(option => <option key={option} value={option}>{option}</option>)}
             </select>
           </label>
-          <Pressable type="submit" disabled={p.disabled} className="h-11 rounded-full bg-ink px-4 text-k14 font-bold text-white disabled:opacity-50">
+          <Pressable type="submit" disabled={p.disabled} className="h-11 rounded-full bg-ink px-4 text-k14 font-bold text-page disabled:opacity-50">
             {p.busy ? 'Enregistrement…' : 'Enregistrer le conditionnement'}
           </Pressable>
         </form>

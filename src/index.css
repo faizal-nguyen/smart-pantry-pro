@@ -1533,6 +1533,39 @@
   .recipe-life-card .recipe-life-actions { padding-top:4px; }
 }
 
+/* Thème sombre 2026-12-11 : les rôles de couleur de la nouvelle interface (tailwind.config.ts), en canaux RVB
+   pour que les opacités (`bg-ink/10`) restent possibles. Clairs ici ; sombres dans html.ui-v2.dark plus bas. */
+:root {
+  --k-page: 255 255 255;
+  --k-elevated: 255 255 255;
+  --k-canvas: 246 246 248;
+  --k-thumb: 255 255 255;
+  --k-flush: 255 255 255;
+  --k-ink: 11 11 15;
+  --k-ink-2: 58 58 66;
+  --k-ink-3: 107 107 116;
+  --k-line: 11 11 15;
+  --k-line-alpha: 0.07;
+  --k-peach: 255 238 229;
+  --k-peach-ink: 194 65 12;
+  --k-sky: 233 242 255;
+  --k-sky-ink: 29 78 216;
+  --k-mint: 227 247 236;
+  --k-mint-ink: 4 120 87;
+  --k-lilac: 240 235 255;
+  --k-lilac-ink: 109 40 217;
+  --k-lemon: 255 245 204;
+  --k-lemon-ink: 146 64 14;
+  --k-rose: 255 233 235;
+  --k-rose-ink: 190 18 60;
+  --k-amber: 255 241 214;
+  --k-amber-ink: 163 82 0;
+  --k-danger: 190 18 60;
+  --k-fresh: 18 183 106;
+  --k-soon: 245 158 11;
+  --k-late: 239 68 68;
+}
+
 /* Refonte 2026-12-08 : la nouvelle interface, active quand <html> porte la classe `ui-v2`
    (src/hooks/useUiVersion.ts, public/theme-boot.js). Clair seulement jusqu'à la phase 4.
    Les écrans pas encore refaits y prennent déjà la police Figtree, titres compris. */
@@ -1577,8 +1610,8 @@ html.ui-v2 {
 }
 html.ui-v2 body {
   font-family: 'Figtree Variable', -apple-system, system-ui, sans-serif;
-  background: #ffffff;
-  color: #0b0b0f;
+  background: rgb(var(--k-page));
+  color: rgb(var(--k-ink));
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "ss01", "cv11";
   text-rendering: optimizeLegibility;
@@ -1588,6 +1621,100 @@ html.ui-v2 body {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+/* Thème sombre de la nouvelle interface (2026-12-11), composé sur les fonds d'iOS : page noire, cartes et
+   feuilles #1c1c1e, champs un cran plus clairs dans une carte. Encres claires, gris secondaire #a8a8ae
+   (4,8:1 au moins sur la surface la plus claire), pastels en teintes sombres avec leur encre claire (8:1 et plus). */
+html.dark {
+  --k-page: 0 0 0;
+  --k-elevated: 28 28 30;
+  --k-canvas: 28 28 30;
+  --k-thumb: 99 99 102;
+  --k-flush: 0 0 0;
+  --k-ink: 245 245 247;
+  --k-ink-2: 209 209 214;
+  --k-ink-3: 168 168 174;
+  --k-line: 255 255 255;
+  --k-line-alpha: 0.12;
+  --k-peach: 59 29 11;
+  --k-peach-ink: 255 179 130;
+  --k-sky: 16 39 67;
+  --k-sky-ink: 148 206 255;
+  --k-mint: 11 46 30;
+  --k-mint-ink: 118 229 173;
+  --k-lilac: 41 30 69;
+  --k-lilac-ink: 209 185 255;
+  --k-lemon: 46 38 5;
+  --k-lemon-ink: 227 202 105;
+  --k-rose: 62 24 32;
+  --k-rose-ink: 255 166 183;
+  --k-amber: 55 33 3;
+  --k-amber-ink: 255 187 101;
+  /* Rouge sous un texte blanc : 4,7:1. */
+  --k-danger: 225 29 72;
+  --k-fresh: 48 209 88;
+  --k-soon: 255 159 10;
+  --k-late: 255 69 58;
+}
+/* Les écrans pas encore refaits (jetons de l'interface actuelle, triplets oklch), sur les mêmes fonds. Les
+   jetons ci-dessus valent pour tout `html.dark` : les écrans toujours neufs (connexion, nouveau mot de passe)
+   restent sombres même chez qui a gardé l'ancienne interface, que `ui-v2` ne marque pas. */
+html.ui-v2.dark {
+  color-scheme: dark;
+  --background: 0% 0 0;
+  --foreground: 97.1% 0.003 286;
+  --surface: 0% 0 0;
+  --surface-muted: 22.7% 0.004 286;
+  --surface-raised: 22.7% 0.004 286;
+  --card: 22.7% 0.004 286;
+  --card-foreground: 97.1% 0.003 286;
+  --popover: 22.7% 0.004 286;
+  --popover-foreground: 97.1% 0.003 286;
+  --primary: 97.1% 0.003 286;
+  --primary-foreground: 0% 0 0;
+  --primary-hover: 92.3% 0.007 286;
+  --primary-active: 86.2% 0.007 286;
+  --secondary: 29.4% 0.004 286;
+  --secondary-foreground: 97.1% 0.003 286;
+  --secondary-hover: 34.9% 0.003 286;
+  --accent: 29.4% 0.004 286;
+  --accent-foreground: 97.1% 0.003 286;
+  --muted: 29.4% 0.004 286;
+  --muted-foreground: 73.3% 0.009 286;
+  --border: 28.6% 0.004 286;
+  --input: 29.4% 0.004 286;
+  --ring: 97.1% 0.003 286;
+  --success: 75.6% 0.208 147;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.5), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  --shadow-xl: 0 2px 6px rgba(0, 0, 0, 0.5), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+/* En sombre, une surface posée dans une autre s'éclaircit d'un cran, comme les fonds surélevés d'iOS : un champ
+   ou un bouton dans une carte ou une feuille, une carte dans un champ. Sur la page, carte et champ sont #1c1c1e. */
+html.dark .bg-elevated * { --k-elevated: 44 44 46; --k-canvas: 44 44 46; }
+html.dark .bg-canvas * { --k-elevated: 44 44 46; }
+html.dark .bg-elevated .bg-canvas * { --k-elevated: 58 58 60; }
+/* `--k-flush` : la couleur de la surface la plus proche (carte, feuille ou champ ; la page sinon). Une ligne à
+   fleur (`bg-flush`, opaque pour couvrir ses actions de glissement) prend ainsi la couleur de sa liste, et
+   l'espacement d'un anneau de focus celle du fond qu'il entoure. */
+html.dark .bg-elevated { --k-flush: var(--k-elevated); }
+html.dark .bg-canvas { --k-flush: var(--k-canvas); }
+/* Anneaux de focus, en sombre : Tailwind pose leur espacement (`ring-offset-2`) en blanc ; il suit la surface.
+   `:where` le laisse au niveau de Tailwind : une classe `ring-offset-*` explicite l'emporte toujours. */
+:where(html.ui-v2.dark) *, :where(html.ui-v2.dark) ::before, :where(html.ui-v2.dark) ::after {
+  --tw-ring-offset-color: rgb(var(--k-flush));
+}
+/* Les feuilles de la nouvelle interface gardent leur propre fond (la règle des dialogues sombres, plus haut,
+   les mettrait sur --popover : même gris aujourd'hui, mais une seule source vaut mieux). */
+html.dark [role="dialog"][data-state].bg-elevated { background-color: rgb(var(--k-elevated)); }
+/* Verre de la barre d'onglets, en sombre. */
+html.dark .k-glass { background: rgba(28, 28, 30, 0.72); }
+/* Notifications, en sombre : un cran au-dessus des cartes, sinon le noir de l'hôte se confond avec la page.
+   Les erreurs gardent leur rouge. */
+html.ui-v2.dark .toaster [data-sonner-toast]:not([data-type="error"]) {
+  background-color: rgb(44 44 46);
+  border-color: rgb(255 255 255 / 0.08);
 }
 /* La marque suit la police de la nouvelle interface (elle garde Georgia dans l'interface actuelle). */
 html.ui-v2 .kitchen-brand { font-family: inherit; letter-spacing: -0.04em; }

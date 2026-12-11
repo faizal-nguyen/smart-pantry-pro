@@ -30,7 +30,7 @@ export function RadioPills<T extends string | number>({ legend, name, options, v
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([option, label]) => (
           <label key={String(option)}
-            className="relative inline-flex min-h-11 cursor-pointer items-center rounded-full bg-canvas px-4 text-k14 font-semibold text-ink-2 transition-colors has-[:checked]:bg-ink has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-offset-2">
+            className="relative inline-flex min-h-11 cursor-pointer items-center rounded-full bg-canvas px-4 text-k14 font-semibold text-ink-2 transition-colors has-[:checked]:bg-ink has-[:checked]:text-page has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-offset-2">
             <input type="radio" name={name} value={String(option)} checked={value === option} disabled={disabled} onChange={() => onChange(option)} className="sr-only" />
             {label}
           </label>
@@ -63,7 +63,7 @@ interface ConfirmButtonProps {
 export function ConfirmButton({ children, onClick, disabled, busy }: ConfirmButtonProps) {
   return (
     <Pressable onClick={onClick} disabled={disabled} aria-disabled={busy || undefined}
-      className={cn('mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink px-4 text-k16 font-bold text-white disabled:opacity-40', busy && 'opacity-60')}>
+      className={cn('mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink px-4 text-k16 font-bold text-page disabled:opacity-40', busy && 'opacity-60')}>
       {children}
     </Pressable>
   );

@@ -101,7 +101,7 @@ export function DeleteRecipeSheet({ open, onOpenChange, name, deleting, onConfir
         <p aria-hidden="true" className="text-k22 font-bold tracking-[-0.02em] text-ink">Supprimer cette recette ?</p>
         <p aria-hidden="true" className="mt-2 text-k16 text-ink-2">La recette « {name} » sera supprimée de ta bibliothèque.</p>
         <div className="mt-5 grid gap-2">
-          <Pressable onClick={onConfirm} disabled={deleting} className="h-12 rounded-full bg-rose-ink text-k16 font-semibold text-white disabled:opacity-60">
+          <Pressable onClick={onConfirm} disabled={deleting} className="h-12 rounded-full bg-danger text-k16 font-semibold text-white disabled:opacity-60">
             {deleting ? 'Suppression…' : 'Supprimer'}
           </Pressable>
           <Pressable onClick={() => onOpenChange(false)} disabled={deleting} className="h-12 rounded-full bg-canvas text-k16 font-semibold text-ink disabled:opacity-60">

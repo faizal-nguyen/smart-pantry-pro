@@ -4,10 +4,10 @@ import { FieldError, FormSection } from './RecipeEditParts';
 import { inputClass, invalidProps } from './recipeEditStyles';
 import { fieldId, MAX_NOTES, MAX_UNIT, UNIT_SUGGESTIONS, type FormErrors, type IngredientForm, type StepForm } from './recipeEditModel';
 
-const removeButton = 'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-3 outline-none hover:bg-white hover:text-rose-ink focus-visible:ring-2 focus-visible:ring-ink/40';
-const addButton = 'mt-3 flex min-h-12 scroll-mt-24 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white text-k16 font-semibold text-ink shadow-card ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
+const removeButton = 'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-ink-3 outline-none hover:bg-elevated hover:text-rose-ink focus-visible:ring-2 focus-visible:ring-ink/40';
+const addButton = 'mt-3 flex min-h-12 scroll-mt-24 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-elevated text-k16 font-semibold text-ink shadow-card ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-ink/40';
 const smallLabel = 'block text-k13 font-semibold text-ink-3';
-const smallInput = cn(inputClass, 'mt-1 h-12 bg-white text-k16');
+const smallInput = cn(inputClass, 'mt-1 h-12 bg-elevated text-k16');
 
 export interface IngredientsEditorProps {
   ingredients: IngredientForm[];
@@ -102,7 +102,7 @@ export function StepsEditor({ steps, errors, onChange, onAdd, onRemove }: StepsE
             const id = fieldId.step(step.key);
             return (
               <li key={step.key} className="flex items-start gap-2">
-                <span aria-hidden="true" className="mt-3 grid size-7 shrink-0 place-items-center rounded-full bg-ink text-k13 font-bold text-white">{index + 1}</span>
+                <span aria-hidden="true" className="mt-3 grid size-7 shrink-0 place-items-center rounded-full bg-ink text-k13 font-bold text-page">{index + 1}</span>
                 <div className="min-w-0 flex-1">
                   <label htmlFor={id} className="sr-only">Étape {index + 1}</label>
                   <textarea id={id} value={step.text} onChange={event => onChange(step.key, event.target.value)} rows={3}

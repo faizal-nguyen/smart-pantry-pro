@@ -40,7 +40,7 @@ export default function RecipeScreen({ id }: { id?: string }) {
             {parsed.success && (
               <Pressable onClick={() => void details.refetch()} className="h-12 rounded-full bg-canvas px-5 text-k16 font-semibold text-ink">Réessayer la recette</Pressable>
             )}
-            <Pressable onClick={controller.goToRecipes} className="h-12 rounded-full bg-ink px-5 text-k16 font-semibold text-white">Retour aux recettes</Pressable>
+            <Pressable onClick={controller.goToRecipes} className="h-12 rounded-full bg-ink px-5 text-k16 font-semibold text-page">Retour aux recettes</Pressable>
           </div>
         </div>
       </Shell>
@@ -52,7 +52,7 @@ export default function RecipeScreen({ id }: { id?: string }) {
         <div role="status">
           <span className="sr-only">Chargement de la recette…</span>
           <div className="h-[min(56vh,430px)] animate-pulse bg-canvas motion-reduce:animate-none" />
-          <div className="relative -mt-9 space-y-3 rounded-t-[36px] bg-white px-5 pt-7">
+          <div className="relative -mt-9 space-y-3 rounded-t-[36px] bg-page px-5 pt-7">
             <div className="h-8 w-3/4 rounded-full bg-canvas" />
             <div className="h-5 w-1/2 rounded-full bg-canvas" />
           </div>
@@ -109,7 +109,7 @@ function RecipeContent({ controller }: { controller: RecipeDetailController }) {
         {c.uploadingPhoto && <p role="status" className="k-glass-dark absolute bottom-12 left-4 rounded-full px-3 py-1.5 text-k13 font-semibold text-white">Envoi de la photo…</p>}
       </div>
 
-      <article className="relative -mt-9 rounded-t-[36px] bg-white px-5 pt-7 md:mt-0 md:rounded-none md:px-1">
+      <article className="relative -mt-9 rounded-t-[36px] bg-page px-5 pt-7 md:mt-0 md:rounded-none md:px-1">
         <h1 className="text-k30 !font-extrabold leading-[1.08] !tracking-[-0.035em] text-ink">{recipe.name}</h1>
         {recipe.description && <p className="mt-2 line-clamp-3 text-k16 leading-relaxed text-ink-2">{recipe.description}</p>}
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="En bref">
@@ -179,14 +179,14 @@ function ServingsStepper({ servings, disabled, onChange }: { servings: number | 
       <span id="recipe-servings-label" className="text-k16 font-semibold text-ink">Portions<span className="max-[359px]:sr-only"> à préparer</span></span>
       <div className="flex items-center gap-1" role="group" aria-labelledby="recipe-servings-label">
         <Pressable onClick={() => onChange(value - 1)} disabled={disabled || value <= 1} aria-label="Une portion de moins" scale={0.9}
-          className="grid size-11 place-items-center rounded-full bg-white text-ink shadow-card disabled:opacity-40">
+          className="grid size-11 place-items-center rounded-full bg-elevated text-ink shadow-card disabled:opacity-40">
           <Minus className="size-5" strokeWidth={2.6} aria-hidden="true" />
         </Pressable>
         <span className="flex min-w-[4.5rem] items-baseline justify-center gap-1 text-k18 font-extrabold tabular-nums text-ink" aria-live="polite">
           {servings ? <><AnimateNumber>{servings}</AnimateNumber><span className="text-k14 font-semibold text-ink-3">pers.</span></> : <span className="text-k15 font-semibold text-ink-3">—</span>}
         </span>
         <Pressable onClick={() => onChange(value + 1)} disabled={disabled || value >= MAX_SERVINGS} aria-label="Une portion de plus" scale={0.9}
-          className="grid size-11 place-items-center rounded-full bg-white text-ink shadow-card disabled:opacity-40">
+          className="grid size-11 place-items-center rounded-full bg-elevated text-ink shadow-card disabled:opacity-40">
           <Plus className="size-5" strokeWidth={2.6} aria-hidden="true" />
         </Pressable>
       </div>
@@ -197,7 +197,7 @@ function ServingsStepper({ servings, disabled, onChange }: { servings: number | 
 /** Les messages de l'écran actuel, gardés mot pour mot : erreurs, action refusée, lien avec le menu. */
 function Notes({ controller: c }: { controller: RecipeDetailController }) {
   const box = 'mt-4 space-y-2 rounded-[20px] px-4 py-3 text-k15';
-  const retry = 'h-11 rounded-full bg-white px-4 text-k15 font-semibold text-ink shadow-card';
+  const retry = 'h-11 rounded-full bg-elevated px-4 text-k15 font-semibold text-ink shadow-card';
   return (
     <>
       {c.details.error && (
@@ -268,7 +268,7 @@ function CookBar({ controller: c }: { controller: RecipeDetailController }) {
           ? <p role="status" className="min-w-0 flex-1 truncate text-k14 font-semibold text-ink-2">{hint}</p>
           : <p className="min-w-0 flex-1 truncate text-k14 font-semibold text-ink-2">{c.servings ? `Pour ${c.servings} pers.` : ''}</p>}
         <Pressable onClick={() => void c.handleCook()} disabled={c.cooking || !c.canCook}
-          className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-ink px-6 text-k16 font-bold text-white disabled:opacity-50">
+          className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-ink px-6 text-k16 font-bold text-page disabled:opacity-50">
           <ChefHat className="size-5" aria-hidden="true" />{c.cooking ? 'Ouverture…' : 'Cuisiner'}
         </Pressable>
       </div>

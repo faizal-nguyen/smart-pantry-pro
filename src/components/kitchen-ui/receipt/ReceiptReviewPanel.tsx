@@ -108,7 +108,7 @@ export function ReceiptReviewPanel({ scan, rows, review, onApplied }: ReceiptRev
             {section.title}
             <span className="text-k16 font-semibold tabular-nums text-ink-3">{section.items.length}</span>
           </h2>
-          <ul className={cn('overflow-hidden rounded-[24px]', section.emoji ? 'bg-white shadow-card ring-1 ring-line' : 'bg-canvas')}>
+          <ul className={cn('overflow-hidden rounded-[24px]', section.emoji ? 'bg-elevated shadow-card ring-1 ring-line' : 'bg-canvas')}>
             {section.items.map(line => (
               <ReviewRow key={line.index} line={line} read={scan.lines[line.index]} note={section.note?.(line)} onOpen={() => openLine(line.index)} />
             ))}
@@ -143,18 +143,18 @@ export function ReceiptReviewPanel({ scan, rows, review, onApplied }: ReceiptRev
             <p className={cn('text-k14 font-semibold', outcome === 'unconfirmed' ? 'text-amber-ink' : 'text-rose-ink')}>{error}</p>
             {outcome === 'unconfirmed' && (
               <Pressable onClick={() => { if (!sending) void submit(); }} aria-disabled={sending}
-                className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-k14 font-semibold text-ink">
+                className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">
                 <RefreshCw className="size-4" aria-hidden="true" /> Renvoyer
               </Pressable>
             )}
             {outcome === 'applied' && (
-              <Link to="/shopping/list" className="mt-3 inline-flex h-11 items-center rounded-full bg-white px-4 text-k14 font-semibold text-ink">Voir mes courses</Link>
+              <Link to="/shopping/list" className="mt-3 inline-flex h-11 items-center rounded-full bg-elevated px-4 text-k14 font-semibold text-ink">Voir mes courses</Link>
             )}
           </div>
         )}
         {outcome !== 'applied' && outcome !== 'unconfirmed' && (
           <Pressable onClick={() => { if (!sending) void submit(); }} disabled={!kept} aria-disabled={sending}
-            className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 text-k16 font-bold text-white shadow-float disabled:opacity-40 max-[359px]:text-k15">
+            className="flex h-14 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 text-k16 font-bold text-page shadow-float disabled:opacity-40 max-[359px]:text-k15">
             <span className="max-[359px]:hidden"><Emoji name="check" size={22} /></span>
             {sending ? 'Rapprochement en cours…' : (
               <>

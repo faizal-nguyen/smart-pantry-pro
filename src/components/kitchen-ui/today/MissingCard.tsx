@@ -42,7 +42,7 @@ export function MissingCard({ toBuy, moment, onList, onAdd }: MissingCardProps) 
 
   return (
     <div className={cn('mx-4 mt-3 flex items-center gap-3 rounded-[26px] p-3 transition-colors duration-300 motion-reduce:transition-none', done ? 'bg-mint' : 'bg-peach')}>
-      <div className="grid size-[52px] shrink-0 place-items-center rounded-[18px] bg-white/80">
+      <div className="grid size-[52px] shrink-0 place-items-center rounded-[18px] bg-elevated/80">
         <Emoji name={emojiForProduct(names[0] ?? '')} size={34} />
       </div>
       <div className="min-w-0 flex-1" aria-live="polite">
@@ -56,13 +56,13 @@ export function MissingCard({ toBuy, moment, onList, onAdd }: MissingCardProps) 
       <AnimatePresence mode="popLayout" initial={false}>
         {done ? (
           <motion.span key="done" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={spring}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-fresh text-white" aria-hidden="true">
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-fresh text-page" aria-hidden="true">
             <Check className="size-5" strokeWidth={3} />
           </motion.span>
         ) : (
           <motion.div key="add" exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.15 }} className="shrink-0">
             <Pressable onClick={() => void add()} disabled={adding} aria-busy={adding}
-              className="flex h-11 items-center gap-1 rounded-full bg-ink pl-3.5 pr-4 text-k15 font-semibold text-white disabled:opacity-70">
+              className="flex h-11 items-center gap-1 rounded-full bg-ink pl-3.5 pr-4 text-k15 font-semibold text-page disabled:opacity-70">
               <Plus className="size-4" strokeWidth={3} aria-hidden="true" />
               {adding ? 'Ajout…' : 'Ajouter'}
               <span className="sr-only"> aux courses</span>

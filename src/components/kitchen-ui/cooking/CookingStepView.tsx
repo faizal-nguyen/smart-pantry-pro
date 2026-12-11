@@ -70,7 +70,7 @@ function StepTiles({ session, text }: { session: CookingSession; text: string })
       <ul aria-labelledby={id} className="mt-2 flex flex-wrap gap-2">
         {groups.map(group => (
           <li key={group.index} className="flex min-h-14 max-w-full items-center gap-2.5 rounded-[18px] bg-canvas py-2 pl-2 pr-4">
-            <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-white" aria-hidden="true">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-elevated" aria-hidden="true">
               <Emoji name={emojiForProduct(group.name)} size={28} />
             </span>
             <span className="min-w-0">

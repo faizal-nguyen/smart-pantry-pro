@@ -21,7 +21,7 @@ export function EquipmentTile({ entry, on, onToggle }: EquipmentTileProps) {
       onClick={onToggle}
       className={cn(
         'relative flex min-h-[7rem] w-full flex-col items-center justify-center gap-2 rounded-[22px] border-2 px-2 py-3 text-center transition-colors focus-visible:ring-offset-2',
-        on ? 'border-ink bg-ink text-white' : 'border-transparent bg-canvas text-ink hover:bg-line/60',
+        on ? 'border-ink bg-ink text-page' : 'border-transparent bg-canvas text-ink hover:bg-line',
       )}
     >
       <motion.span animate={on ? { scale: [1, 1.2, 1], rotate: [0, -8, 0] } : { scale: 1, rotate: 0 }} transition={{ duration: 0.35 }}>
@@ -38,7 +38,7 @@ export function EquipmentTile({ entry, on, onToggle }: EquipmentTileProps) {
             aria-hidden="true"
             className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-fresh"
           >
-            <Check className="size-3 text-white" strokeWidth={3.4} />
+            <Check className="size-3 text-page" strokeWidth={3.4} />
           </motion.span>
         )}
       </AnimatePresence>

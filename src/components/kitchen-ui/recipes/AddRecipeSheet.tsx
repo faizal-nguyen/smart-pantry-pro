@@ -32,13 +32,13 @@ export function AddRecipeSheet({ open, onOpenChange, pendingImports, onChoose, o
               <li key={choice} className="border-b border-line last:border-0">
                 <button type="button" onClick={() => onChoose(choice)}
                   aria-label={pending ? `${title}, ${pendingImports} à vérifier` : title}
-                  className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left outline-none hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-white"><Emoji name={emoji} size={30} /></span>
+                  className="flex min-h-[72px] w-full items-center gap-3.5 px-4 py-3 text-left outline-none hover:bg-elevated/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-elevated"><Emoji name={emoji} size={30} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-k16 font-semibold text-ink">{title}</span>
                     <span className="block text-k13 text-ink-3">{detail}</span>
                   </span>
-                  {pending && <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-k12 font-bold tabular-nums text-white">{pendingImports}</span>}
+                  {pending && <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-k12 font-bold tabular-nums text-page">{pendingImports}</span>}
                   <ChevronRight className="size-5 shrink-0 text-ink-3" aria-hidden="true" />
                 </button>
               </li>
