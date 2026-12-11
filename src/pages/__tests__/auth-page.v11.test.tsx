@@ -8,7 +8,7 @@ jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => mockV2 }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: {} } }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthSessionOptional: () => ({ user: null, isLoading: false }) }));
 
-const show = () => render(<MemoryRouter initialEntries={['/auth']}><Auth /></MemoryRouter>);
+const show = (address = '/auth') => render(<MemoryRouter initialEntries={[address]}><Auth /></MemoryRouter>);
 
 test('la nouvelle interface ouvre la nouvelle connexion', () => {
   mockV2 = true;
@@ -22,4 +22,10 @@ test('l’ancienne interface garde l’écran actuel', () => {
   expect(screen.getByLabelText('Email')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { level: 1, name: 'Bon retour en cuisine.' })).toBeNull();
+});
+
+test('une nouvelle demande de lien ouvre la nouvelle connexion, même dans l’ancienne interface', () => {
+  mockV2 = false;
+  show('/auth?oubli=1');
+  expect(screen.getByRole('heading', { level: 1, name: 'Mot de passe oublié ?' })).toBeInTheDocument();
 });

@@ -1,4 +1,4 @@
-import { authErrorMessage, authFieldErrors, confirmationRedirect, OFFLINE_ERROR, UNEXPECTED_ERROR } from '../authModel';
+import { authErrorMessage, authFieldErrors, confirmationRedirect, LINK_EXPIRED_ERROR, linkProblem, OFFLINE_ERROR, resetRedirect, UNEXPECTED_ERROR } from '../authModel';
 
 // La connexion de la nouvelle interface : refus traduits, champs vérifiés avant l'envoi, lien de retour.
 test('les refus du serveur sont reconnus par leur code, puis par leur texte ; le texte brut n’est jamais montré', () => {
@@ -8,7 +8,7 @@ test('les refus du serveur sont reconnus par leur code, puis par leur texte ; le
   expect(authErrorMessage({ code: 'user_already_exists', message: 'User already registered' })).toMatch(/Un compte existe déjà/);
   expect(authErrorMessage({ code: 'email_address_invalid', message: 'Email address "x@gmial.con" is invalid' })).toBe('Cette adresse e-mail n’est pas valide.');
   expect(authErrorMessage({ code: 'signup_disabled', message: 'Signups not allowed for this instance' })).toBe('Les inscriptions sont fermées pour le moment.');
-  expect(authErrorMessage({ code: 'email_address_not_authorized', message: 'Email address not authorized' })).toMatch(/Impossible d’envoyer l’e-mail/);
+  expect(authErrorMessage({ code: 'email_address_not_authorized', message: 'Email address not authorized' })).toBe('Impossible d’envoyer un e-mail à cette adresse pour le moment.');
   expect(authErrorMessage({ code: 'over_request_rate_limit', message: 'Request rate limit reached' })).toMatch(/Trop de tentatives/);
   expect(authErrorMessage({ code: 'database_error', message: 'Database error saving new user' })).toBe(UNEXPECTED_ERROR);
   expect(authErrorMessage('texte')).toBe(UNEXPECTED_ERROR);
@@ -45,4 +45,19 @@ test('les champs sont vérifiés avant l’envoi, l’e-mail sans les espaces au
 test('le lien de confirmation revient sur la connexion avec l’adresse demandée', () => {
   expect(confirmationRedirect('https://app.exemple', '/kitchen/recipes/r1?x=1'))
     .toBe('https://app.exemple/auth?returnTo=%2Fkitchen%2Frecipes%2Fr1%3Fx%3D1');
+});
+
+test('le changement de mot de passe : refus propres traduits', () => {
+  expect(authErrorMessage({ code: 'same_password', message: 'New password should be different from the old password.' })).toBe('Choisis un mot de passe différent de l’ancien.');
+  expect(authErrorMessage({ code: 'reauthentication_needed', message: 'Reauthentication needed' })).toMatch(/reconnecte-toi/);
+  expect(authErrorMessage({ name: 'AuthSessionMissingError', message: 'Auth session missing!' })).toBe(LINK_EXPIRED_ERROR);
+});
+
+test('le lien de réinitialisation mène à la page du nouveau mot de passe ; un lien en erreur est reconnu', () => {
+  expect(resetRedirect('https://app.exemple')).toBe('https://app.exemple/auth/nouveau-mot-de-passe');
+  expect(linkProblem('', '')).toBeNull();
+  expect(linkProblem('#access_token=abc&type=recovery', '')).toBeNull();
+  expect(linkProblem('#error=access_denied&error_code=otp_expired', '')).toBe('expired');
+  expect(linkProblem('', '?error=server_error&error_code=unexpected_failure')).toBe('invalid');
+  expect(linkProblem('#error=access_denied', '')).toBe('invalid');
 });

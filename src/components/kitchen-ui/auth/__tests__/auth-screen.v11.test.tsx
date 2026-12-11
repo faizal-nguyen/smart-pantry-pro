@@ -1,15 +1,20 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthScreen } from '../AuthScreen';
+
+// Un titre change après l'animation de sortie du précédent : sous la charge de la suite complète, plus d'une seconde.
+configure({ asyncUtilTimeout: 4000 });
 
 // La connexion de la nouvelle interface : même serveur et même adresse de retour que l'écran actuel.
 const mockSignIn = jest.fn();
 const mockSignUp = jest.fn();
+const mockReset = jest.fn();
 let mockUser: { id: string } | null = null;
 jest.mock('@/integrations/supabase/client', () => ({
   supabase: { auth: {
     signInWithPassword: (credentials: unknown) => mockSignIn(credentials),
     signUp: (credentials: unknown) => mockSignUp(credentials),
+    resetPasswordForEmail: (address: string, options: unknown) => mockReset(address, options),
   } },
 }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthSessionOptional: () => ({ user: mockUser, isLoading: false }) }));
@@ -36,6 +41,7 @@ beforeEach(() => {
   mockUser = null;
   mockSignIn.mockResolvedValue({ data: {}, error: null });
   mockSignUp.mockResolvedValue({ data: { user: { id: 'n' }, session: null }, error: null });
+  mockReset.mockResolvedValue({ data: {}, error: null });
 });
 
 test('la connexion envoie l’e-mail sans espaces et ouvre l’adresse demandée', async () => {
@@ -189,4 +195,60 @@ test.each([
 test('la politique de confidentialité reste accessible', () => {
   show();
   expect(screen.getByRole('link', { name: 'politique de confidentialité' })).toHaveAttribute('href', '/confidentialite');
+});
+
+test('« Mot de passe oublié ? » envoie un lien vers la page du nouveau mot de passe, puis ramène à la connexion', async () => {
+  show();
+  fireEvent.change(email(), { target: { value: 'moi@exemple.fr' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Mot de passe oublié ?' }));
+  // Le titre prend le focus : VoiceOver annonce le changement d'écran, l'adresse déjà saisie reste.
+  expect(await screen.findByRole('heading', { level: 1, name: 'Mot de passe oublié ?' })).toHaveFocus();
+  expect(email()).toHaveValue('moi@exemple.fr');
+  expect(screen.queryByLabelText('Mot de passe')).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Connexion ou inscription' })).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer le lien' })); });
+  expect(mockReset).toHaveBeenCalledWith('moi@exemple.fr', { redirectTo: `${window.location.origin}/auth/nouveau-mot-de-passe` });
+  const sent = screen.getByRole('heading', { level: 2, name: 'Lien demandé pour moi@exemple.fr' });
+  expect(sent).toHaveFocus();
+  expect(screen.getByText(/Si un compte existe avec cette adresse/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retour à la connexion' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Bon retour en cuisine.' })).toBeInTheDocument();
+  expect(password()).toHaveFocus();
+});
+
+test('la demande de lien vérifie l’e-mail et traduit les refus', async () => {
+  show('/auth?oubli=1');
+  expect(screen.getByRole('heading', { level: 1, name: 'Mot de passe oublié ?' })).toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer le lien' })); });
+  expect(mockReset).not.toHaveBeenCalled();
+  expect(email()).toHaveAccessibleDescription('Indique ton e-mail.');
+  mockReset.mockResolvedValueOnce({ data: {}, error: { code: 'over_request_rate_limit', message: 'Request rate limit reached' } });
+  fireEvent.change(email(), { target: { value: 'moi@exemple.fr' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer le lien' })); });
+  expect(screen.getByRole('alert')).toHaveTextContent(/Trop de tentatives/);
+  fireEvent.click(screen.getByRole('button', { name: 'Retour à la connexion' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Bon retour en cuisine.' })).toBeInTheDocument();
+});
+
+test('« Mot de passe oublié ? » n’est proposé qu’à la connexion', () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Inscription' }));
+  expect(screen.queryByRole('button', { name: 'Mot de passe oublié ?' })).toBeNull();
+});
+
+test('une demande répétée pour la même adresse répond comme un envoi : le message ne dit pas si le compte existe', async () => {
+  show('/auth?oubli=1');
+  expect(screen.getByRole('heading', { level: 1, name: 'Mot de passe oublié ?' })).not.toHaveFocus();
+  mockReset.mockResolvedValueOnce({ data: {}, error: { code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 42 seconds.' } });
+  fireEvent.change(email(), { target: { value: 'moi@exemple.fr' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer le lien' })); });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('heading', { level: 2, name: 'Lien demandé pour moi@exemple.fr' })).toHaveFocus();
+});
+
+test('la demande de lien ne rappelle pas la politique d’inscription ; la connexion, si', async () => {
+  show('/auth?oubli=1');
+  expect(screen.queryByRole('link', { name: 'politique de confidentialité' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retour à la connexion' }));
+  expect(await screen.findByRole('link', { name: 'politique de confidentialité' })).toBeInTheDocument();
 });

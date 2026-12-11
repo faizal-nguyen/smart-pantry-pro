@@ -9,8 +9,16 @@ import KitchenBrand from '@/components/navigation/KitchenBrand';
 import { AuthScreen } from '@/components/kitchen-ui/auth/AuthScreen';
 import { useUiV2 } from '@/hooks/useUiVersion';
 
-/** La connexion : celle de la nouvelle interface, ou l'écran actuel tant que l'ancienne est choisie. */
-const Auth = () => (useUiV2() ? <AuthScreen /> : <LegacyAuth />);
+/**
+ * La connexion : celle de la nouvelle interface, ou l'écran actuel tant que l'ancienne est choisie. Une nouvelle
+ * demande de lien (`?oubli=1`, depuis la page du nouveau mot de passe) ouvre toujours la nouvelle : l'écran actuel
+ * ne sait pas en envoyer.
+ */
+const Auth = () => {
+  const [params] = useSearchParams();
+  const v2 = useUiV2();
+  return v2 || params.get('oubli') === '1' ? <AuthScreen /> : <LegacyAuth />;
+};
 
 const LegacyAuth = () => {
   const [email, setEmail] = useState("");
