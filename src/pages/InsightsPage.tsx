@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { InsightsDashboard, WasteSection } from '@/components/insights';
 import KitchenPageHeader from '@/components/layout/KitchenPageHeader';
+import { useUiV2 } from '@/hooks/useUiVersion';
+
+// Nouvelle interface : « Mes analyses », chargé à la demande.
+const InsightsScreen = lazy(() => import('@/components/kitchen-ui/insights/InsightsScreen'));
+
+/** « Mes analyses » : celui de la nouvelle interface, ou l'écran actuel tant que l'ancienne est choisie. */
+export default function InsightsPage() {
+  if (useUiV2()) {
+    return (
+      <Suspense fallback={<p role="status" className="px-4 pt-6 text-sm">Chargement…</p>}>
+        <InsightsScreen />
+      </Suspense>
+    );
+  }
+  return <LegacyInsightsPage />;
+}
 
 /** V11-06 E1b: « Mes analyses », the stock measures and the declared losses on one page (D1). */
-export default function InsightsPage() {
+function LegacyInsightsPage() {
   const { hash } = useLocation();
   const [stockSettled, setStockSettled] = useState(false);
   const [lossesSettled, setLossesSettled] = useState(false);

@@ -12,16 +12,18 @@ export interface KitchenSheetProps {
   className?: string;
   /** Où rendre le focus à la fermeture, quand l'élément d'origine a disparu (event.preventDefault() puis focus). */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Faux pendant un envoi : ni glissement, ni voile, ni Échap ne ferment la feuille (vaul la laisserait à mi-course). */
+  dismissible?: boolean;
 }
 
 /**
  * Feuille de la nouvelle interface : poignée, glissement vers le bas pour fermer, voile léger
  * (tiroir vaul, comme le Drawer de shadcn).
  */
-export function KitchenSheet({ open, onOpenChange, title, description, children, className, onCloseAutoFocus }: KitchenSheetProps) {
+export function KitchenSheet({ open, onOpenChange, title, description, children, className, onCloseAutoFocus, dismissible = true }: KitchenSheetProps) {
   const content = useRef<HTMLDivElement>(null);
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange}>
+    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[60] bg-black/30" />
         <Drawer.Content

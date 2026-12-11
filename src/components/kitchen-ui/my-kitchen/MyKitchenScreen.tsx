@@ -5,7 +5,7 @@ import { Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { APP_LOCALE, EQUIPMENT, EQUIPMENT_FAMILIES, equipmentById, equipmentKey, type EquipmentEntry } from '@smart/shared';
 import { Pressable } from '../Pressable';
-import { ConfirmSheet } from '../profile/ProfileSheets';
+import { ConfirmSheet } from '../ConfirmSheet';
 import { EquipmentTile } from './EquipmentTile';
 import { MAX_DEVICES, addTerm, deviceCount, deviceLabel, removeCustom, toggleDevice } from './myKitchenModel';
 import { TOO_MANY, UNREADABLE_DRAFT, useMyKitchen } from './useMyKitchen';
