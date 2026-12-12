@@ -13,9 +13,9 @@
  * en read-only pour transparence — un toggle UI serait une
  * fausse promesse (pas d'override possible depuis l'app).
  */
-import { Accessibility, Palette } from 'lucide-react';
+import { Accessibility } from 'lucide-react';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
@@ -57,17 +57,9 @@ export default function AppearanceSection() {
 
   return (
     <div className="space-y-4">
+      {/* Le grand titre « Apparence » vient du cadre du Profil : la carte du thème ne le répète pas. */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Palette className="h-5 w-5" aria-hidden="true" />
-            Apparence
-          </CardTitle>
-          <CardDescription>
-            Personnalise l&apos;interface selon ton confort visuel.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <SegmentedControl<ThemePreference> legend="Thème" options={THEME_OPTIONS} value={preference} onValueChange={choose} />
           <p className="mt-2 text-sm text-muted-foreground">« Système » suit le réglage clair ou sombre de ton appareil.</p>
         </CardContent>
@@ -75,10 +67,11 @@ export default function AppearanceSection() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          {/* h2 : premier niveau sous le grand titre de la rubrique (CardTitle est un h3). */}
+          <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
             <Accessibility className="h-4 w-4" aria-hidden="true" />
             Préférences système détectées
-          </CardTitle>
+          </h2>
           <CardDescription>
             Kitchen OS respecte automatiquement les réglages
             d&apos;accessibilité de ton système. Pour les modifier, va dans les

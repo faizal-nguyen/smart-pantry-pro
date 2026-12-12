@@ -34,7 +34,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -148,10 +147,10 @@ export default function DataPrivacySection() {
       {/* Mes données */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <h2 className="text-2xl font-semibold leading-none tracking-tight flex items-center gap-2">
             <Shield className="h-5 w-5" aria-hidden="true" />
             Mes données
-          </CardTitle>
+          </h2>
           <CardDescription>
             Contrôler comment Kitchen OS utilise tes informations.
             Conforme RGPD — tu peux exporter ou demander la suppression à
@@ -170,7 +169,7 @@ export default function DataPrivacySection() {
           />
           <Separator />
           <section aria-labelledby="privacy-records-title" className="space-y-2">
-            <h4 id="privacy-records-title" className="text-sm font-medium">Mesure d’usage et photos</h4>
+            <h3 id="privacy-records-title" className="text-sm font-medium">Mesure d’usage et photos</h3>
             <p className="text-sm text-muted-foreground">
               Aucune mesure d’usage dédiée n’est active. Pour ses suggestions, l’application enregistre les recettes proposées, ouvertes, ajoutées à « À cuisiner bientôt » ou retirées, et préparées, ainsi que tes retours sur une recette.
             </p>
@@ -184,7 +183,7 @@ export default function DataPrivacySection() {
       {/* Rétention */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Conservation des données</CardTitle>
+          <h2 className="text-base font-semibold leading-none tracking-tight">Conservation des données</h2>
           <CardDescription>
             Durée des nouveaux souvenirs et échanges de l’assistant. Les données expirées sont exclues,
             puis nettoyées à la prochaine utilisation. Le profil confirmé, le stock et les recettes ont leurs propres règles de conservation.
@@ -208,7 +207,7 @@ export default function DataPrivacySection() {
       {/* Export + suppression */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Mes droits RGPD</CardTitle>
+          <h2 className="text-base font-semibold leading-none tracking-tight">Mes droits RGPD</h2>
           <CardDescription>
             Exporter une copie complète ou demander la suppression.
           </CardDescription>

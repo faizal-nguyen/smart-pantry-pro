@@ -25,7 +25,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import MemoryPanel from '@/components/assistant/MemoryPanel';
 import ConversationHistoryList from '@/components/assistant/ConversationHistoryList';
@@ -53,10 +52,10 @@ export default function AssistantMemorySection() {
       {/* Header + lien vers la conversation complète */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <h2 className="text-2xl font-semibold leading-none tracking-tight flex items-center gap-2">
             <BookOpen className="h-5 w-5" aria-hidden="true" />
             Ce que l’assistant retient
-          </CardTitle>
+          </h2>
           <CardDescription>
             Tes goûts et habitudes, avec une destination claire. Tu peux les vérifier, les corriger et les oublier.
           </CardDescription>
@@ -90,10 +89,10 @@ export default function AssistantMemorySection() {
           échange. */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
             Conversations récentes
-          </CardTitle>
+          </h2>
           <CardDescription>
             Retrouve un échange ou ouvre la liste complète dans l’assistant.
           </CardDescription>

@@ -56,7 +56,8 @@ export default function StorageLocationsSection() {
             </ul>
           ) : !locations.isLoading && <p className="text-sm">Aucun emplacement personnel pour l’instant.</p>}
           <form className="space-y-3 rounded-lg border p-3" onSubmit={add}>
-            <h3 className="font-semibold">Nouvel emplacement</h3>
+            {/* h2 : premier niveau sous le grand titre de la rubrique. */}
+            <h2 className="font-semibold">Nouvel emplacement</h2>
             <label className="block space-y-1 text-sm">Nom
               <Input className="h-11" maxLength={100} value={name} disabled={busy} onChange={event => setName(event.target.value)} />
             </label>

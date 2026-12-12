@@ -107,11 +107,6 @@
       "count": 3
     }
   },
-  "apps/api/src/routes/assistant.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 11
-    }
-  },
   "apps/api/src/routes/imports.social.ts": {
     "@typescript-eslint/no-empty-object-type": {
       "count": 1
@@ -391,16 +386,6 @@
   "src/services/__tests__/recipe-details.v10.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
-    }
-  },
-  "src/services/ai/nutritionalAIService.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 10
-    }
-  },
-  "src/services/ai/streamingAIService.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
     }
   },
   "src/setupTests.ts": {

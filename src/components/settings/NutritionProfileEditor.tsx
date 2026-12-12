@@ -9,7 +9,7 @@ import { abandonConflictedProfileWrite,migrateOwnedCookingPreferences,pendingPro
 import { ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card,CardContent,CardHeader,CardTitle,CardDescription } from '@/components/ui/card';
+import { Card,CardContent,CardHeader } from '@/components/ui/card';
 
 type Draft={ version:number;settings:NutritionProfileSettings;origin:'explicit'|'imported' };
 const terms=(value:string)=>value.split(',').map(term=>term.trim()).filter(Boolean);
@@ -62,7 +62,9 @@ function NutritionProfileContent({ profile }:{ profile:ReturnType<typeof useNutr
   };
   const inferred=memories.memories.filter(item=>['preference','negative_preference','diet_goal','constraint','cooking_style'].includes(item.kind));
   return <div className="space-y-4">
-    <Card><CardHeader><CardTitle>Cuisine et profil alimentaire</CardTitle><CardDescription>Tes contraintes passent avant le classement. Le contexte d’un repas reste indépendant de ce profil.</CardDescription></CardHeader><CardContent className="space-y-4">
+    {/* Le grand titre « Profil alimentaire » vient du cadre du Profil : la carte du formulaire n'en porte pas d'autre. */}
+    <p className="text-sm text-muted-foreground">Tes contraintes passent avant le classement. Le contexte d’un repas reste indépendant de ce profil.</p>
+    <Card><CardContent className="space-y-4 pt-6">
       {profile.isLoading && <p role="status">Chargement de ton profil…</p>}
       {profile.error && <div role="alert"><p>Le profil serveur ne peut pas être lu. Tes valeurs ne sont pas remplacées.</p><Button variant="outline" className="min-h-11" onClick={()=>void profile.refetch()}>Relire mon profil</Button></div>}
       {server && <p className="text-xs text-muted-foreground">{server.version ? `Profil synchronisé · version ${server.version}` : 'Profil à confirmer'}{server.updated_at ? ` · ${formatDate(server.updated_at, 'numeric')}` : ''}</p>}
@@ -97,7 +99,7 @@ function NutritionProfileContent({ profile }:{ profile:ReturnType<typeof useNutr
         <div className="sticky bottom-[calc(var(--mobile-nav-total-height,0px)+12px)] z-10 space-y-2 rounded-lg border bg-background p-3"><Button className="min-h-11 w-full" type="submit" disabled={busy || !server || !!storageError || !!draftError || !!pendingError || conflict || (stale && !pending) || (!settings.consent && pending?.operation!=='clear')}>{busy ? 'Vérification…' : pending ? 'Vérifier la sauvegarde' : 'Enregistrer et actualiser les idées'}</Button>{!settings.consent && pending?.operation!=='clear' && <p className="text-sm text-muted-foreground">Coche « Je confirme ce profil » ci-dessus pour enregistrer.</p>}</div>
       </form>
     </CardContent></Card>
-    <Card><CardHeader><CardTitle className="text-lg">Mémoire de l’assistant</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm">Les inférences ci-dessous ne modifient pas ton profil. En cas de désaccord, les exclusions explicites du profil gouvernent toujours le moteur. Confirme une valeur dans les champs du profil pour l’utiliser.</p>{memories.error && <p role="alert">Mémoire non disponible. Le profil explicite reste la référence.</p>}{inferred.length ? <ul className="space-y-2">{inferred.slice(0,8).map(item=><li key={item.id} className="rounded-lg border p-3 text-sm">{item.content} <span className="text-muted-foreground">· à comparer au profil</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Aucune préférence issue de la mémoire à comparer.</p>}<Button className="min-h-11" variant="outline" asChild><Link to="/settings?section=assistant-memory">Vérifier ou oublier les mémoires</Link></Button></CardContent></Card>
+    <Card><CardHeader><h2 className="text-lg font-semibold leading-none tracking-tight">Mémoire de l’assistant</h2></CardHeader><CardContent className="space-y-3"><p className="text-sm">Les inférences ci-dessous ne modifient pas ton profil. En cas de désaccord, les exclusions explicites du profil gouvernent toujours le moteur. Confirme une valeur dans les champs du profil pour l’utiliser.</p>{memories.error && <p role="alert">Mémoire non disponible. Le profil explicite reste la référence.</p>}{inferred.length ? <ul className="space-y-2">{inferred.slice(0,8).map(item=><li key={item.id} className="rounded-lg border p-3 text-sm">{item.content} <span className="text-muted-foreground">· à comparer au profil</span></li>)}</ul> : <p className="text-sm text-muted-foreground">Aucune préférence issue de la mémoire à comparer.</p>}<Button className="min-h-11" variant="outline" asChild><Link to="/settings?section=assistant-memory">Vérifier ou oublier les mémoires</Link></Button></CardContent></Card>
     <Card><CardContent className="p-4 space-y-3"><p className="text-sm">L’effacement retire le profil, les anciennes préférences alimentaires, les retours de recette, les mémoires alimentaires et les caches concernés. Le reste de ton stock et tes recettes restent disponibles.</p><label className="flex gap-2 min-h-11 items-start"><input type="checkbox" checked={clearConfirm} onChange={e=>setClearConfirm(e.target.checked)} />Je confirme l’effacement de ces préférences et de leur mémoire.</label><Button className="min-h-11" variant="outline" disabled={busy || !server || !!pending || !clearConfirm || !!storageError} onClick={()=>void submit('clear')}>Effacer mon profil alimentaire</Button><Button className="min-h-11" variant="ghost" asChild><Link to="/settings?section=data-privacy">Exporter ou demander l’effacement de mes données</Link></Button></CardContent></Card>
   </div>;
 }
