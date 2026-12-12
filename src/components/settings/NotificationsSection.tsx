@@ -13,11 +13,10 @@
  * automatiquement. UX honnête : si permission='denied', on indique
  * que les switches sont désactivés au niveau OS.
  */
-import React from 'react';
-import { Bell, BellOff, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
@@ -40,21 +39,9 @@ export default function NotificationsSection() {
   const switchesDisabled = denied || !enabled;
 
   return (
+    // Le grand titre « Notifications » vient du cadre du Profil ; chaque rappel dit lui-même ce qu'il envoie.
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {enabled && !denied ? (
-            <Bell className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <BellOff className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          )}
-          Notifications
-        </CardTitle>
-        <CardDescription>
-          Reçois des rappels pour ton inventaire et tes courses.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 pt-6">
         {!browserSupports && (
           <div
             role="status"

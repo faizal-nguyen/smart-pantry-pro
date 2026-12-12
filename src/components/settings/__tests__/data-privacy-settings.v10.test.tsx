@@ -37,8 +37,9 @@ test('the conversation history is the only switch, usable whatever the former co
 test('what the application records is stated exactly', async () => {
   render(<MemoryRouter><DataPrivacySection /></MemoryRouter>);
   await historySwitch();
-  // Under the card title (h3): a sub-heading, not a sibling of the card titles.
-  expect(screen.getByRole('heading', { level: 4, name: 'Mesure d’usage et photos' })).toBeInTheDocument();
+  // Under the Profile's large title (h1), the card titles are h2 and this sub-heading an h3 (2026-12-12).
+  expect(screen.getByRole('heading', { level: 2, name: 'Mes données' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 3, name: 'Mesure d’usage et photos' })).toBeInTheDocument();
   expect(screen.getByText('Aucune mesure d’usage dédiée n’est active. Pour ses suggestions, l’application enregistre les recettes proposées, ouvertes, ajoutées à « À cuisiner bientôt » ou retirées, et préparées, ainsi que tes retours sur une recette.')).toBeInTheDocument();
   expect(screen.getByText('Une photo n’est analysée que lorsque tu l’envoies ; les codes-barres sont lus sur ton appareil.')).toBeInTheDocument();
 });

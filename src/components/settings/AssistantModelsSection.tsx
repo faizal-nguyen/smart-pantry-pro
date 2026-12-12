@@ -14,7 +14,7 @@ export default function AssistantModelsSection() {
   return <div className="space-y-5 min-w-0">
     <p className="text-sm text-muted-foreground">Configuration actuelle du serveur. Le détail de chaque réponse indique le modèle réellement servi et les éventuels replis.</p>
     {catalog.roles.map(role=><article key={role.role} className="border-b pb-4 space-y-1 break-words">
-      <h3 className="font-medium">{labels[role.role]}</h3><p>{role.model}</p>
+      <h2 className="font-medium">{labels[role.role]}</h2><p>{role.model}</p>
       <p className="text-sm text-muted-foreground">{role.transport==='responses' ? 'Responses' : 'Chat Completions'}{role.effort ? ' · Effort '+role.effort : ''} · Sortie limitée à {role.max_output_tokens} tokens · Délai d’appel : {role.timeout_ms/1000} s</p>
       {role.last_verified_at ? <p className="text-sm">Dernier modèle observé : {role.last_served_model}, le {formatDateTime(role.last_verified_at)}. Observation sur ce processus serveur.</p> : <p className="text-sm text-muted-foreground">Configuration non vérifiée par un appel sur ce processus serveur.</p>}
     </article>)}

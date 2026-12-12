@@ -19,6 +19,8 @@ test('a failed catalog read is recoverable and never implies a model has been ve
   fireEvent.click(screen.getByRole('button',{name:'Réessayer'}));
   expect(await screen.findByText('gpt-4o-mini')).toBeInTheDocument();
   expect(screen.getByText(/Configuration non vérifiée/)).toBeInTheDocument();expect(mockRead).toHaveBeenCalledTimes(2);
+  // Under the Profile's large title (h1): each role is an h2, never an h3 skipping a level (2026-12-12).
+  expect(screen.getAllByRole('heading').map(heading=>heading.tagName)).toEqual(screen.getAllByRole('heading',{level:2}).map(()=>'H2'));
 });
 test('late owner A data cannot display as owner B configuration',async()=>{
   let finish:(value:typeof catalog)=>void=()=>{};

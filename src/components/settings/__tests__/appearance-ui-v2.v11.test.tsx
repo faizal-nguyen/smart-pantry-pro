@@ -27,3 +27,11 @@ test('le thème se choisit aussi dans la nouvelle interface (thème sombre du 20
   expect(document.documentElement).toHaveClass('dark');
   expect(screen.queryByText(/existe pour l’instant en clair/)).toBeNull();
 });
+
+test('la rubrique ne répète pas « Apparence » : le grand titre du Profil le porte (2026-12-12)', () => {
+  render(<AppearanceSection />);
+  expect(screen.queryByRole('heading', { name: /Apparence/ })).toBeNull();
+  expect(screen.queryByText(/confort visuel/)).toBeNull();
+  // Le seul titre de la rubrique vient juste sous le grand titre.
+  expect(screen.getByRole('heading', { level: 2, name: 'Préférences système détectées' })).toBeInTheDocument();
+});
