@@ -29,8 +29,6 @@ jest.mock('../../KitchenSheet', () => {
     },
   };
 });
-let mockUiV2 = true;
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => mockUiV2 }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } } }) } } }));
 jest.mock('@/lib/api', () => ({ ApiError: class extends Error { status: number; code: string; constructor(message: string, options: { status: number; code: string }) { super(message); this.status = options.status; this.code = options.code; } } }));
@@ -45,7 +43,7 @@ jest.mock('@/lib/recipeSource', () => ({ fetchUnifiedRecipe: jest.fn(async () =>
 beforeAll(() => import('@/components/kitchen-ui/cooking/CookingScreen'), 30_000);
 
 beforeEach(async () => {
-  localStorage.clear(); jest.clearAllMocks(); mockUiV2 = true; mockPendingFeedback = null;
+  localStorage.clear(); jest.clearAllMocks(); mockPendingFeedback = null;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => SESSION });
   jest.mocked(previewRecipeStock).mockResolvedValue(PREVIEW);
   await startCookingSession(OWNER, { id: RECIPE, source: 'recipes' }, ['Mélanger', 'Cuire']);
@@ -82,14 +80,10 @@ async function toReview() {
 }
 
 describe('la bascule de la page', () => {
-  test('la nouvelle interface ouvre le mode cuisine plein écran ; l’actuelle garde son écran', async () => {
+  test('la page ouvre le mode cuisine plein écran', async () => {
     await show();
     expect(screen.getByRole('button', { name: 'Aide' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Fermer : revenir à la recette' }).getAttribute('href')).toContain(RECIPE);
-    mockUiV2 = false;
-    const old = render(<MemoryRouter initialEntries={[`/kitchen/cooking/${SESSION}`]}><Routes><Route path="/kitchen/cooking/:sessionId" element={<CookingSessionPage />} /></Routes></MemoryRouter>);
-    expect(within(old.container).getByRole('link', { name: 'Voir la recette' })).toBeTruthy();
-    expect(within(old.container).queryByRole('button', { name: 'Aide' })).toBeNull();
   });
 
   test('une session absente de l’appareil : « Session indisponible », dite en alerte, et le retour à Aujourd’hui', async () => {

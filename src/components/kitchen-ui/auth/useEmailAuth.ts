@@ -19,7 +19,7 @@ export type AuthView = 'credentials' | 'forgot';
 export type SentKind = 'confirmation' | 'reset';
 
 /**
- * Connexion et inscription par e-mail, comme l'écran actuel : même serveur, même adresse de retour (`returnTo`),
+ * Connexion et inscription par e-mail, comme l'ancien écran : même serveur, même adresse de retour (`returnTo`),
  * même lien de confirmation. Une session déjà ouverte part directement vers l'adresse demandée. `?oubli=1` ouvre
  * directement la demande d'un nouveau mot de passe (depuis un lien expiré).
  */

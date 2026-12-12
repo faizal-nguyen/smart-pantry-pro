@@ -7,7 +7,7 @@ import { Pressable } from '../Pressable';
 const ICONS: Record<(typeof COOKING_FEEDBACK_CHOICES)[number][0], LucideIcon> = { repeat: Heart, too_long: Clock, dislike: ThumbsDown };
 
 /**
- * « À garder pour une prochaine fois ? » : les trois retours de l'écran actuel (pas de note en étoiles),
+ * « À garder pour une prochaine fois ? » : les trois retours de l'ancien écran (pas de note en étoiles),
  * un retour perdu en route se vérifie avant d'en donner un autre. Même logique (useAfterCookingFeedback).
  */
 export function CookingFeedback({ owner, recipe }: { owner: string; recipe: CookingSession['recipe'] }) {

@@ -1,12 +1,9 @@
 jest.mock('@/components/recipes/RecipeLifecycleProvider',()=>({__esModule:true,default:({children}:{children:React.ReactNode})=><>{children}</>}));
 jest.mock('@/components/recipes/RecipePendingChoice',()=>({__esModule:true,default:()=>null}));
-jest.mock('@/components/recipes/RecipeInspiration',()=>({__esModule:true,default:()=> <div>Idées du test</div>}));
-jest.mock('@/components/recipes/RecipeSoon',()=>({__esModule:true,default:()=> <div>Envies du test</div>}));
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-// L'interface actuelle : la nouvelle (par défaut) a ses propres tests (recipes-screen.v11).
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => false }));
+// La page Recettes sous `?tab=import`, avec le vrai onglet d'import (recipes-screen.v11 le simule).
 import Recipes from '../Recipes';
 import { RecipeInbox } from '@/components/recipes/RecipeInbox';
 import { draftRow, IMPORT, OWNER, socialImport } from '@/components/recipes/discovery/__tests__/fixtures';
@@ -22,8 +19,10 @@ jest.mock('@/hooks/useSocialRecipeImports', () => ({ useSocialRecipeImports: () 
   fetchMore: jest.fn(), capture: jest.fn(), extract: jest.fn(), save: mockSave, archive: jest.fn(), unarchive: jest.fn(), getCurrentDraft: mockCurrent,
 }) }));
 jest.mock('@/services/recipe-import/api', () => ({ importsApi: { get: jest.fn() } }));
+jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: {} } }));
+jest.mock('@/lib/api', () => ({ apiGet: jest.fn(), apiPost: jest.fn(), ApiError: class extends Error {} }));
+jest.mock('motion-plus/react', () => ({ AnimateNumber: () => null, Carousel: () => null }));
 jest.mock('sonner', () => ({ toast: Object.assign(jest.fn(), { error: (...args: unknown[]) => mockToastError(...args), success: jest.fn() }) }));
-jest.mock('@/components/recipes/RoutineRecipeLibrary', () => ({ __esModule: true, default: () => <div>Bibliothèque</div> }));
 jest.mock('@/components/recipes/discovery/DiscoveryDraftEditor', () => ({ __esModule: true, default: ({ owner, prepared }: { owner: string; prepared: { import: { id: string }; draft: { version: number } } }) => <div>Éditeur canonique {owner} {prepared.import.id} révision {prepared.draft.version}</div> }));
 jest.mock('@/components/onboarding/RecipeImportOnboarding', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/recipes/BulkImportButton', () => ({ BulkImportButton: () => null }));
@@ -41,7 +40,8 @@ test('Sauvegarder in the mounted import tab opens canonical review with its impo
   expect(await screen.findByText(`Éditeur canonique ${OWNER} ${IMPORT} révision 3`)).toBeVisible();
   expect(mockCurrent).toHaveBeenCalledWith(IMPORT);
   expect(mockSave).not.toHaveBeenCalled();
-  expect(within(screen.getByRole('heading', { name: 'Recettes', level: 1 }).closest('header')!).getByRole('button', { name: 'Écrire une recette' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Importer', level: 1 })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Recettes' })).toHaveAttribute('href', '/kitchen/recipes');
   expect(screen.queryByText('Extraction depuis les vidéos et posts Instagram.')).not.toBeInTheDocument();
 });
 

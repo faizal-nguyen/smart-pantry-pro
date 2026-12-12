@@ -12,7 +12,7 @@ export const COOKING_HEADING_ID = 'cooking-heading';
 export const ABANDON_BUTTON_ID = 'cooking-abandon';
 /** Le titre des minuteurs : le focus s'y pose quand la bannière « J'ai vu » disparaît. */
 export const TIMERS_TITLE_ID = 'cooking-timers-title';
-/** Le texte d'une cuisine sans étapes, comme l'écran actuel. */
+/** Le texte d'une cuisine sans étapes, comme l'ancien écran. */
 export const NO_STEP_TEXT = 'Prépare le repas puis vérifie les ingrédients réellement utilisés.';
 /** Au-delà, une seule barre de progression : des segments trop fins ne se lisent plus. */
 export const MAX_PROGRESS_SEGMENTS = 12;

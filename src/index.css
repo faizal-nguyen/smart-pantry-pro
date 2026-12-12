@@ -1566,8 +1566,8 @@
   --k-late: 239 68 68;
 }
 
-/* Refonte 2026-12-08 : la nouvelle interface, active quand <html> porte la classe `ui-v2`
-   (src/hooks/useUiVersion.ts, public/theme-boot.js). Clair seulement jusqu'à la phase 4.
+/* Refonte 2026-12-08 : la nouvelle interface. La classe `ui-v2` est écrite sur <html> dans index.html
+   depuis le retrait de l'ancienne interface (2026-12-12) ; le thème sombre est plus bas.
    Les écrans pas encore refaits y prennent déjà la police Figtree, titres compris. */
 html.ui-v2 {
   /* Les écrans pas encore refaits prennent la palette du prototype : fond blanc, encre presque noire,
@@ -1656,9 +1656,8 @@ html.dark {
   --k-soon: 255 159 10;
   --k-late: 255 69 58;
 }
-/* Les écrans pas encore refaits (jetons de l'interface actuelle, triplets oklch), sur les mêmes fonds. Les
-   jetons ci-dessus valent pour tout `html.dark` : les écrans toujours neufs (connexion, nouveau mot de passe)
-   restent sombres même chez qui a gardé l'ancienne interface, que `ui-v2` ne marque pas. */
+/* Les écrans pas encore refaits (jetons d'avant la refonte, triplets oklch), sur les mêmes fonds. Les jetons
+   ci-dessus valent pour tout `html.dark`. */
 html.ui-v2.dark {
   color-scheme: dark;
   --background: 0% 0 0;
@@ -1716,7 +1715,7 @@ html.ui-v2.dark .toaster [data-sonner-toast]:not([data-type="error"]) {
   background-color: rgb(44 44 46);
   border-color: rgb(255 255 255 / 0.08);
 }
-/* La marque suit la police de la nouvelle interface (elle garde Georgia dans l'interface actuelle). */
+/* La marque suit la police de la nouvelle interface (Georgia avant la refonte). */
 html.ui-v2 .kitchen-brand { font-family: inherit; letter-spacing: -0.04em; }
 /* Verre sombre des pastilles et boutons posés sur une photo (carte du soir). */
 .k-glass-dark {

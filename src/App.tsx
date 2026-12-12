@@ -11,7 +11,6 @@ import { Toaster } from "./components/ui/sonner";
 import NewVersionBanner from "./components/layout/NewVersionBanner";
 import RouteError from "./components/RouteError";
 import { useNewVersion } from "./hooks/useNewVersion";
-import { useUiV2 } from "./hooks/useUiVersion";
 import { useRouteArrival } from "./hooks/useRouteArrival";
 
 // Pages critiques (chargées immédiatement)
@@ -138,7 +137,6 @@ const protectedRoutes: RouteObject[] = [
 // V10-03: legacy preferences are reviewed explicitly in the versioned profile.
 const RootLayout = () => {
   const newVersion = useNewVersion();
-  useUiV2();
   useRecoveryRedirect();
   // Chaque nouvel écran s'ouvre en haut, et son titre reçoit le focus.
   useRouteArrival();

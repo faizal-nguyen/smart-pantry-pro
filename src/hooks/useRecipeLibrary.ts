@@ -30,7 +30,7 @@ export function refreshRecipeLibrary(client: QueryClient, owner: string) {
  * One read of the library for an account and a set of filters: the list and the sheet's count share it.
  * Radix removes a closing sheet only after the list has moved to its key (once it has slid away, or a
  * render later without animation): a count still on its way is neither cancelled nor asked twice
- * (routine-library.v10.test).
+ * (recipe-library.v11.test).
  */
 function recipeLibraryQuery(client: QueryClient, owner: string, filters: RecipeLibraryFilters) {
   return infiniteQueryOptions({

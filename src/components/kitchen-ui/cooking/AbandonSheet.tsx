@@ -11,7 +11,7 @@ export interface AbandonSheetProps {
 const DESCRIPTION = 'Aucun ingrédient ne sera déduit.';
 
 /**
- * L'abandon se confirme une fois, comme sur l'écran actuel : « Confirmer l'abandon » ou « Continuer la
+ * L'abandon se confirme une fois, comme sur l'ancien écran : « Confirmer l'abandon » ou « Continuer la
  * cuisine ». Le focus revient au bouton qui l'a ouverte, ou au titre de l'écran une fois la cuisine abandonnée.
  */
 export function AbandonSheet({ open, onOpenChange, onConfirm }: AbandonSheetProps) {

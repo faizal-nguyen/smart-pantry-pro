@@ -30,7 +30,7 @@ const VIEW: Record<CookingSession['state'], View> = { prepared: 'prepared', in_p
 /**
  * Refonte 2026-12-10 — le mode cuisine de la nouvelle interface (prototype validé) : plein écran, une étape à
  * la fois en très grand, minuteurs en cartes, puis « Ce que tu as utilisé » et la fin du repas. Toutes les
- * règles viennent du même contrôleur que l'écran actuel (useCookingSessionController).
+ * règles viennent du même contrôleur que l'ancien écran (useCookingSessionController).
  */
 export default function CookingScreen({ sessionId }: { sessionId?: string }) {
   const controller = useCookingSessionController(sessionId);

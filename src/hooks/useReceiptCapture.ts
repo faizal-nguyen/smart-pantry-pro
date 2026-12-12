@@ -7,7 +7,7 @@ import { scanReceipt } from '@/services/receipts';
  * V11-01 E5b — reading one receipt photo, taken or picked: scaled down on the phone (2048 px, JPEG,
  * HEIC included), then read by the API. The reading may take half a minute: it can be cancelled. A
  * failure keeps the server's words (take the photo again, or check the purchases by hand).
- * Shared by the current page and the new interface (refonte 2026-12-09).
+ * Taken out of the former receipt page (refonte 2026-12-09; removed with the old interface, 2026-12-12).
  */
 export function useReceiptCapture(owner: string, onScanned: (scan: ReceiptScan) => void) {
   const [reading, setReading] = useState(false);

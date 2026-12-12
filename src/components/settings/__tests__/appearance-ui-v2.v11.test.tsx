@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AppearanceSection from '../AppearanceSection';
 
-// Refonte 2026-12-08 : l'interrupteur de la nouvelle interface, dans Profil → Apparence.
+// Profil → Apparence : le thème ; l'interrupteur de l'ancienne interface est retiré (2026-12-12).
 jest.mock('sonner', () => ({ toast: jest.fn() }));
 jest.mock('@/hooks/useAccessibility', () => ({
   useAccessibility: () => ({ settings: { reducedMotion: false, highContrast: false, largeText: false, forcedColors: false } }),
@@ -12,17 +12,10 @@ beforeEach(() => {
   document.documentElement.className = '';
 });
 
-test("la nouvelle interface est allumée par défaut ; l'éteindre rend l'ancienne", () => {
+test("l'ancienne interface ne se rallume plus depuis les réglages", () => {
   render(<AppearanceSection />);
-  const toggle = screen.getByRole('switch', { name: 'Nouvelle interface' });
-  expect(toggle).toHaveAttribute('aria-checked', 'true');
-
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute('aria-checked', 'false');
-  expect(localStorage.getItem('kitchen-ui-version')).toBe('v1');
-
-  fireEvent.click(toggle);
-  expect(localStorage.getItem('kitchen-ui-version')).toBe('v2');
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByText(/ancienne interface|Nouvelle interface/)).toBeNull();
 });
 
 test('le thème se choisit aussi dans la nouvelle interface (thème sombre du 2026-12-11)', () => {

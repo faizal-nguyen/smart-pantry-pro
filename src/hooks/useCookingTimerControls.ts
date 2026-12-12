@@ -34,8 +34,8 @@ export interface CookingTimerControls {
 }
 
 /**
- * V11-03 E5 — starting, pausing and removing the timers of a cooking: the logic of
- * `components/kitchen/CookingTimers.tsx`, shared with the cooking mode of the new interface.
+ * V11-03 E5 — starting, pausing and removing the timers of a cooking (mode cuisine), taken out of the
+ * former `components/kitchen/CookingTimers.tsx` (removed with the old interface, 2026-12-12).
  */
 export function useCookingTimerControls({ timers, step, stepText, now, onChange, onPrime, onError }: CookingTimerControlsInput): CookingTimerControls {
   // The page draws every second: the step is read again only when it changes.

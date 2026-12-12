@@ -53,13 +53,13 @@ export function scaledQuantity(quantity: number | null, scale: number | null): n
   return Math.abs(value) >= 1 ? Math.round(value * 100) / 100 : Number(value.toPrecision(3));
 }
 
-/** « 50 g de riz » : une ligne de manquant, telle que l'écran actuel la lit. */
+/** « 50 g de riz » : une ligne de manquant, telle que l'ancien écran la lisait. */
 export function missingLine(item: StockMissing): string {
   const amount = item.quantity != null ? ` · ${formatNumber(item.quantity)} ${item.unit ?? ''}`.trimEnd() : ' · quantité à préciser';
   return `${needsPurchase(item) ? 'À acheter' : 'En stock, quantité à vérifier'} : ${item.ingredient_name}${amount}${item.is_essential === false ? ' (facultatif)' : ''}.`;
 }
 
-/** Libellés du type de repas, repris de l'écran actuel. */
+/** Libellés du type de repas, repris de l'ancien écran. */
 export const MEAL_LABELS: Record<string, string> = {
   breakfast: 'Petit-déjeuner', lunch: 'Déjeuner', dinner: 'Dîner', snack: 'Collation', starter: 'Entrée', dessert: 'Dessert',
 };

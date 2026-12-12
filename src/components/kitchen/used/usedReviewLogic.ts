@@ -3,8 +3,8 @@ import { gaugeLevels, quarterLabel, type AskRow, type TakeRow, type UsedChoice }
 import { amountText, removedText, takenText } from '@/lib/cookingReviewText';
 
 /**
- * V11-03 E5b — what the lines of « Ce que tu as utilisé » say and offer, taken out of the current
- * components (UsedAskCard, UsedTakeList) unchanged, shared with the cooking mode of the new interface.
+ * V11-03 E5b — what the lines of « Ce que tu as utilisé » say and offer, taken out of the former
+ * components (UsedAskCard, UsedTakeList) unchanged (removed with the old interface, 2026-12-12); read by the cooking mode.
  */
 const exact = (value: number) => Math.round(value * 1e9) / 1e9;
 

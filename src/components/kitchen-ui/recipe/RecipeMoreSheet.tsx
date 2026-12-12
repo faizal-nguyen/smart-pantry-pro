@@ -90,7 +90,7 @@ export interface DeleteRecipeSheetProps {
   returnFocusId: string;
 }
 
-/** Supprimer est définitif : la feuille le demande une fois, comme l'écran actuel. */
+/** Supprimer est définitif : la feuille le demande une fois, comme l'ancien écran. */
 export function DeleteRecipeSheet({ open, onOpenChange, name, deleting, onConfirm, returnFocusId }: DeleteRecipeSheetProps) {
   return (
     <KitchenSheet open={open} onOpenChange={next => { if (!deleting) onOpenChange(next); }} title="Supprimer cette recette ?"

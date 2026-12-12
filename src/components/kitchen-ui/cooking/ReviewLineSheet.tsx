@@ -26,7 +26,7 @@ const legend = 'text-k15 font-bold text-ink';
 
 /**
  * Corriger un ingrédient (V11-03 E5b, A2) : combien, pris dans quel produit, borné par ce que le stock
- * compte. Même logique que la feuille de l'écran actuel (useUsedLineEditor).
+ * compte. Même logique que la feuille de l'ancien écran (useUsedLineEditor).
  */
 export function ReviewLineSheet({ editing, review, lots, onSave, onClose, onRestoreFocus }: ReviewLineSheetProps) {
   const description = editing ? usedStockLine(editing.ingredient, lots) : undefined;

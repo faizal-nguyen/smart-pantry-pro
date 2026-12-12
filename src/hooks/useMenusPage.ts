@@ -15,8 +15,8 @@ import { openSlots } from '@/lib/weekProposal';
 import { menuCalendar, menuCalendarFileName } from '@/lib/menuCalendar';
 import type { WeekCopyPlan } from '@/lib/menuCopy';
 import { downloadTextFile } from '@/lib/downloadFile';
-import type { MenuCardActions } from '@/components/meal-planning/MenuEntryCard';
-import type { MenuSlot } from '@/components/meal-planning/AddRecipeToMenuDialog';
+import type { MenuCardActions } from '@/components/kitchen-ui/menus/menuCard';
+import type { MenuSlot } from '@/hooks/useMenuRecipeSearch';
 import { useAskAssistant } from '@/hooks/useAskAssistant';
 
 export function useMenusPage() {

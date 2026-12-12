@@ -27,7 +27,7 @@ interface ReceiptLineSheetProps {
 /**
  * Une ligne du ticket à corriger : le texte imprimé, ce qu'elle devient (une ligne de la liste, un achat
  * hors liste, écartée), sa quantité, son nom et son prix. Chaque changement s'applique aussitôt à la
- * révision, comme sur l'écran actuel ; « OK » referme.
+ * révision, comme sur l'ancien écran ; « OK » referme.
  */
 export function ReceiptLineSheet({ open, onOpenChange, line, read, rows, check, disabled, onEdit, onTarget, onCloseAutoFocus }: ReceiptLineSheetProps) {
   // Un nom stable pour les lecteurs d'écran : le nom lu, quoi qu'on ait tapé depuis.

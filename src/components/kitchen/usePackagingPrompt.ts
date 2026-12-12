@@ -18,7 +18,7 @@ export function replacedPackagingText(lot: StockLot): string | null {
 
 /**
  * V11-05 E9 (D11), optional since V11-03 E5b — what one packaging holds, saved as the product's setting:
- * the logic of `PackagingPrompt`, shared with the cooking mode of the new interface. `available` is false
+ * the logic of the former `PackagingPrompt` (removed with the old interface, 2026-12-12), used by the cooking mode. `available` is false
  * when the product's setting cannot be read here: nothing is asked then.
  */
 export function usePackagingPrompt(lot: StockLot, ingredientUnit: string, onSaved: (notice: string) => void) {

@@ -19,11 +19,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { useTheme, type ThemePreference } from '@/hooks/useTheme';
 import { useAccessibility } from '@/hooks/useAccessibility';
-import { useUiV2 } from '@/hooks/useUiVersion';
-import { setUiVersion } from '@/lib/uiVersion';
 import { toast } from 'sonner';
 
 interface OsPreferenceRowProps {
@@ -52,14 +49,6 @@ const THEME_CHOSEN: Record<ThemePreference, string> = { system:'Le thème suit t
 export default function AppearanceSection() {
   const { preference, setTheme } = useTheme();
   const { settings } = useAccessibility();
-  const isUiV2 = useUiV2();
-
-  const chooseInterface = (next: boolean) => {
-    setUiVersion(next ? 'v2' : 'v1');
-    toast(next ? 'Nouvelle interface activée' : 'Ancienne interface rétablie', {
-      description: next ? 'Elle s’applique à tout l’appareil. Tu peux revenir en arrière ici.' : undefined,
-    });
-  };
 
   const choose = (next: ThemePreference) => {
     setTheme(next);
@@ -79,13 +68,6 @@ export default function AppearanceSection() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <label htmlFor="ui-v2-switch" className="text-sm font-medium">Nouvelle interface</label>
-              <p id="ui-v2-switch-hint" className="text-sm text-muted-foreground">Celle par défaut. Éteins-la pour retrouver l’ancienne interface, sur cet appareil seulement.</p>
-            </div>
-            <Switch id="ui-v2-switch" aria-describedby="ui-v2-switch-hint" checked={isUiV2} onCheckedChange={chooseInterface} className="relative mt-0.5 !min-h-0 after:absolute after:-inset-3 after:content-['']" />
-          </div>
           <SegmentedControl<ThemePreference> legend="Thème" options={THEME_OPTIONS} value={preference} onValueChange={choose} />
           <p className="mt-2 text-sm text-muted-foreground">« Système » suit le réglage clair ou sombre de ton appareil.</p>
         </CardContent>

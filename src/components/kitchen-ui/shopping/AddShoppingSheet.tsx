@@ -7,7 +7,7 @@ import { KitchenSheet } from '../KitchenSheet';
 import { Pressable } from '../Pressable';
 
 interface Draft { name: string; quantity: string; unit: string; unitChosen: boolean }
-/** La même saisie gardée sur l'appareil que l'écran actuel (« shopping-add ») : un brouillon passe de l'un à l'autre. */
+/** La saisie gardée sur l'appareil (« shopping-add », même clé que l'ancien écran) : un brouillon d'avant le retrait revient. */
 const DRAFT_KEY = 'shopping-add';
 const EMPTY: Draft = { name: '', quantity: '1', unit: 'pièce', unitChosen: false };
 const fieldClass = 'h-12 w-full rounded-[14px] bg-canvas px-3.5 text-k16 text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-ink/20 disabled:opacity-60';

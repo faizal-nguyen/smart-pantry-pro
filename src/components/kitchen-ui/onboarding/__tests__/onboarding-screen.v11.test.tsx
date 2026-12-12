@@ -13,7 +13,6 @@ const mockAbandon = jest.fn();
 const mockPending = jest.fn();
 let mockRead: { profile: unknown; legacyServerPresent: boolean } | undefined;
 let mockIsError = false;
-let mockV2 = true;
 
 jest.mock('@/services/nutritionProfile', () => ({
   abandonConflictedProfileWrite: (owner: string) => mockAbandon(owner),
@@ -22,7 +21,6 @@ jest.mock('@/services/nutritionProfile', () => ({
 jest.mock('@/hooks/useNutritionProfile', () => ({
   useNutritionProfile: () => ({ owner: 'A', data: mockRead, isError: mockIsError, isFetching: false, save: mockSave, refetch: mockRefetch }),
 }));
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => mockV2 }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: {} } }));
 
 function profile(origin = 'empty', version = 0, settings: NutritionProfileSettings = emptyNutritionProfile()) {
@@ -40,7 +38,6 @@ beforeEach(() => {
   forgetFirstLaunch('A');
   localStorage.clear();
   mockIsError = false;
-  mockV2 = true;
   mockPending.mockReturnValue(null);
   mockRead = { profile: profile(), legacyServerPresent: false };
   mockSave.mockImplementation(async (settings: NutritionProfileSettings, version: number) =>
@@ -269,7 +266,6 @@ test.each([
   ['un accueil terminé', () => keep({ status: 'completed', step: 'first-stock', answers: { people: 2, tastes: [], devices: [] } })],
   ['un profil pas encore lu', () => { mockRead = undefined; }],
   ['le profil d’un autre compte', () => { mockRead = { profile: { ...profile(), user_id: 'B' }, legacyServerPresent: false }; }],
-  ['l’ancienne interface', () => { mockV2 = false; }],
 ])('pas d’envoi au premier lancement avec %s', (_label, arrange) => {
   arrange();
   show('/kitchen');

@@ -24,7 +24,6 @@ jest.mock('../../KitchenSheet', () => {
     },
   };
 });
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => true }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } } }) } } }));
 jest.mock('@/lib/api', () => ({ ApiError: class extends Error { status = 0; } }));

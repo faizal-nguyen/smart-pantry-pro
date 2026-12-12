@@ -15,8 +15,8 @@ export const portionsText = (servings: number): string => `${formatNumber(servin
 
 /**
  * V11-03 E5 — the ingredients a step names (exact words only: nothing rather than a wrong list), the
- * same name listed twice kept as one group. Taken out of `components/kitchen/StepIngredients.tsx`,
- * shared with the cooking mode of the new interface.
+ * same name listed twice kept as one group. Taken out of the former `components/kitchen/StepIngredients.tsx`
+ * (removed with the old interface, 2026-12-12).
  */
 export function useStepIngredients(step: string, ingredients: readonly CookingIngredient[], servings: number, baseServings: number): StepIngredientGroup[] {
   // The page draws every second: the matching runs again only when the step or the names change.

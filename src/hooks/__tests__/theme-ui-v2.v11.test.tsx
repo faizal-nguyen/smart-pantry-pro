@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useTheme } from '../useTheme';
 
-// Thème sombre 2026-12-11 : la nouvelle interface suit la même préférence que l'ancienne.
-jest.mock('@/lib/uiVersion', () => ({ ...jest.requireActual('@/lib/uiVersion'), readUiVersion: () => 'v2' }));
+// Thème sombre 2026-12-11 : la nouvelle interface suit la préférence de thème, sinon l'appareil.
 
 function Probe() {
   const { theme, toggleTheme } = useTheme();

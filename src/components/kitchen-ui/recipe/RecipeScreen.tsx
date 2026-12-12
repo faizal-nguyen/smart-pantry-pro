@@ -25,7 +25,7 @@ const glass = 'k-glass-dark grid size-11 place-items-center rounded-full text-wh
  * feuille blanche avec le titre, les portions, ce que couvre ton stock, les ingrédients et les étapes,
  * puis une seule action principale, « Cuisiner », dans une barre de verre. Les actions rares (partager,
  * modifier, photo, supprimer) passent derrière « … ». Toutes les règles viennent du même contrôleur que
- * l'écran actuel : portions, lien avec le menu, vérification, cuisine et manquants.
+ * l'ancien écran : portions, lien avec le menu, vérification, cuisine et manquants.
  */
 export default function RecipeScreen({ id }: { id?: string }) {
   const controller = useRecipeDetailController(id);
@@ -171,7 +171,7 @@ function RecipeContent({ controller }: { controller: RecipeDetailController }) {
   );
 }
 
-/** Le nombre de personnes, de 1 à 100, comme le champ de l'écran actuel ; les quantités suivent. */
+/** Le nombre de personnes, de 1 à 100, comme le champ de l'ancien écran ; les quantités suivent. */
 function ServingsStepper({ servings, disabled, onChange }: { servings: number | undefined; disabled: boolean; onChange: (value: number) => void }) {
   const value = servings ?? 0;
   return (
@@ -194,7 +194,7 @@ function ServingsStepper({ servings, disabled, onChange }: { servings: number | 
   );
 }
 
-/** Les messages de l'écran actuel, gardés mot pour mot : erreurs, action refusée, lien avec le menu. */
+/** Les messages de l'ancien écran, gardés mot pour mot : erreurs, action refusée, lien avec le menu. */
 function Notes({ controller: c }: { controller: RecipeDetailController }) {
   const box = 'mt-4 space-y-2 rounded-[20px] px-4 py-3 text-k15';
   const retry = 'h-11 rounded-full bg-elevated px-4 text-k15 font-semibold text-ink shadow-card';

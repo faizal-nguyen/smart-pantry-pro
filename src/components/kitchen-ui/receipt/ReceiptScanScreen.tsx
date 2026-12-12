@@ -17,7 +17,7 @@ import { ReceiptStart } from './ReceiptStart';
 
 /**
  * Refonte 2026-12-09 — « Scanner le ticket » dans la nouvelle interface (/shopping/ticket, ?scan=<id> une
- * fois lu). Le parcours reste celui de l'écran actuel : une photo lue par l'API, rapprochée de la liste,
+ * fois lu). Le parcours reste celui de l'ancien écran : une photo lue par l'API, rapprochée de la liste,
  * appliquée en un seul envoi, puis Courses s'ouvre avec l'annonce et « Annuler » ; le rangement se fait
  * ensuite depuis Courses.
  */

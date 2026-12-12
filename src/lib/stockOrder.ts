@@ -14,7 +14,6 @@ export const STOCK_SORTS: ReadonlyArray<{ value: StockSort; label: string }> = [
   { value: 'updated', label: 'Dernière modification' },
   { value: 'location', label: 'Emplacement' },
 ];
-export const DEFAULT_STOCK_SORT: StockSort = 'use_first';
 
 export function isStockSort(value: unknown): value is StockSort {
   return STOCK_SORTS.some(sort => sort.value === value);

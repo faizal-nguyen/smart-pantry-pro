@@ -9,7 +9,7 @@ interface Pickable { reference: { id: string; source: string } }
 /**
  * Garde sur cet appareil la recette du jour montrée (correctif de l'accueil du 2026-12-07) : la lecture
  * suivante des idées la renvoie au serveur, pour qu'un changement du stock dans la journée ne la remplace
- * pas tant qu'elle reste faisable. Même mémoire que l'interface actuelle (`DAILY_PICK_STORAGE`).
+ * pas tant qu'elle reste faisable. Même mémoire qu'avant la refonte (`DAILY_PICK_STORAGE`).
  */
 export function useRememberDailyPick(owner: string | undefined, now: Date, pick: Pickable | null): void {
   const [memory, remember] = useOwnedValue<unknown>(owner ?? '', DAILY_PICK_STORAGE, null);

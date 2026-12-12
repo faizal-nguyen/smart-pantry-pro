@@ -38,10 +38,10 @@ const MENU_WAIT_MS = 2_500;
 const IDEAS = 8;
 
 /**
- * Le nouvel « Aujourd'hui » (refonte, prototype validé du 2026-12-08), derrière l'interrupteur : la
+ * Le nouvel « Aujourd'hui » (refonte, prototype validé du 2026-12-08) : la
  * reprise, le repas du moment en grand (prévu, sinon l'idée du jour), ce qui lui manque, le stock à
  * sauver, les prochains jours, les idées avec le stock, puis ce qui reste à vérifier. Mêmes données et
- * mêmes garde-fous que l'accueil actuel (KitchenDashboard).
+ * mêmes garde-fous que l'ancien accueil.
  */
 export default function TodayScreen() {
   const user = useAuthenticatedUser(), now = useCalendarNow();
@@ -74,7 +74,7 @@ export default function TodayScreen() {
   const planned = menu.data ? tonightMeal(menu.data.entries, todayIndex(now), mealType) : null;
 
   const pick = ideas.data?.daily_pick ?? null;
-  // Gardée seulement quand elle est montrée, comme l'interface actuelle : un repas prévu prend sa place.
+  // Gardée seulement quand elle est montrée, comme dans l'ancien accueil : un repas prévu prend sa place.
   useRememberDailyPick(ideas.owner, now, planned ? null : pick);
   // Les plats faisables d'abord, puis ceux auxquels il manque peu, chacun par score.
   const ranked = useMemo(() => {

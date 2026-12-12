@@ -11,9 +11,6 @@ export interface TonightMeal {
   origin: MenuEntryView | null;
 }
 
-/** The meal of the home as a noun phrase: « Ton repas de ce soir », « Ta pause ». */
-export const MEAL_TITLE: Record<MenuMealType, string> = { breakfast: 'Ton repas de ce matin', lunch: 'Ton repas de ce midi', dinner: 'Ton repas de ce soir', snack: 'Ta pause' };
-
 /** Day of the week counted from Monday (0), in the shared zone. */
 export function todayIndex(now: Date): number {
   const day = new Date(`${calendarDate(now)}T12:00:00Z`);
@@ -23,7 +20,7 @@ export function todayIndex(now: Date): number {
 /**
  * The meal planned today for the set meal type (V11-06 E5). A slot holds one entry at most
  * (UNIQUE(meal_plan_id, day_of_week, meal_type)). The recipe follows the menu grid's rules
- * (MenuEntryCard): a leftover opens its meal's recipe and is never the meal to mark as cooked.
+ * (MenuMealCard): a leftover opens its meal's recipe and is never the meal to mark as cooked.
  */
 export function tonightMeal(entries: readonly MenuEntryView[], dayIndex: number, mealType: MenuMealType): TonightMeal | null {
   const entry = entries.find(item => item.day_of_week === dayIndex && item.meal_type === mealType);

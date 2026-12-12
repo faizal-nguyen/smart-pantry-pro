@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { readUiVersion, subscribeUiVersion } from '@/lib/uiVersion';
 
 export type Theme = 'light' | 'dark';
 /** What the person chose: a theme, or the device's own setting. */
@@ -7,10 +6,8 @@ export type ThemePreference = Theme | 'system';
 
 const THEME_EVENT = 'smart-pantry-theme-change';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
-/** The browser bar takes each theme's page background (`--background`, index.css); public/theme-boot.js repeats them. */
-export const THEME_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#f9f5ef', dark: '#0b0905' };
-/** Fond de la nouvelle interface (refonte 2026-12-08, sombre 2026-12-11), aussi repris par public/theme-boot.js. */
-export const UI_V2_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#ffffff', dark: '#000000' };
+/** La barre du navigateur prend le fond de page de chaque thème (`--k-page`, index.css) ; public/theme-boot.js les reprend. */
+export const THEME_BAR_COLORS: Readonly<Record<Theme, string>> = { light: '#ffffff', dark: '#000000' };
 let fallbackPreference: ThemePreference | undefined;
 
 function readPreference(): ThemePreference {
@@ -35,11 +32,9 @@ function subscribe(listener: () => void): () => void {
   const media = darkMedia();
   window.addEventListener(THEME_EVENT, listener);
   window.addEventListener('storage', onStorage);
-  const stopUiVersion = subscribeUiVersion(listener);
   // Safari before 14 only knows the older addListener.
   if (media?.addEventListener) media.addEventListener('change', listener); else media?.addListener?.(listener);
   return () => {
-    stopUiVersion();
     window.removeEventListener(THEME_EVENT, listener);
     window.removeEventListener('storage', onStorage);
     if (media?.removeEventListener) media.removeEventListener('change', listener); else media?.removeListener?.(listener);
@@ -61,14 +56,12 @@ function setSharedPreference(preference: ThemePreference) {
 export const useTheme = () => {
   const theme = useSyncExternalStore(subscribe, readTheme, () => 'light' as Theme);
   const preference = useSyncExternalStore(subscribe, readPreference, () => 'system' as ThemePreference);
-  const isUiV2 = useSyncExternalStore(subscribe, () => readUiVersion() === 'v2', () => false);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
-    const barColor = (isUiV2 ? UI_V2_BAR_COLORS : THEME_BAR_COLORS)[theme];
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barColor);
-  }, [theme, isUiV2]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BAR_COLORS[theme]);
+  }, [theme]);
   const toggleTheme = useCallback(() => {
     setSharedPreference(readTheme() === 'dark' ? 'light' : 'dark');
   }, []);

@@ -1,16 +1,18 @@
 import { recipeReferenceKey, type RecipeEvaluationInput } from '@smart/shared';
-import type { RecipeLifeCardRecipe } from '@/components/recipes/RecipeLifeCard';
 import { useCatalogRecipes } from '@/hooks/useCatalogRecipes';
 import { useRecipeLifecycle } from '@/hooks/useRecipeLifecycle';
-import { useRecipes } from '@/hooks/useRecipes';
+import { useRecipes, type Recipe } from '@/hooks/useRecipes';
 import { selectRecipeShelves } from '@/lib/recipeRediscovery';
+
+/** Ce qu'une carte d'étagère montre : une recette enregistrée ou du catalogue (correctif du 2026-12-06). */
+type ShelfRecipe = Pick<Recipe, 'id' | 'source' | 'name' | 'image_url' | 'prep_time' | 'cook_time' | 'rest_time'>;
 
 export interface ShelfItem {
   /** Ancre de retour à la liste : l'id de l'élément de la rangée. */
   anchor: string;
   reference: RecipeEvaluationInput['recipe'];
   /** Absente quand la recette gardée ne peut pas être relue : la carte l'ouvre quand même, pour la retirer. */
-  recipe?: RecipeLifeCardRecipe;
+  recipe?: ShelfRecipe;
   detail: string;
 }
 
@@ -24,7 +26,7 @@ const anchorOf = (shelf: string, reference: RecipeEvaluationInput['recipe']) => 
 export function useRecipeShelves() {
   const recipes = useRecipes(), life = useRecipeLifecycle();
   const queued = life.data?.recipes.filter(state => state.queued_at).sort((a, b) => b.queued_at!.localeCompare(a.queued_at!)) ?? [];
-  const rows = new Map<string, RecipeLifeCardRecipe>(recipes.recipes.map(recipe => [recipeReferenceKey({ id: recipe.id, source: recipe.source ?? 'recipes' }), recipe]));
+  const rows = new Map<string, ShelfRecipe>(recipes.recipes.map(recipe => [recipeReferenceKey({ id: recipe.id, source: recipe.source ?? 'recipes' }), recipe]));
   // Une recette du catalogue gardée sans être enregistrée est lue dans le catalogue, avec son titre et sa photo.
   const catalog = useCatalogRecipes(queued.filter(state => state.recipe.source === 'recipes_catalog').map(state => state.recipe.id));
   for (const recipe of catalog.data ?? []) rows.set(recipeReferenceKey({ id: recipe.id, source: 'recipes_catalog' }), recipe);
