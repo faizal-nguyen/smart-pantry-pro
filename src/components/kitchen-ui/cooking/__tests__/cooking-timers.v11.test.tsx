@@ -26,8 +26,6 @@ jest.mock('../../KitchenSheet', () => {
     },
   };
 });
-let mockUiV2 = true;
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => mockUiV2 }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: '00000000-0000-4000-8000-000000000001' }) }));
 jest.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } } }) } } }));
 jest.mock('@/lib/api', () => ({ ApiError: class extends Error { status: number; code: string; constructor(message: string, options: { status: number; code: string }) { super(message); this.status = options.status; this.code = options.code; } } }));
@@ -42,7 +40,7 @@ jest.mock('@/lib/recipeSource', () => ({ fetchUnifiedRecipe: jest.fn(async () =>
 beforeAll(() => import('@/components/kitchen-ui/cooking/CookingScreen'), 30_000);
 
 beforeEach(async () => {
-  localStorage.clear(); jest.clearAllMocks(); mockUiV2 = true; mockPendingFeedback = null;
+  localStorage.clear(); jest.clearAllMocks(); mockPendingFeedback = null;
   Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => SESSION });
   jest.mocked(previewRecipeStock).mockResolvedValue(PREVIEW);
   await startCookingSession(OWNER, { id: RECIPE, source: 'recipes' }, ['Mélanger', 'Cuire']);

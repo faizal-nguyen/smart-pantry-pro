@@ -33,7 +33,7 @@ const BOARD_QUERY = '(min-width: 1024px)';
 /**
  * Refonte 2026-12-10, phase 2 — Menus dans la nouvelle interface (prototype validé). La semaine dans
  * l'adresse, les jours en bande, les repas du jour en cartes avec photo ; sur ordinateur, toute la
- * semaine en grille avec le glisser-déposer. Même logique que l'écran actuel (useMenusPage) : seules la
+ * semaine en grille avec le glisser-déposer. Même logique que l'ancien écran (useMenusPage) : seules la
  * présentation et la place des commandes changent.
  */
 export default function MenusScreen() {

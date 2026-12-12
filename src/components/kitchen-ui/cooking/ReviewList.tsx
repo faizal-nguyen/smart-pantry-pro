@@ -23,7 +23,7 @@ const linkButton = 'min-h-11 shrink-0 rounded-full bg-elevated px-4 text-k14 fon
 /**
  * « Ce que tu as utilisé », déjà rempli (V11-03 E5b) : ce que je retire (avant → après), ce qui est à
  * préciser (une jauge, rien par défaut), ce qui ne prend rien (replié). Chaque ligne se corrige dans une
- * feuille ; rien ne bloque la confirmation. Même logique que l'écran actuel (useUsedReviewEditing).
+ * feuille ; rien ne bloque la confirmation. Même logique que l'ancien écran (useUsedReviewEditing).
  */
 export function ReviewList({ review, ingredients, lots, onChoice, onPackagingSaved }: ReviewListProps) {
   const { take, ask, none, row, edit, close, restoreFocus } = useUsedReviewEditing(review);

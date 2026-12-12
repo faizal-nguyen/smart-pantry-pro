@@ -43,7 +43,7 @@ function Clock({ ms }: { ms: number }) {
 /**
  * Les minuteurs dans le mode cuisine (prototype validé : carte avec lecture/pause, minutes:secondes qui
  * défilent, progression en fond). Les durées que l'étape donne se lancent d'un geste, jamais seules ;
- * une autre durée se tape. Même logique que l'écran actuel (useCookingTimerControls).
+ * une autre durée se tape. Même logique que l'ancien écran (useCookingTimerControls).
  */
 export function CookingTimerPanel({ timers, step, stepText, canStart, now, sound, onChange, onPrime, onError }: CookingTimerPanelProps) {
   const helpId = useId();

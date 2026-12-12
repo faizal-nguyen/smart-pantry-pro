@@ -358,16 +358,6 @@
       "count": 1
     }
   },
-  "src/components/onboarding/OnboardingFlow.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/onboarding/OnboardingStep.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/recipes/BulkImportButton.tsx": {
     "no-useless-escape": {
       "count": 1

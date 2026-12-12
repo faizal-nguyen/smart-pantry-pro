@@ -49,7 +49,7 @@ export function usedStockLine(ingredient: StockIngredient, lots: StockLot[]): st
 
 /**
  * V11-03 E5b (A2) — one ingredient corrected: how much, from which product, bounded by what the stock
- * holds. The logic of the sheet of `UsedLineSheet`, shared with the cooking mode of the new interface.
+ * holds. The logic of the sheet of the former `UsedLineSheet` (removed with the old interface, 2026-12-12).
  */
 export function useUsedLineEditor({ row, ingredient, review, lots, onSave }: UsedLineEditorInput) {
   const related = relatedLots(ingredient, lots);

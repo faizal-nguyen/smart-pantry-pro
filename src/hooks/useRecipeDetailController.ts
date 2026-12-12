@@ -20,7 +20,7 @@ import { dispatchAgentDbChanged } from '@/lib/agentEvents';
 import { ApiError } from '@/lib/api';
 
 /**
- * Refonte 2026-12-10 — la logique de la fiche recette, commune à l'écran actuel et au nouvel écran :
+ * Refonte 2026-12-10 — la logique de la fiche recette, sortie de l'ancien écran (retiré le 2026-12-12) pour le nouveau :
  * lecture, portions, lien avec le menu, évaluation, favoris, partage, suppression, photo, cuisine et
  * manquants. Sortie telle quelle de `pages/RecipeDetail.tsx` ; seule différence, `addMissing` et
  * `uploadPhoto` disent s'ils ont réussi. Le composant qui l'appelle est remonté à chaque changement de

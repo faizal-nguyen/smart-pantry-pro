@@ -6,7 +6,7 @@ import { useRefreshWeeklyMenu, type MenuEntryView } from '@/hooks/useWeeklyMenu'
 import { leftoverCapacity, servingsBounds, slotLabel } from '@/lib/menuEdit';
 import { recipeDetailPath } from '@/lib/recipeLinks';
 import { cn } from '@/lib/utils';
-import { MENU_ENTRY_DRAG_TYPE, type CardDrag } from '@/components/meal-planning/MenuEntryCard';
+import { MENU_ENTRY_DRAG_TYPE, type CardDrag } from './menuCard';
 import { DishPhoto } from '../DishPhoto';
 import { Pressable } from '../Pressable';
 import { MealSheet, type MealChoice } from './MealSheet';

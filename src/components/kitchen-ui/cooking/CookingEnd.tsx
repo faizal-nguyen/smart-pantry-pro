@@ -32,7 +32,7 @@ export interface CookingDoneProps {
 /**
  * Repas enregistré (prototype validé : « Bon appétit ! », éclats, « Ton stock, mis à jour »). La carte du
  * stock ne montre que ce que l'app sait : la revue confirmée sur cet écran, sinon rien. Puis voir le stock,
- * la recette, annuler le repas, et les trois retours de l'écran actuel.
+ * la recette, annuler le repas, et les trois retours de l'ancien écran.
  */
 export function CookingDone({ controller: c, session, alert, taken, celebrate }: CookingDoneProps) {
   return (

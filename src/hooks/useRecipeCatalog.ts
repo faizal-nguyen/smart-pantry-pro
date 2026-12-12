@@ -3,7 +3,6 @@
  * Implémente le pattern "Spotify des recettes" - catalogue partagé
  */
 
-import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -46,79 +45,6 @@ export interface CatalogRecipe {
   is_exclusive: boolean;
   created_at: string;
   updated_at: string;
-}
-
-export interface CatalogFilters {
-  search?: string;
-  tags?: string[];
-  difficulty?: number[];
-  maxPrepTime?: number;
-  maxCookTime?: number;
-  cuisine?: string[];
-  dietary?: string[]; // végétarien, sans-gluten, etc.
-  rating?: number; // minimum rating
-  isPremium?: boolean;
-}
-
-export interface CatalogSortOptions {
-  field: 'rating_avg' | 'times_added' | 'prep_time' | 'created_at' | 'title';
-  direction: 'asc' | 'desc';
-}
-
-// Hook principal pour le catalogue
-export function useRecipeCatalog() {
-  const [filters, setFilters] = useState<CatalogFilters>({});
-  const [sortBy, setSortBy] = useState<CatalogSortOptions>({
-    field: 'rating_avg',
-    direction: 'desc'
-  });
-  const [page, setPage] = useState(0);
-  const [pageSize] = useState(20);
-
-  // Query pour récupérer les recettes du catalogue
-  const {
-    data: recipes,
-    isLoading,
-    error,
-    refetch,
-    hasNextPage,
-    fetchNextPage,
-    isFetchingNextPage
-  } = useQuery({
-    queryKey: ['recipes-catalog', filters, sortBy, page],
-    queryFn: () => fetchCatalogRecipes(filters, sortBy, page, pageSize),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    keepPreviousData: true,
-  });
-
-  return {
-    // Data
-    recipes: recipes?.data || [],
-    totalCount: recipes?.count || 0,
-    
-    // Loading states
-    isLoading,
-    isFetchingNextPage,
-    hasNextPage: (recipes?.data?.length || 0) >= pageSize,
-    
-    // Error handling
-    error,
-    
-    // Actions
-    refetch,
-    fetchNextPage: () => setPage(prev => prev + 1),
-    
-    // Filters & sorting
-    filters,
-    setFilters,
-    sortBy,
-    setSortBy,
-    
-    // Pagination
-    page,
-    setPage,
-    pageSize,
-  };
 }
 
 // Hook pour récupérer une recette spécifique du catalogue
@@ -196,15 +122,6 @@ export function useUserRating(recipeId: string | null) {
   });
 }
 
-// Hook pour récupérer les recettes tendance/populaires
-export function useTrendingRecipes() {
-  return useQuery({
-    queryKey: ['trending-recipes'],
-    queryFn: () => fetchTrendingRecipes(),
-    staleTime: 15 * 60 * 1000, // 15 minutes
-  });
-}
-
 // Hook pour la recherche avec suggestions
 export function useRecipeSearch(query: string) {
   return useQuery({
@@ -219,66 +136,6 @@ export function useRecipeSearch(query: string) {
 // FONCTIONS UTILITAIRES
 // ====================================================================
 
-async function fetchCatalogRecipes(
-  filters: CatalogFilters,
-  sortBy: CatalogSortOptions,
-  page: number,
-  pageSize: number
-) {
-  // Fallback: utiliser la table recipes existante temporairement
-  let query = supabase
-    .from('recipes')
-    .select('*', { count: 'exact' })
-    .eq('is_public', true);
-
-  // Apply filters
-  if (filters.search) {
-    query = query.ilike('name', `%${filters.search}%`);
-  }
-
-  if (filters.tags && filters.tags.length > 0) {
-    query = query.overlaps('tags', filters.tags);
-  }
-
-  if (filters.difficulty && filters.difficulty.length > 0) {
-    query = query.in('difficulty', filters.difficulty);
-  }
-
-  if (filters.maxPrepTime) {
-    query = query.lte('prep_time', filters.maxPrepTime);
-  }
-
-  if (filters.maxCookTime) {
-    query = query.lte('cook_time', filters.maxCookTime);
-  }
-
-  if (filters.rating) {
-    query = query.gte('rating_avg', filters.rating);
-  }
-
-  if (filters.isPremium !== undefined) {
-    query = query.eq('is_premium', filters.isPremium);
-  }
-
-  // Apply sorting (map to existing fields)
-  const sortField = sortBy.field === 'title' ? 'name' : sortBy.field === 'rating_avg' ? 'created_at' : sortBy.field;
-  query = query.order(sortField, { ascending: sortBy.direction === 'asc' });
-
-  // Apply pagination
-  const start = page * pageSize;
-  const end = start + pageSize - 1;
-  query = query.range(start, end);
-
-  const { data, error, count } = await query;
-
-  if (error) throw error;
-
-  return {
-    data: (data || []).map(mapRecipeToCatalogRecipe),
-    count: count || 0,
-  };
-}
-
 async function fetchCatalogRecipe(recipeId: string): Promise<CatalogRecipe> {
   // Fallback: utiliser la table recipes existante temporairement
   const { data, error } = await supabase
@@ -290,19 +147,6 @@ async function fetchCatalogRecipe(recipeId: string): Promise<CatalogRecipe> {
 
   if (error) throw error;
   return mapRecipeToCatalogRecipe(data);
-}
-
-async function fetchTrendingRecipes() {
-  // Fallback: utiliser la table recipes existante temporairement
-  const { data, error } = await supabase
-    .from('recipes')
-    .select('*')
-    .eq('is_public', true)
-    .order('created_at', { ascending: false })
-    .limit(12);
-
-  if (error) throw error;
-  return (data || []).map(mapRecipeToCatalogRecipe);
 }
 
 async function searchRecipes(query: string) {
@@ -336,14 +180,6 @@ export const RECIPE_TAGS = {
   OCCASION: ['rapide', 'comfort food', 'festif', 'healthy', 'batch cooking', 'romantique'],
 };
 
-export const DIFFICULTY_LABELS = {
-  1: 'Très facile',
-  2: 'Facile', 
-  3: 'Moyen',
-  4: 'Difficile',
-  5: 'Expert',
-};
-
 // Fonction utilitaire pour mapper une recette existante vers le format CatalogRecipe
 function mapRecipeToCatalogRecipe(recipe: any): CatalogRecipe {
   return {
@@ -371,21 +207,4 @@ function mapRecipeToCatalogRecipe(recipe: any): CatalogRecipe {
     created_at: recipe.created_at,
     updated_at: recipe.updated_at,
   };
-}
-
-export function formatCookingTime(prepTime: number, cookTime: number, restTime?: number): string {
-  const total = prepTime + cookTime + (restTime || 0);
-  
-  if (total < 60) {
-    return `${total} min`;
-  }
-  
-  const hours = Math.floor(total / 60);
-  const minutes = total % 60;
-  
-  if (minutes === 0) {
-    return `${hours}h`;
-  }
-  
-  return `${hours}h${minutes.toString().padStart(2, '0')}`;
 }

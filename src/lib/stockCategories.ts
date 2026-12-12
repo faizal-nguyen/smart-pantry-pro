@@ -1,6 +1,6 @@
 /**
  * The stock's product categories, from the product's name first (the catalogue's category is
- * unreliable), then from that category. Shared by « Mon stock » and its new interface (refonte 2026-12-08).
+ * unreliable), then from that category. Read by « Mon stock » (refonte 2026-12-08).
  */
 export interface CategoryDef {
   key: string;

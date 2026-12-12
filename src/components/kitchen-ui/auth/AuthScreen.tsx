@@ -41,7 +41,7 @@ const COPY: Record<AuthMode, { title: string; lead: string; submit: string; busy
 };
 
 /**
- * Connexion et inscription de la nouvelle interface. Même comportement que l'écran actuel (serveur, adresse de
+ * Connexion et inscription de la nouvelle interface. Même comportement que l'ancien écran (serveur, adresse de
  * retour, lien de confirmation, politique de confidentialité), en champs iOS : remplissage automatique, clavier
  * e-mail, mot de passe affichable, erreurs sous le champ concerné. « Mot de passe oublié ? » demande un lien.
  */

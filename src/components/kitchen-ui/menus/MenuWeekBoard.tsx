@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMenuDrag } from '@/components/meal-planning/useMenuDrag';
+import { useMenuDrag } from './useMenuDrag';
 import { cn } from '@/lib/utils';
 import { MenuSlot, type SlotContext } from './MenuSlot';
 import { MENU_MEALS, dayTitleId, type MenuWeekDay } from './menusLook';

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { APP_LOCALE, formatDate, type RecipeReference } from '@smart/shared';
 import type { Recipe } from '@/hooks/useRecipes';
 import type { MenuEntryView, MenuMealType } from '@/hooks/useWeeklyMenu';
-import type { MenuCardActions } from '@/components/meal-planning/MenuEntryCard';
+import type { MenuCardActions } from './menuCard';
 import { DAY_LABELS, MEALS, MEAL_LABELS, slotDate } from '@/lib/menuEdit';
 
 /** What a meal of the new Menus may do: the card's edits, and the page's refusal said in its sheet. */

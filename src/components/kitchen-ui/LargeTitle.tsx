@@ -16,7 +16,7 @@ export function LargeTitle({ title, kicker, trailing, titleRef }: LargeTitleProp
     <header className="flex items-end justify-between gap-3 px-4 pb-4 pt-2">
       <div className="min-w-0">
         {kicker && <p className="mb-0.5 text-k15 font-medium text-ink-3">{kicker}</p>}
-        {/* `!` : la règle `.kitchen-main h1` de l'interface actuelle fixe le poids et l'approche. */}
+        {/* `!` : la règle `.kitchen-main h1` d'avant la refonte (index.css) fixe le poids et l'approche. */}
         <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="text-k34 !font-extrabold leading-[1.05] !tracking-[-0.035em] text-ink outline-none">{title}</h1>
       </div>
       {trailing}

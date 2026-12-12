@@ -25,7 +25,7 @@ export interface RecipeTileProps {
   anchor?: string;
   onOpen?: (anchor: string) => void;
   priority?: boolean;
-  /** Une carte vue une seconde compte comme montrée (V11-03), comme dans l'interface actuelle. */
+  /** Une carte vue une seconde compte comme montrée (V11-03), comme avant la refonte. */
   trackExposure?: boolean;
 }
 

@@ -28,8 +28,6 @@ jest.mock('../../KitchenSheet', () => {
     },
   };
 });
-let mockUiV2 = true;
-jest.mock('@/hooks/useUiVersion', () => ({ useUiV2: () => mockUiV2 }));
 let mockBoard = false;
 jest.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => mockBoard, FINE_POINTER_QUERY: '' }));
 jest.mock('@/hooks/useAuthenticatedUser', () => ({ useAuthenticatedUser: () => ({ id: 'owner' }), useAuthSessionOptional: () => ({ user: { id: 'owner' } }) }));
@@ -88,7 +86,6 @@ beforeEach(() => {
   weekEntries = {};
   menuState = { isLoading: false, isError: false };
   mockBoard = false;
-  mockUiV2 = true;
 });
 
 describe('la semaine dans l’adresse', () => {
@@ -562,13 +559,8 @@ describe('sur ordinateur', () => {
 });
 
 describe('la page', () => {
-  test('la nouvelle interface charge ce nouvel écran ; l’actuelle garde le sien', async () => {
-    const { unmount } = render(tree(undefined, <MenusPage />));
-    expect(await screen.findByRole('tablist', { name: 'Jours de la semaine' })).toBeInTheDocument();
-    unmount();
-    mockUiV2 = false;
+  test('la page charge cet écran', async () => {
     render(tree(undefined, <MenusPage />));
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Courses de la semaine' })).toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: 'Jours de la semaine' })).toBeInTheDocument();
   });
 });

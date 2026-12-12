@@ -18,7 +18,7 @@ export const modifyLabel = (name: string): string => `Modifier ${name}`;
 
 /**
  * V11-03 E5b — the three groups of the review (taken, to settle, nothing taken) and the line corrected
- * in a sheet: the logic of `UsedReview`, shared with the cooking mode of the new interface.
+ * in a sheet: the logic of the former `UsedReview` (removed with the old interface, 2026-12-12), used by the cooking mode.
  */
 export function useUsedReviewEditing(review: UsedReview): UsedReviewEditing {
   const [editing, setEditing] = useState<number | null>(null);

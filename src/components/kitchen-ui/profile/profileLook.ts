@@ -15,8 +15,7 @@ export const SECTION_EMOJI: Readonly<Record<SettingsSection, string>> = {
 };
 
 /**
- * « Ma cuisine » (V11-08 E1) n'existe que dans la nouvelle interface : `useSettingsSection` l'ignore, et
- * l'interface actuelle ouvre son accueil pour `?section=kitchen`.
+ * « Ma cuisine » (V11-08 E1) est propre au Profil : `useSettingsSection` l'ignore.
  */
 export const KITCHEN_SECTION = 'kitchen';
 export type ProfileSection = SettingsSection | typeof KITCHEN_SECTION;

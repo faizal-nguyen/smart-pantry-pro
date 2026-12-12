@@ -15,8 +15,8 @@ export const MIN_SERVINGS = 1;
 export const MAX_SERVINGS = 100;
 
 /**
- * Refonte 2026-12-10 — la logique d'une cuisine, commune à l'écran actuel et au mode cuisine de la nouvelle
- * interface : session lue sur l'appareil, portions, étapes, minuteurs et alarme, écran allumé, revue de ce
+ * Refonte 2026-12-10 — la logique d'une cuisine, sortie de l'ancien écran (retiré le 2026-12-12) pour le mode cuisine de la
+ * nouvelle interface : session lue sur l'appareil, portions, étapes, minuteurs et alarme, écran allumé, revue de ce
  * qui a été utilisé, confirmation, reprise d'une confirmation, annulation du repas et abandon. Sortie telle
  * quelle de `pages/kitchen/CookingSessionPage.tsx` ; les gestes écrits en ligne dans l'ancienne page
  * (portions, recette relue, nouvelle vérification, annulation) y sont nommés, sans changer.

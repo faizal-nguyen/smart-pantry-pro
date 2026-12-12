@@ -6,8 +6,6 @@ function Probe({ label }: { label: string }) {
   return <button onClick={toggleTheme}>{label}: {theme}</button>;
 }
 afterEach(()=>jest.restoreAllMocks());
-// Le thème ne compte que dans l'ancienne interface (la nouvelle n'existe qu'en clair pour l'instant).
-jest.mock('@/lib/uiVersion', () => ({ ...jest.requireActual('@/lib/uiVersion'), readUiVersion: () => 'v1' }));
 // Colorize 2026-12-07: with nothing chosen, the theme follows the device; a choice made in the app wins.
 function deviceDark(matches:boolean) {
   const listeners:(()=>void)[]=[];
@@ -73,9 +71,9 @@ test('the browser bar follows the chosen theme (V11-06 E3: no other layer overri
   try {
     localStorage.setItem('theme','light');
     render(<Probe label="Shell"/>);
-    expect(meta).toHaveAttribute('content', '#f9f5ef');
+    expect(meta).toHaveAttribute('content', '#ffffff');
     fireEvent.click(screen.getByRole('button',{ name: 'Shell: light' }));
-    await waitFor(() => expect(meta).toHaveAttribute('content', '#0b0905'));
+    await waitFor(() => expect(meta).toHaveAttribute('content', '#000000'));
   } finally {
     meta.remove();
   }

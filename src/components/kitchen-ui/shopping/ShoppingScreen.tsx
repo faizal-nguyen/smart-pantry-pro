@@ -36,7 +36,7 @@ const LINGER_MS = 1200;
 /**
  * Refonte 2026-12-09 — Courses de la nouvelle interface (prototype kitchen-ui). Ce qui reste à acheter,
  * par rayon dans l'ordre du compte ; un appui coche, et l'article descend « Dans le panier ». Un bouton
- * flottant range ensuite les achats, après la vérification des quantités et des dates de l'écran actuel.
+ * flottant range ensuite les achats, après la vérification des quantités et des dates de l'ancien écran.
  */
 export default function ShoppingScreen() {
   const user = useAuthenticatedUser();
@@ -73,7 +73,7 @@ export default function ShoppingScreen() {
     if (on) timers.current.set(id, window.setTimeout(() => linger(id, false), LINGER_MS));
   };
   // Au clavier et avec VoiceOver, la ligne cochée change de liste : le focus passe à sa voisine au lieu de
-  // retomber en haut de la page (comme sur l'écran actuel).
+  // retomber en haut de la page (comme sur l'ancien écran).
   const refocus = useRef<{ from: string; to: string } | null>(null);
   useEffect(() => {
     const pending = refocus.current;

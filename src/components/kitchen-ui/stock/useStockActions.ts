@@ -161,7 +161,7 @@ export function useStockActions(stock: Stock, ownerId: string, addToShoppingList
   };
 
   /**
-   * Déplacer, marquer ouvert ou épuisé : la confirmation de l'interface actuelle (BulkStockDialog), qui fige
+   * Déplacer, marquer ouvert ou épuisé : la confirmation d'avant la refonte (BulkStockDialog), qui fige
    * les lots à son ouverture. Un refus de version relit le stock et ferme la confirmation (false) : la
    * rouvrir repart sur la bonne version.
    */

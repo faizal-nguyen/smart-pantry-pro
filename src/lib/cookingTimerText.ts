@@ -2,8 +2,8 @@ import { findCookingDurations, formatNumber, type CookingDuration } from '@smart
 import { TIMER_MAX_MS, type CookingTimer } from '@/lib/cookingTimers';
 
 /**
- * V11-03 E5 — what the timers of a cooking say: shared by the current screen and the cooking mode of
- * the new interface (refonte 2026-12-10), taken out of `components/kitchen/CookingTimers.tsx` unchanged.
+ * V11-03 E5 — what the timers of a cooking say (mode cuisine), taken out of the former
+ * `components/kitchen/CookingTimers.tsx` unchanged (refonte 2026-12-10; removed with the old interface, 2026-12-12).
  */
 export const DEFAULT_TIMER_MINUTES = '5';
 export const ALARM_BANNER_LINES = 3;

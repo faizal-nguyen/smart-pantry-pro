@@ -12,7 +12,7 @@ import { ABANDON_BUTTON_ID } from './cookingLook';
 
 const stepperButton = 'grid size-11 place-items-center rounded-full bg-elevated text-ink shadow-card disabled:opacity-40';
 
-/** Les portions, de 1 à 100, comme le champ de l'écran actuel : changées, elles remettent la revue à zéro. */
+/** Les portions, de 1 à 100, comme le champ de l'ancien écran : changées, elles remettent la revue à zéro. */
 export function ServingsStepper({ servings, onChange, className }: { servings: number; onChange: (value: number) => void; className?: string }) {
   const labelId = useId();
   return (

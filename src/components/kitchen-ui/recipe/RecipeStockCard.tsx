@@ -32,7 +32,7 @@ const card = 'mt-6 rounded-[26px] bg-canvas p-4';
 /**
  * Ce que ton stock couvre pour la recette (prototype validé) : l'anneau « 7 sur 8 en stock », ce qui
  * manque et le bouton qui l'ajoute aux courses. Sous la carte, les contraintes de ton profil et le détail
- * de la vérification, tels que l'écran actuel les donne : rien de l'évaluation n'est caché.
+ * de la vérification, tels que l'ancien écran les donnait : rien de l'évaluation n'est caché.
  */
 export function RecipeStockCard(props: RecipeStockCardProps) {
   const { evaluation, loading, refreshing, error, onRetry, validServings } = props;
